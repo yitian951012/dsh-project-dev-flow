@@ -36,6 +36,7 @@ function fixture() {
   return root
 }
 
+
 test('splitRow 不把转义管道当分隔符', () => {
   const cells = splitRow('| A | `[a\\|b]` 各一 | ✅ |')
   assert.equal(cells.length, 3)

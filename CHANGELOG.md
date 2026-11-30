@@ -1,8 +1,36 @@
 # CHANGELOG
 
+## 3.1.0 — 2026-11-28
+
+**能力版本：上线看板写通道（`overlay` 可写 + 锁/CAS/Journal/6 秒撤销 + `project_board` 写动作）并收口 `3.0.x` 遗留问题。`docs/` 仍是唯一文档事实源，所有写操作只修改 `board.json` 的 `overlay` 层。**
+
+### 新增与修复
+
+1. **单写者存储引擎（`scripts/board-store.mjs`）**：
+   - 文件锁（`.board.lock`，`wx` 原子创建 + `staleMs` 失活回收）与同目录 `.tmp` + `renameSync` 原子写盘（含 Windows `EPERM`/`EBUSY` 重试）。
+   - `ifRev` CAS 乐观锁（不符返回 `409 conflict` 绝不静默覆盖）与 `opId` 幂等键。
+   - `.board.history/board.<rev>.json`（最多保留最近 20 份写前快照）与 `journal` 操作流水，支持 `undo` 精确回滚（含恢复原本无 `overlay` 的卡片）。
+   - **Actor Guard**：`actor: 'agent'` 禁止将卡片 `move` 到 `done`（同步拒绝并返回 `403 forbidden_done`）。
+2. **Host 端工具与写路由（`index.js`）**：
+   - `project_board` 工具扩展支持 `move / patch / undo / import`；新增 HTTP 写路由 `POST /project-board/move`、`POST /project-board/patch`、`POST /project-board/undo`。
+   - **修复 3.0.0 导入覆写缺陷**：`/project-board/import` 改走 `BoardStore.importIntoBoard`，重新导入时保留已有 `overlay` 与 `journal`，不再重置 `rev: 1`。
+   - `import-board.mjs` 的 `mergeOverlay` 改为优先按 `(kind, id)` 索引，避免同名卡片跨台账串写 `overlay`。
+3. **Client 看板写交互（`client/client.js`）**：
+   - 支持原生 HTML5 卡片拖拽移列、卡片内联「调整」面板（快捷移至待办/阻塞/待裁决/标记完成 + 编辑/清空备注）、顶部「同步文档」按钮（直接复用导入响应，减少冗余拉取）、`409 conflict` 冲突刷新提示与 **6 秒撤销提示条**；人工覆盖过的卡片显示「已调整」徽标。
+   - 新增搜索框、已调整筛选、「已完成 / 未映射」折叠抽屉、文档 Drift 漂移提醒条以及下拉菜单内注册表项目「移除（解绑）」入口（对应 `POST /project-board/unbind`）。
+4. **3.0.x 遗留与工程优化收口**：
+   - 新增 `scripts/run-tests.mjs`，让 `npm test` 与 `scripts/verify.mjs` 自动扫描 `tests/*.test.mjs`，消除测试清单漏跑风险；`release-evidence.mjs` 哈希清单补全 `board-store.mjs` / `import-board.mjs` / `run-tests.mjs`。
+   - `import-board.mjs` CLI 与写通道统一走 `.board.lock` 与原子写；**修复 B1（同一项目两个 `board.json`）**：project / workspace / CLI / `project_board` 工具全部按 `manifest.json` 的 `docsRoot` / `boardPath` 解析（显式配置优先，manifest 次之，默认值仅作兜底）；绑定默认 `docs` 不再落盘；坏清单、目录缺失与路径越界通过 `/projects`、`/board` 的 `notices` 提示；最终 board 越出项目根时 CLI 与写通道一律拒绝；`scaffold-docs.mjs` 与 `adapt-project.mjs --write` 仍自动写入匹配的默认 `stageMap`。
+   - 输入框面板补充 `ArrowDown`/`ArrowUp` 键盘焦点导航，并补齐窄屏（560px/320px）夹取与卸载 `<style>` 清理的单测覆盖；对齐 `3.0.1` 已发布 npm（`latest = 3.0.1`）的文档与 `evidence/README.md` 口径。
+
+### 验收状态（B1 复评修复轮）
+
+- 复评修复前基线：`tests 268 / pack 103 files`；本轮新增 5 条路径/提示回归后，`node scripts/verify.mjs` 七步全绿：**tests 273（pass 273）/ pack 103 files**、`test:source 2`。
+- B1 回归集中在 `tests/board-paths.test.mjs`：e2e 单文件、孤儿双向、notices 链路、绝对但 root 内路径、`docsRoot: "."`、显式安全 board 优先、工具与 HTTP 同一写守卫。
+
 ## 3.0.1 — 2026-11-27
 
-**补丁版本：只加「会话输入框入口」。preset id、5 个技能、六阶段判定、看板与 `project_board` 工具面均不变；不加写通道（仍顺延 3.1.0）。**
+**补丁版本：只加「会话输入框入口」。preset id、5 个技能、六阶段判定、看板与 `project_board` 工具面均不变；写通道落于 `3.1.0`。**（本版已于 2026-11-28 发布至 npm，`latest = 3.0.1`、`shasum db02b2ec…`、99 files，GitHub Release `v3.0.1`。）
 
 ### 新增
 

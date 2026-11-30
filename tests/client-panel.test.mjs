@@ -570,3 +570,512 @@ test('行模型边界：回退模板 STAGE-1 固定标题与 07/08 空行 meta �
   assert.equal(row07.title, '打包部署与交付')
   assert.equal(row08.title, '运维监控与知识沉淀')
 })
+
+/* -------------------------------------------------------------------------- *
+ * 3.1.0 写通道交互测试：影子 React + fetch 桩，验证 move/patch/undo/drag/conflict
+ * -------------------------------------------------------------------------- */
+function createInteractivePanel(fetchHandler) {
+  let currentInstance = null
+  const instances = new Map()
+  let effectQueue = []
+  let phase = 'idle'
+  let dirty = false
+  let rootComp = null
+  let rootProps = null
+  let tree = null
+
+  const requireInstance = () => {
+    if (!currentInstance) throw new Error('hook 只能在组件渲染期间调用')
+    return currentInstance
+  }
+
+  const React = {
+    Fragment: Symbol('Fragment'),
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+    useState: (init) => {
+      const instance = requireInstance()
+      const idx = instance.index++
+      if (instance.hooks[idx] === undefined) instance.hooks[idx] = { value: typeof init === 'function' ? init() : init }
+      const cell = instance.hooks[idx]
+      const set = (next) => {
+        const val = typeof next === 'function' ? next(cell.value) : next
+        if (Object.is(val, cell.value)) return
+        cell.value = val
+        requestRender()
+      }
+      return [cell.value, set]
+    },
+    useRef: (init) => {
+      const instance = requireInstance()
+      const idx = instance.index++
+      if (instance.hooks[idx] === undefined) instance.hooks[idx] = { current: init }
+      return instance.hooks[idx]
+    },
+    useCallback: (fn) => {
+      const instance = requireInstance()
+      instance.index += 1
+      return fn
+    },
+    useEffect: (fn, deps) => {
+      const instance = requireInstance()
+      const idx = instance.index++
+      const prev = instance.hooks[idx]
+      const changed = !prev || !Array.isArray(deps) || deps.length !== prev.deps?.length
+        || deps.some((d, i) => !Object.is(d, prev.deps[i]))
+      if (changed) {
+        instance.hooks[idx] = { deps }
+        effectQueue.push(fn)
+      }
+    }
+  }
+
+  function renderEl(el, path) {
+    if (el === null || el === undefined || typeof el === 'boolean') return null
+    if (typeof el === 'string' || typeof el === 'number') return el
+    if (Array.isArray(el)) return el.map((c, i) => renderEl(c, `${path}[${i}]`))
+    if (el.type === React.Fragment) return renderEl(el.children, `${path}#f`)
+    if (typeof el.type === 'function') {
+      const key = `${path}|${el.type.name || 'fn'}`
+      let inst = instances.get(key)
+      if (!inst) { inst = { hooks: [], index: 0 }; instances.set(key, inst) }
+      const prev = currentInstance
+      currentInstance = inst
+      inst.index = 0
+      let out
+      try { out = el.type(el.props || {}) } finally { currentInstance = prev }
+      return renderEl(out, `${key}>`)
+    }
+    const children = Array.isArray(el.children) && el.children.length > 0
+      ? el.children
+      : (el.props && el.props.children !== undefined ? [el.props.children] : [])
+    return { type: el.type, props: el.props || {}, children: children.map((c, i) => renderEl(c, `${path}/${i}`)) }
+  }
+
+  function requestRender() {
+    if (phase !== 'idle') { dirty = true; return }
+    let guard = 0
+    do {
+      dirty = false
+      effectQueue = []
+      phase = 'render'
+      tree = renderEl(React.createElement(rootComp, rootProps), 'root')
+      phase = 'effects'
+      for (const fn of effectQueue) fn()
+      phase = 'idle'
+      guard += 1
+      if (guard > 25) throw new Error('渲染循环超出上限')
+    } while (dirty)
+  }
+
+  const prevFetch = globalThis.fetch
+  const prevDoc = globalThis.document
+  globalThis.document = { baseURI: 'http://127.0.0.1/' }
+  globalThis.fetch = async (url, init) => {
+    const res = await fetchHandler(String(url), init || {})
+    return {
+      ok: (res.status ?? 200) >= 200 && (res.status ?? 200) < 300,
+      status: res.status ?? 200,
+      json: async () => res.body
+    }
+  }
+
+  let captured
+  const window = { innerWidth: 1280, innerHeight: 720, __ModuleLoader__: { load: (m) => { captured = m } } }
+  new Function('window', readFileSync(CLIENT, 'utf8'))(window)
+  const mod = captured.factory((name) => {
+    if (name === 'react') return React
+    if (name === 'react-dom') return { createPortal: (n) => n }
+    throw new Error(`unexpected ${name}`)
+  })
+
+  const regs = []
+  const disposers = []
+  mod.apply({
+    effect: (fn) => { const d = fn(); if (typeof d === 'function') disposers.push(d) },
+    get: () => undefined,
+    inject: (_deps, cb) => cb({ layout: { panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel() {} } }),
+    slots: {
+      register: (opts, comp) => { const off = () => {}; regs.push({ opts, comp }); return off },
+      inject: (_n, cb) => { const d = cb(); return () => { if (typeof d === 'function') d() } }
+    }
+  })
+
+  const panel = regs.find((r) => r.opts.name === 'main')
+  rootComp = panel.comp
+  rootProps = { useWorkspaces: () => undefined }
+  requestRender()
+
+  return {
+    getTree: () => tree,
+    dispose: () => {
+      for (const d of disposers.reverse()) d()
+      globalThis.fetch = prevFetch
+      globalThis.document = prevDoc
+    }
+  }
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+test('3.1.0 写通道 UI：显示 overlay 标记/备注，支持移列、保存备注、6秒撤销条与拖拽、409冲突提示', async () => {
+  const requests = []
+  let serverBoard = {
+    schemaVersion: 1,
+    rev: 2,
+    items: [
+      { id: 'STAGE-1', kind: 'stage', title: '需求', anchor: { doc: 'docs/01.md', line: 10 }, derived: { status: 'partial', lane: 'todo' } },
+      {
+        id: 'FE-01',
+        kind: 'wbs',
+        title: '可写看板卡片',
+        anchor: { doc: 'docs/31.md', line: 5 },
+        derived: { status: 'missing', lane: 'todo', stage: 'STAGE-1' },
+        overlay: { lane: 'decision', note: '初始备注' }
+      }
+    ],
+    groups: []
+  }
+  let forceConflict = false
+
+  const app = createInteractivePanel(async (url, init) => {
+    requests.push({ url, method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null })
+    if (url.includes('/project-board/projects')) {
+      return { status: 200, body: { ok: true, projects: [{ id: 'p1', name: '测试项目', root: 'E:/p1', available: true }] } }
+    }
+    if (url.includes('/project-board/board')) {
+      return { status: 200, body: { ok: true, board: serverBoard } }
+    }
+    if (forceConflict) {
+      return { status: 409, body: { ok: false, code: 'conflict', message: '看板已被更新（当前 rev 9）' } }
+    }
+    if (url.includes('/project-board/move')) {
+      const body = JSON.parse(init.body)
+      serverBoard = {
+        ...serverBoard,
+        rev: 3,
+        items: serverBoard.items.map((it) => (it.id === body.id ? { ...it, overlay: { ...(it.overlay || {}), lane: body.lane } } : it))
+      }
+      return { status: 200, body: { ok: true, rev: 3, board: serverBoard } }
+    }
+    if (url.includes('/project-board/patch')) {
+      const body = JSON.parse(init.body)
+      serverBoard = {
+        ...serverBoard,
+        rev: 4,
+        items: serverBoard.items.map((it) => (it.id === body.id ? { ...it, overlay: { ...(it.overlay || {}), note: body.note } } : it))
+      }
+      return { status: 200, body: { ok: true, rev: 4, board: serverBoard } }
+    }
+    if (url.includes('/project-board/undo')) {
+      serverBoard = {
+        ...serverBoard,
+        rev: 5,
+        items: serverBoard.items.map((it) => (it.id === 'FE-01' ? { ...it, overlay: { lane: 'decision', note: '初始备注' } } : it))
+      }
+      return { status: 200, body: { ok: true, rev: 5, board: serverBoard } }
+    }
+    return { status: 404, body: { ok: false } }
+  })
+
+  try {
+    await flush()
+    await flush()
+
+    // 1) 初始渲染显示「已调整」徽标与「备注：初始备注」
+    const initialText = texts(app.getTree()).join(' ')
+    assert.match(initialText, /已调整/)
+    assert.match(initialText, /备注：初始备注/)
+    assert.match(initialText, /同步文档/)
+
+    // 2) 点击「调整」展开操作区，点击「阻塞」触发 /project-board/move
+    const editBtn = elementsByClass(app.getTree(), 'pbp-cbtn')[0]
+    assert.ok(editBtn)
+    editBtn.props.onClick()
+    const blockBtn = collect(app.getTree(), (el) => el.props && el.props['data-move-to'] === 'blocked')[0]
+    assert.ok(blockBtn)
+    blockBtn.props.onClick()
+    await flush()
+
+    const moveReq = requests.find((r) => r.url.includes('/project-board/move'))
+    assert.ok(moveReq)
+    assert.equal(moveReq.body.lane, 'blocked')
+    assert.equal(moveReq.body.ifRev, 2)
+    assert.match(texts(app.getTree()).join(' '), /已将 FE-01 移至「阻塞」/)
+
+    // 3) 点击「撤销」触发 /project-board/undo
+    const undoBanner = elementsByClass(app.getTree(), 'pbp-undo')[0]
+    assert.ok(undoBanner)
+    const undoBtn = findByText(undoBanner, '撤销')
+    assert.ok(undoBtn)
+    undoBtn.props.onClick()
+    await flush()
+    const undoReq = requests.find((r) => r.url.includes('/project-board/undo'))
+    assert.ok(undoReq)
+    assert.equal(undoReq.body.targetRev, 3)
+    assert.equal(undoReq.body.ifRev, 3)
+    assert.match(texts(app.getTree()).join(' '), /已撤销刚才的看板调整/)
+
+    // 4) 原生拖拽到 todo 列触发 move
+    const card = elementsByClass(app.getTree(), 'pbp-card')[0]
+    card.props.onDragStart({ dataTransfer: { setData() {} } })
+    const cells = elementsByClass(app.getTree(), 'pbp-cell')
+    cells[0].props.onDrop({ preventDefault() {} })
+    await flush()
+    const dragMoves = requests.filter((r) => r.url.includes('/project-board/move'))
+    assert.equal(dragMoves.length, 2)
+    assert.equal(dragMoves[1].body.lane, 'todo')
+
+    // 5) 409 conflict 显示错误与「加载最新看板」按钮
+    forceConflict = true
+    elementsByClass(app.getTree(), 'pbp-cbtn')[0].props.onClick()
+    collect(app.getTree(), (el) => el.props && el.props['data-move-to'] === 'decision')[0].props.onClick()
+    await flush()
+    const alertText = texts(app.getTree()).join(' ')
+    assert.match(alertText, /看板已被更新/)
+    assert.match(alertText, /加载最新看板/)
+  } finally {
+    app.dispose()
+  }
+})
+
+test('3.1.0 深度优化 UI：Drift 提示与同步复用、已完成/未映射抽屉、搜索与解绑按钮', async () => {
+  const requests = []
+  let boardGetCount = 0
+  const serverBoard = {
+    schemaVersion: 1,
+    rev: 1,
+    items: [
+      { id: 'STAGE-1', kind: 'stage', title: '需求', anchor: { doc: 'docs/01.md', line: 10 }, derived: { status: 'partial', lane: 'todo' } },
+      { id: 'FE-01', kind: 'wbs', title: '待办卡', anchor: { doc: 'docs/31.md', line: 5 }, derived: { status: 'missing', lane: 'todo', stage: 'STAGE-1' } },
+      { id: 'FE-02', kind: 'wbs', title: '已完成卡', anchor: { doc: 'docs/31.md', line: 6 }, derived: { status: 'done', lane: 'done', stage: 'STAGE-1' } },
+      { id: 'ORPHAN-1', kind: 'wbs', title: '无阶段卡', anchor: { doc: 'docs/31.md', line: 7 }, derived: { status: 'missing', lane: 'todo' } }
+    ],
+    groups: []
+  }
+
+  const app = createInteractivePanel(async (url, init) => {
+    requests.push({ url, method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null })
+    if (url.includes('/project-board/projects')) {
+      return {
+        status: 200,
+        body: { ok: true, projects: [{ id: 'p1', name: '可解绑项目', root: 'E:/p1', available: true, removable: true }] }
+      }
+    }
+    if (url.includes('/project-board/board')) {
+      boardGetCount += 1
+      return { status: 200, body: { ok: true, board: serverBoard, drift: { checked: true, hasDrift: true } } }
+    }
+    if (url.includes('/project-board/import')) {
+      return { status: 200, body: { ok: true, rev: 2, noop: false, items: 4, board: { ...serverBoard, rev: 2 } } }
+    }
+    if (url.includes('/project-board/unbind')) {
+      return { status: 200, body: { ok: true, removed: 'p1' } }
+    }
+    return { status: 404, body: { ok: false } }
+  })
+
+  try {
+    await flush()
+    await flush()
+
+    // 1) 默认显示 drift 提醒，且「已完成卡」「无阶段卡」未展开前不在渲染树里
+    const baseText = texts(app.getTree()).join(' ')
+    assert.match(baseText, /检测到文档目录已有新改动/)
+    assert.equal(baseText.includes('已完成卡'), false)
+    assert.equal(baseText.includes('无阶段卡'), false)
+
+    // 2) 点击「立即同步文档」直接复用 import 返回的 board，不额外再发 GET /board
+    const beforeGets = boardGetCount
+    const syncBtn = findByText(elementsByClass(app.getTree(), 'pbp-drift')[0], '立即同步文档')
+    syncBtn.props.onClick()
+    await flush()
+    assert.equal(boardGetCount, beforeGets, 'import 返回 board 后不应重复 GET /board')
+    assert.equal(elementsByClass(app.getTree(), 'pbp-drift').length, 0, '同步后应消除 drift 提醒')
+    assert.match(texts(app.getTree()).join(' '), /rev 2/)
+
+    // 3) 打开「已完成 (1)」和「未映射 (1)」抽屉可见对应卡片
+    const doneChip = collect(app.getTree(), (el) => el.props?.className === 'pbp-chip' && texts(el).join('').includes('已完成'))[0]
+    doneChip.props.onClick()
+    const unmappedChip = collect(app.getTree(), (el) => el.props?.className === 'pbp-chip' && texts(el).join('').includes('未映射'))[0]
+    unmappedChip.props.onClick()
+    const drawerText = texts(app.getTree()).join(' ')
+    assert.match(drawerText, /已完成卡/)
+    assert.match(drawerText, /无阶段卡/)
+
+    // 4) 搜索过滤命中关键字
+    const searchInput = elementsByClass(app.getTree(), 'pbp-search')[0]
+    searchInput.props.onChange({ target: { value: '不存在的词' } })
+    assert.equal(texts(app.getTree()).join(' ').includes('待办卡'), false)
+
+    // 5) 下拉菜单里的「移除」按钮调用 /project-board/unbind
+    elementsByClass(app.getTree(), 'pbp-pbtn')[0].props.onClick()
+    const unbindBtn = elementsByClass(app.getTree(), 'pbp-munbind')[0]
+    assert.ok(unbindBtn)
+    unbindBtn.props.onClick({ stopPropagation() {} })
+    await flush()
+    assert.ok(requests.some((r) => r.url.includes('/project-board/unbind') && r.body.project === 'p1'))
+  } finally {
+    app.dispose()
+  }
+})
+
+test('3.1.0 绑定草稿：未填 docs 时不带 docs 字段，显式填写才带', async () => {
+  const requests = []
+  const serverBoard = { schemaVersion: 1, rev: 1, items: [], groups: [] }
+  const app = createInteractivePanel(async (url, init) => {
+    requests.push({ url, body: init.body ? JSON.parse(init.body) : null })
+    if (url.includes('/project-board/projects')) {
+      return { status: 200, body: { ok: true, projects: [{ id: 'p1', name: '已有项目', root: 'E:/p1', available: true }] } }
+    }
+    if (url.includes('/project-board/board')) return { status: 200, body: { ok: true, board: serverBoard } }
+    if (url.includes('/project-board/validate') || url.includes('/project-board/bind')) {
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          explicitDocs: false,
+          project: { id: 'proj', name: '新项目', root: 'E:/proj', docs: 'E:/proj/specs', board: 'E:/proj/out/board.json' },
+          preview: { items: 0, roles: [] }
+        }
+      }
+    }
+    if (url.includes('/project-board/import')) return { status: 200, body: { ok: true, rev: 1, items: 0, board: serverBoard } }
+    return { status: 404, body: { ok: false } }
+  })
+
+  const openModal = () => {
+    const opener = findByText(app.getTree(), '绑定项目…')
+    assert.ok(opener, '面板里必须有绑定入口')
+    opener.props.onClick()
+  }
+  const fill = (label, value) => {
+    const input = collect(app.getTree(), (el) => el.props && el.props['aria-label'] === label)[0]
+    assert.ok(input, `找不到输入框：${label}`)
+    input.props.onChange({ target: { value } })
+  }
+  const submit = async () => {
+    const button = collect(app.getTree(), (el) => typeof el.props?.onClick === 'function' && texts(el).join('').includes('绑定并导入'))[0]
+    assert.ok(button, '弹窗里必须有绑定按钮')
+    button.props.onClick()
+    await flush()
+  }
+
+  try {
+    await flush()
+    await flush()
+
+    // 1) 用户没填 docs：草稿不伪造 'docs'，请求体不带 docs 字段（服务端读 manifest）
+    openModal()
+    const emptyDocs = collect(app.getTree(), (el) => el.props && el.props['aria-label'] === '文档目录')[0]
+    assert.ok(emptyDocs)
+    assert.equal(emptyDocs.props.value, '', 'docs 输入框默认必须为空，不能把默认值当用户输入')
+    fill('项目根目录', 'E:/proj')
+    await submit()
+    const implicitValidate = requests.filter((r) => r.url.includes('/project-board/validate')).at(-1)
+    const implicitBind = requests.filter((r) => r.url.includes('/project-board/bind')).at(-1)
+    assert.ok(implicitValidate && implicitBind)
+    assert.equal(Object.prototype.hasOwnProperty.call(implicitValidate.body, 'docs'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(implicitBind.body, 'docs'), false)
+
+    // 2) 用户显式填 docs：请求体必须带上，服务端才能按“显式 > manifest”处理
+    openModal()
+    fill('文档目录', 'elsewhere')
+    await submit()
+    const explicitValidate = requests.filter((r) => r.url.includes('/project-board/validate')).at(-1)
+    assert.equal(explicitValidate.body.docs, 'elsewhere')
+  } finally {
+    app.dispose()
+  }
+})
+
+test('3.1.0 看板提示条：/board 的 notices 渲染一行并可关闭', async () => {
+  const serverBoard = { schemaVersion: 1, rev: 1, items: [], groups: [] }
+  const app = createInteractivePanel(async (url) => {
+    if (url.includes('/project-board/projects')) {
+      return { status: 200, body: { ok: true, projects: [{ id: 'p1', name: '旧绑定项目', root: 'E:/p1', available: true }] } }
+    }
+    if (url.includes('/project-board/board')) {
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          board: serverBoard,
+          notices: [{ id: 'p1', code: 'docs_binding_default', message: '旧绑定的 docs 已按清单调整' }]
+        }
+      }
+    }
+    return { status: 404, body: { ok: false } }
+  })
+
+  try {
+    await flush()
+    await flush()
+    const row = elementsByClass(app.getTree(), 'pbp-notice')[0]
+    assert.ok(row, '有 notices 时必须渲染提示行')
+    assert.match(texts(row).join(' '), /提示：/)
+    assert.match(texts(row).join(' '), /旧绑定的 docs 已按清单调整/)
+    const close = findByText(row, '关闭')
+    assert.ok(close, '提示行必须可关闭')
+    close.props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-notice').length, 0, '关闭后不得再显示')
+  } finally {
+    app.dispose()
+  }
+})
+
+test('3.1.0 不可用项目用 /projects notices 兜底，切项目不串旧提示', async () => {
+  const requests = []
+  const serverBoard = { schemaVersion: 1, rev: 1, items: [], groups: [] }
+  const app = createInteractivePanel(async (url) => {
+    requests.push(String(url))
+    if (url.includes('/project-board/projects')) {
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          projects: [
+            { id: 'a', name: '甲项目', root: 'E:/a', available: true },
+            { id: 'b', name: '乙项目', root: 'E:/b', available: false, code: 'manifest_invalid', message: '项目清单损坏' }
+          ],
+          notices: [{ id: 'b', code: 'manifest_invalid', message: '乙项目清单损坏，已回退默认路径' }]
+        }
+      }
+    }
+    if (url.includes('/project-board/board')) {
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          board: serverBoard,
+          notices: [{ id: 'a', code: 'docs_binding_default', message: '甲项目旧绑定已按清单调整' }]
+        }
+      }
+    }
+    return { status: 404, body: { ok: false } }
+  })
+
+  try {
+    await flush()
+    await flush()
+    // 1) 可用项目：显示 /board 的提示
+    const firstRow = elementsByClass(app.getTree(), 'pbp-notice')[0]
+    assert.ok(firstRow)
+    assert.match(texts(firstRow).join(' '), /甲项目旧绑定已按清单调整/)
+
+    // 2) 切到不可用项目：不发 /board，用 /projects 的 notices 兜底，且旧提示必须清空
+    elementsByClass(app.getTree(), 'pbp-pbtn')[0].props.onClick()
+    const target = collect(app.getTree(), (el) => el.props?.className === 'pbp-mitem')
+      .find((el) => texts(el).join(' ').includes('乙项目'))
+    assert.ok(target, '项目下拉里必须能找到乙项目')
+    target.props.onClick()
+    await flush()
+
+    const switchedRow = elementsByClass(app.getTree(), 'pbp-notice')[0]
+    assert.ok(switchedRow, '不可用项目也要显示 /projects 的解析提示')
+    assert.match(texts(switchedRow).join(' '), /乙项目清单损坏/)
+    assert.equal(texts(switchedRow).join(' ').includes('甲项目旧绑定'), false, '切项目后不得残留上一个项目的提示')
+    assert.equal(requests.some((u) => u.includes('/project-board/board') && u.includes('project=b')), false, '不可用项目不应发 /board')
+  } finally {
+    app.dispose()
+  }
+})

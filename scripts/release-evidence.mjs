@@ -46,7 +46,18 @@ function parserVersion() {
 }
 
 async function fileHashes() {
-  const files = ['package.json', 'package-lock.json', 'cordis.patch.yml', 'sources.lock.json', 'client/client.js', 'schema/board.schema.json', 'index.js'];
+  const files = [
+    'package.json',
+    'package-lock.json',
+    'cordis.patch.yml',
+    'sources.lock.json',
+    'client/client.js',
+    'schema/board.schema.json',
+    'index.js',
+    'scripts/board-store.mjs',
+    'scripts/import-board.mjs',
+    'scripts/run-tests.mjs'
+  ];
   const out = {};
   for (const rel of files) {
     const abs = path.join(PLUGIN_ROOT, rel);

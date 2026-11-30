@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readBoard, summarizeBoard, apply, boardRouteHandler } from '../index.js'
+import { readBoard, summarizeBoard, apply, boardRouteHandler, createBoardRoutes } from '../index.js'
 
 function boardAt(items) {
   const root = mkdtempSync(join(tmpdir(), 'pb-'))
@@ -80,7 +80,7 @@ test('路由处理器：200 带数据 / 404 无数据 / 400 坏参数', () => {
   assert.equal(JSON.parse(res3.body).code, 'missing_project', '无 project/root 参数时按新语义报 missing_project')
 })
 
-test('工具 execute：只接受 action=list，且原样返回失败原因；effect 可清理注册', async () => {
+test('工具 execute：支持 list/move/patch/undo/import，禁止 Agent 置 done；effect 可清理注册', async () => {
   let registered
   const disposers = []
   const ctx = {
@@ -91,7 +91,7 @@ test('工具 execute：只接受 action=list，且原样返回失败原因；eff
   apply(ctx)
   assert.equal(registered.name, 'project_board')
 
-  const bad = await registered.execute({ action: 'move', workspace: 'C:/x' })
+  const bad = await registered.execute({ action: 'delete', workspace: 'C:/x' })
   assert.equal(bad.code, 'unsupported_action')
 
   const empty = mkdtempSync(join(tmpdir(), 'pb-tool-'))
@@ -104,6 +104,141 @@ test('工具 execute：只接受 action=list，且原样返回失败原因；eff
   assert.equal(hit.ok, true)
   assert.equal(hit.counts.total, 1)
 
+  // Agent 禁置 done guard
+  const denied = await registered.execute({ action: 'move', workspace: root, id: 'A-1', lane: 'done', ifRev: 3 })
+  assert.equal(denied.ok, false)
+  assert.equal(denied.code, 'forbidden_done')
+
+  // Agent 可移至 blocked、加备注并 undo
+  const mv = await registered.execute({ action: 'move', workspace: root, id: 'A-1', lane: 'blocked', ifRev: 3 })
+  assert.equal(mv.ok, true)
+  assert.equal(mv.rev, 4)
+
+  const pt = await registered.execute({ action: 'patch', workspace: root, id: 'A-1', note: 'Agent 补注', ifRev: 4 })
+  assert.equal(pt.ok, true)
+  assert.equal(pt.item.overlay.note, 'Agent 补注')
+
+  const ud = await registered.execute({ action: 'undo', workspace: root, ifRev: 5 })
+  assert.equal(ud.ok, true)
+  assert.equal(ud.rev, 6)
+  assert.equal(ud.item.overlay.lane, 'blocked')
+  assert.equal(ud.item.overlay.note, undefined)
+
   for (const off of disposers.reverse()) off?.()
   assert.equal(registered, null, '卸载后工具必须注销')
+})
+
+test('HTTP 写路由：/move /patch /undo /import 与 409 conflict，import 不覆盖 overlay', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'pb-http-'))
+  const docsDir = join(root, 'docs')
+  mkdirSync(docsDir, { recursive: true })
+  writeFileSync(join(docsDir, '31_验收_WBS拆解明细.md'),
+    '| ID | 区域 | 功能点 | 验收标准（可失败） | 证据 | 状态 |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| A-1 | UI | 写路由 | 通过 | — | ❌ |\n')
+
+  const routes = createBoardRoutes({ projects: [{ id: 'p1', root }] })
+
+  // 1) import 初始化
+  const rImp1 = fakeRes()
+  await routes.importHandler({ body: { project: 'p1' } }, rImp1)
+  assert.equal(rImp1.status, 200)
+  const imp1Body = JSON.parse(rImp1.body)
+  assert.equal(imp1Body.ok, true)
+  assert.equal(imp1Body.rev, 1)
+
+  // 2) user 通过 HTTP move 到 done（用户允许置 done）
+  const rMove = fakeRes()
+  await routes.moveHandler({ body: { project: 'p1', id: 'A-1', lane: 'done', ifRev: 1 } }, rMove)
+  assert.equal(rMove.status, 200)
+  assert.equal(JSON.parse(rMove.body).rev, 2)
+
+  // 3) 过期 ifRev 返回 409 conflict
+  const rConflict = fakeRes()
+  await routes.patchHandler({ body: { project: 'p1', id: 'A-1', note: '旧版本', ifRev: 1 } }, rConflict)
+  assert.equal(rConflict.status, 409)
+  assert.equal(JSON.parse(rConflict.body).code, 'conflict')
+
+  // 4) undo 恢复到 todo
+  const rUndo = fakeRes()
+  await routes.undoHandler({ body: { project: 'p1', ifRev: 2, targetRev: 2 } }, rUndo)
+  assert.equal(rUndo.status, 200)
+  assert.equal(JSON.parse(rUndo.body).rev, 3)
+
+  // 5) patch 写备注后再次调用 /import（文档新增一行）→ 保留 overlay，不归零 rev
+  const rPatch = fakeRes()
+  await routes.patchHandler({ body: { project: 'p1', id: 'A-1', note: '保留备注', ifRev: 3 } }, rPatch)
+  assert.equal(rPatch.status, 200)
+  assert.equal(JSON.parse(rPatch.body).rev, 4)
+
+  writeFileSync(join(docsDir, '31_验收_WBS拆解明细.md'),
+    '| ID | 区域 | 功能点 | 验收标准（可失败） | 证据 | 状态 |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| A-1 | UI | 写路由 | 通过 | — | ❌ |\n| A-2 | UI | 新项 | 通过 | — | ❌ |\n')
+  const rImp2 = fakeRes()
+  await routes.importHandler({ body: { project: 'p1' } }, rImp2)
+  assert.equal(rImp2.status, 200)
+  const imp2Body = JSON.parse(rImp2.body)
+  assert.equal(imp2Body.rev, 5, '重导入必须递增 rev，不得重置为 1')
+  assert.equal(imp2Body.board.items.find((i) => i.id === 'A-1').overlay.note, '保留备注')
+})
+
+test('manifest 穿透、drift 漂移检测与 unbind 解绑路由', async () => {
+  const profileDir = mkdtempSync(join(tmpdir(), 'pb-prof-'))
+  const runtime = { ctx: { get: (n) => (n === 'profileContext' ? { dir: profileDir } : undefined) } }
+
+  // 1) 自定义 docsRoot / boardPath 的项目，直接按 root 读写应穿透 manifest.json
+  const customRoot = mkdtempSync(join(tmpdir(), 'pb-manifest-'))
+  mkdirSync(join(customRoot, 'spec'), { recursive: true })
+  mkdirSync(join(customRoot, '.dsh', 'project-board'), { recursive: true })
+  mkdirSync(join(customRoot, 'out'), { recursive: true })
+  writeFileSync(join(customRoot, 'spec', 'wbs.md'),
+    '| ID | 区域 | 功能点 | 验收标准（可失败） | 证据 | 状态 |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| FE-1 | UI | 自定义 | 可用 | — | ❌ |\n')
+  writeFileSync(join(customRoot, '.dsh', 'project-board', 'manifest.json'), JSON.stringify({
+    schemaVersion: 1,
+    docsRoot: 'spec',
+    boardPath: 'out/custom-board.json',
+    tables: [{ role: 'wbs', file: 'wbs.md' }]
+  }))
+
+  const cfgRoot = boardAt([ITEM('C-1', 'todo')])
+  const routes = createBoardRoutes({ projects: [{ id: 'cfg', root: cfgRoot }] }, runtime)
+
+  // 导入自定义项目
+  const rImp = fakeRes()
+  await routes.importHandler({ body: { root: customRoot } }, rImp)
+  assert.equal(rImp.status, 200)
+  assert.equal(readBoard(customRoot).ok, true, 'readBoard 必须识别 manifest.json 的自定义 boardPath')
+
+  // 刚导入后 drift.hasDrift 必须为 false；修改 spec/wbs.md 后变为 true
+  const rBoard1 = fakeRes()
+  routes.boardHandler({ url: `/project-board/board?root=${encodeURIComponent(customRoot)}` }, rBoard1)
+  assert.equal(JSON.parse(rBoard1.body).drift.hasDrift, false)
+
+  writeFileSync(join(customRoot, 'spec', 'wbs.md'),
+    '| ID | 区域 | 功能点 | 验收标准（可失败） | 证据 | 状态 |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| FE-1 | UI | 自定义改 | 可用 | — | ✅ |\n')
+  const rBoard2 = fakeRes()
+  routes.boardHandler({ url: `/project-board/board?root=${encodeURIComponent(customRoot)}` }, rBoard2)
+  assert.equal(JSON.parse(rBoard2.body).drift.hasDrift, true, 'docs 改动后 boardHandler 应检测出 drift')
+
+  // 2) bind 注册的项目 removable=true 且可解绑；config 项目 removable=false 且拒绝解绑
+  const rBind = fakeRes()
+  await routes.bindHandler({ body: { root: customRoot, docs: 'spec' } }, rBind)
+  assert.equal(rBind.status, 200)
+  const boundId = JSON.parse(rBind.body).project.id
+
+  const rList = fakeRes()
+  routes.projectsHandler({}, rList)
+  const listed = JSON.parse(rList.body).projects
+  assert.equal(listed.find((p) => p.id === 'cfg').removable, false)
+  assert.equal(listed.find((p) => p.id === boundId).removable, true)
+
+  const rCfgUnbind = fakeRes()
+  await routes.unbindHandler({ body: { project: 'cfg' } }, rCfgUnbind)
+  assert.equal(rCfgUnbind.status, 409)
+  assert.equal(JSON.parse(rCfgUnbind.body).code, 'config_managed')
+
+  const rUnbind = fakeRes()
+  await routes.unbindHandler({ body: { project: boundId } }, rUnbind)
+  assert.equal(rUnbind.status, 200)
+
+  const rAfter = fakeRes()
+  routes.projectsHandler({}, rAfter)
+  assert.equal(JSON.parse(rAfter.body).projects.some((p) => p.id === boundId), false)
 })

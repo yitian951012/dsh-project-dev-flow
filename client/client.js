@@ -27,6 +27,19 @@ window.__ModuleLoader__.load({
       return Number.isFinite(parsed) ? parsed : (typeof fallback === 'number' ? fallback : 0)
     }
 
+    // 服务端 notice 自带中文；缺失时按 code 用本地回退文案（不引新依赖、不依赖宿主字典是否齐全）。
+    const NOTICE_FALLBACK = {
+      docs_binding_default: '旧绑定的文档目录已按项目清单调整',
+      manifest_docs_missing: '清单指向的文档目录不存在，已改用现有文档目录',
+      manifest_invalid: '项目清单损坏，已回退默认路径',
+      manifest_path_outside_root: '项目清单路径越出项目根目录，写入已拒绝',
+      board_path_outside_root: '看板路径越出项目根目录，写入已拒绝'
+    }
+    const noticeText = (entry) => {
+      const notice = obj(entry)
+      return text(notice.message) || text(NOTICE_FALLBACK[text(notice.code)]) || '项目路径已自动调整'
+    }
+
     const pathOf = (workspace) => text(workspace && (workspace.path || workspace.dir || workspace.root))
 
     function pickWorkspace(snapshot) {
@@ -44,7 +57,8 @@ window.__ModuleLoader__.load({
      * 裸 fetch：路由相对 document.baseURI 解析，规避宿主 fetch 包装差异。
      * ------------------------------------------------------------------ */
     const baseUrl = (path, params) => {
-      const url = new URL(String(path || '').replace(/^\/+/, ''), document.baseURI)
+      const origin = typeof document !== 'undefined' && document && document.baseURI ? document.baseURI : 'http://127.0.0.1/'
+      const url = new URL(String(path || '').replace(/^\/+/, ''), origin)
       for (const [key, value] of Object.entries(params || {})) {
         if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value))
       }
@@ -115,7 +129,31 @@ window.__ModuleLoader__.load({
       { id: 'STAGE-7', no: '07', title: '打包部署与交付' },
       { id: 'STAGE-8', no: '08', title: '运维监控与知识沉淀' }
     ]
-    const UNASSIGNED_ID = '__unassigned__'
+    const CARD_MOVE_TARGETS = [
+      { id: 'todo', label: '待办' },
+      { id: 'blocked', label: '阻塞' },
+      { id: 'decision', label: '待裁决' },
+      { id: 'done', label: '标记完成' }
+    ]
+    const UNDO_TIMEOUT_MS = 6000
+
+    function cardKeyOf(item, fallbackIndex) {
+      const id = text(obj(item).id, String(fallbackIndex ?? ''))
+      const kind = text(obj(item).kind)
+      const anchor = obj(obj(item).anchor)
+      return `${kind}|${id}|${text(anchor.doc)}|${text(anchor.line)}`
+    }
+
+    function cardPayload(item) {
+      const target = obj(item)
+      const anchor = obj(target.anchor)
+      return {
+        id: text(target.id),
+        kind: text(target.kind) || undefined,
+        anchorDoc: text(anchor.doc) || undefined,
+        anchorLine: Number.isInteger(anchor.line) ? anchor.line : undefined
+      }
+    }
     const DOT_TONES = {
       ok: 'var(--dsw-alias-state-success-primary)',
       err: 'var(--dsw-alias-state-error-primary)',
@@ -197,7 +235,20 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function buildMatrix(items) {
+    function itemMatchesFilter(item, query, adjustedOnly) {
+      const overlay = obj(item.overlay)
+      const adjusted = Boolean((overlay.lane && overlay.lane !== text(obj(item.derived).lane)) || text(overlay.note))
+      if (adjustedOnly && !adjusted) return false
+      const q = text(query).trim().toLowerCase()
+      if (!q) return true
+      const hay = `${text(item.id)} ${text(item.title)} ${text(overlay.note)}`.toLowerCase()
+      return hay.includes(q)
+    }
+
+    function buildMatrix(items, opts) {
+      const filter = obj(opts)
+      const query = text(filter.query)
+      const adjustedOnly = filter.adjustedOnly === true
       const bucket = () => ({ todo: [], blocked: [], decision: [], total: 0 })
       // 节点卡只贡献行与行头状态，不作为卡片计入任何列（原行为不变）。
       const nodeEntries = new Map()
@@ -224,20 +275,42 @@ window.__ModuleLoader__.load({
       const byRow = new Map()
       for (const row of rows) byRow.set(row.id, bucket())
       const unassigned = bucket()
+      const unmappedItems = []
+      const doneItems = []
+      let adjustedCount = 0
       for (const raw of arr(items)) {
         const item = obj(raw)
         const kind = text(item.kind)
         if (kind === 'stage' || kind === 'gate') continue
+        const overlay = obj(item.overlay)
+        if ((overlay.lane && overlay.lane !== text(obj(item.derived).lane)) || text(overlay.note)) adjustedCount += 1
+        if (!itemMatchesFilter(item, query, adjustedOnly)) continue
         const stage = stageOf(item)
-        const target = stage && byRow.has(stage) ? byRow.get(stage) : unassigned
+        const inMatrix = Boolean(stage && byRow.has(stage))
+        const target = inMatrix ? byRow.get(stage) : unassigned
         target.total += 1
         const lane = laneOf(item)
-        if (lane === 'blocked') target.blocked.push(item)
-        else if (lane === 'decision') target.decision.push(item)
-        else if (lane === 'todo') target.todo.push(item)
+        if (lane === 'done') {
+          doneItems.push(item)
+        } else {
+          if (!inMatrix) unmappedItems.push(item)
+          if (lane === 'blocked') target.blocked.push(item)
+          else if (lane === 'decision') target.decision.push(item)
+          else if (lane === 'todo') target.todo.push(item)
+        }
       }
       const stageCount = rows.reduce((count, row) => count + (row.gate ? 0 : 1), 0)
-      return { rows, nodes, byRow, unassigned, stageCount, gateCount: rows.length - stageCount }
+      return {
+        rows,
+        nodes,
+        byRow,
+        unassigned,
+        unmappedItems,
+        doneItems,
+        adjustedCount,
+        stageCount,
+        gateCount: rows.length - stageCount
+      }
     }
 
     /* ------------------------------------------------------------------ *
@@ -267,11 +340,28 @@ window.__ModuleLoader__.load({
       '.pbp-menu[data-open=false]{display:none}',
       '.pbp-mhead{padding:8px 12px 6px;font-size:10.5px;color:var(--dsw-alias-label-secondary);',
       'border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.pbp-mitem{display:flex;align-items:flex-start;gap:8px;width:100%;padding:9px 12px;text-align:left;',
-      'background:transparent;border:0;border-top:1px solid var(--dsw-alias-border-l1);color:inherit;',
-      'font:inherit;cursor:pointer}',
-      '.pbp-mitem:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.pbp-mitem[data-on=true]{background:var(--dsw-alias-bg-layer-2)}',
+      '.pbp-mrow{display:flex;align-items:stretch;border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.pbp-mrow[data-on=true]{background:var(--dsw-alias-bg-layer-2)}',
+      '.pbp-mrow:hover{background:var(--dsw-alias-bg-layer-2)}',
+      '.pbp-mitem{display:flex;align-items:flex-start;gap:8px;flex:1;min-width:0;padding:9px 12px;text-align:left;',
+      'background:transparent;border:0;color:inherit;font:inherit;cursor:pointer}',
+      '.pbp-munbind{border:0;border-left:1px solid var(--dsw-alias-border-l1);background:transparent;padding:0 10px;',
+      'font:inherit;font-size:10.5px;color:var(--dsw-alias-state-error-primary);cursor:pointer;flex:none}',
+      '.pbp-munbind:hover{background:var(--dsw-alias-bg-layer-1)}',
+      '.pbp-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.pbp-search{flex:1;min-width:160px;max-width:280px;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;',
+      'background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);padding:4px 9px;font:inherit;font-size:11.5px}',
+      '.pbp-chip{border:1px solid var(--dsw-alias-border-l2);border-radius:99px;padding:3px 9px;font:inherit;font-size:11px;',
+      'background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.pbp-chip[data-on=true]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);',
+      'background:var(--dsw-alias-bg-layer-2)}',
+      '.pbp-drift{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:8px;font-size:11.5px;',
+      'background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary)}',
+      '.pbp-drawer{border:1px dashed var(--dsw-alias-border-l2);border-radius:10px;padding:10px 12px;',
+      'display:flex;flex-direction:column;gap:8px;background:var(--dsw-alias-bg-layer-1)}',
+      '.pbp-dhead{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:600;',
+      'color:var(--dsw-alias-label-secondary)}',
+      '.pbp-dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}',
       '.pbp-mbody{min-width:0;flex:1}',
       '.pbp-mname{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}',
       '.pbp-tick{color:var(--dsw-alias-brand-primary);font-size:11px}',
@@ -306,15 +396,37 @@ window.__ModuleLoader__.load({
       'color:var(--dsw-alias-label-secondary);flex:none}',
       '.pbp-meta{font-size:10px;color:var(--dsw-alias-label-secondary)}',
       '.pbp-cell{display:flex;flex-direction:column;gap:6px;padding:7px 9px;min-width:0;',
-      'border-left:1px solid var(--dsw-alias-border-l1)}',
-      '.pbp-card{display:flex;flex-direction:column;gap:2px;padding:6px 8px;',
+      'border-left:1px solid var(--dsw-alias-border-l1);transition:background .12s ease}',
+      '.pbp-cell[data-drop=true]{background:var(--dsw-alias-bg-layer-2);outline:1px dashed var(--dsw-alias-brand-primary);outline-offset:-2px}',
+      '.pbp-card{display:flex;flex-direction:column;gap:3px;padding:6px 8px;',
       'background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);border-radius:7px}',
+      '.pbp-card[draggable=true]{cursor:grab}',
       '.pbp-card[data-tone=b]{border-left:2px solid var(--dsw-alias-state-error-primary)}',
       '.pbp-card[data-tone=v]{border-left:2px solid var(--dsw-alias-brand-primary)}',
+      '.pbp-ctop{display:flex;align-items:center;gap:6px;min-width:0}',
       '.pbp-id{font:600 9.5px/1.4 ui-monospace,Consolas,monospace;color:var(--dsw-alias-label-secondary);',
-      'overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}',
+      '.pbp-ov{font-size:9px;border:1px solid var(--dsw-alias-brand-primary);border-radius:4px;',
+      'padding:0 4px;color:var(--dsw-alias-brand-primary);flex:none}',
+      '.pbp-cbtn{border:0;background:transparent;padding:0 4px;border-radius:4px;font:inherit;font-size:10px;',
+      'color:var(--dsw-alias-label-secondary);cursor:pointer;flex:none}',
+      '.pbp-cbtn:hover{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
       '.pbp-ct{margin:0;font-size:11.5px;font-weight:600;line-height:1.32;display:-webkit-box;',
       '-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+      '.pbp-cnote{font-size:10.5px;line-height:1.35;color:var(--dsw-alias-label-secondary);',
+      'padding-top:2px;border-top:1px dashed var(--dsw-alias-border-l1)}',
+      '.pbp-cedit{display:flex;flex-direction:column;gap:5px;margin-top:4px;padding-top:5px;',
+      'border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.pbp-cmoves{display:flex;flex-wrap:wrap;gap:4px}',
+      '.pbp-cmini{border:1px solid var(--dsw-alias-border-l2);border-radius:5px;padding:2px 6px;',
+      'font:inherit;font-size:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);cursor:pointer}',
+      '.pbp-cmini:disabled{opacity:.45;cursor:not-allowed}',
+      '.pbp-cnoteedit{display:flex;gap:4px;align-items:center}',
+      '.pbp-cinp{flex:1;min-width:0;border:1px solid var(--dsw-alias-border-l2);border-radius:5px;',
+      'background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);padding:2px 6px;font:inherit;font-size:10.5px}',
+      '.pbp-undo{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:8px;',
+      'background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-brand-primary);font-size:11.5px}',
+      '.pbp-undotxt{flex:1;min-width:0}',
       '.pbp-more{align-self:flex-start;background:transparent;border:0;padding:1px 2px;font:inherit;',
       'font-size:10px;color:var(--dsw-alias-label-secondary);cursor:pointer}',
       '.pbp-none{padding:2px;font-size:10.5px;color:var(--dsw-alias-label-secondary)}',
@@ -392,9 +504,74 @@ window.__ModuleLoader__.load({
       const lane = text(input.lane)
       const tone = lane === 'blocked' ? 'b' : (lane === 'decision' ? 'v' : '')
       const title = text(item.title) || text(obj(item.extra).note) || '（无标题）'
-      return h('article', { className: 'pbp-card', 'data-tone': tone },
-        h('span', { className: 'pbp-id' }, `${id} · ${label}`),
-        h('h4', { className: 'pbp-ct' }, title))
+      const overlay = obj(item.overlay)
+      const note = text(overlay.note)
+      const adjusted = Boolean(overlay.lane && overlay.lane !== text(obj(item.derived).lane))
+      const key = text(input.cardKey)
+      const editing = Boolean(key && input.activeCardKey === key)
+      const busy = input.writeBusy === true
+      const canWrite = typeof input.onMove === 'function' || typeof input.onPatch === 'function'
+
+      return h('article', {
+        className: 'pbp-card',
+        'data-tone': tone,
+        'data-card-id': id,
+        draggable: typeof input.onDragStart === 'function' && !busy,
+        onDragStart: typeof input.onDragStart === 'function'
+          ? (event) => {
+              try {
+                if (event && event.dataTransfer) {
+                  event.dataTransfer.effectAllowed = 'move'
+                  event.dataTransfer.setData('text/plain', id)
+                }
+              } catch { /* 忽略 */ }
+              input.onDragStart(item, lane)
+            }
+          : undefined,
+        onDragEnd: typeof input.onDragEnd === 'function' ? () => input.onDragEnd() : undefined
+      },
+        h('div', { className: 'pbp-ctop' },
+          h('span', { className: 'pbp-id' }, `${id} · ${label}`),
+          adjusted ? h('span', { className: 'pbp-ov' }, '已调整') : null,
+          canWrite
+            ? h('button', {
+                type: 'button',
+                className: 'pbp-cbtn',
+                'aria-label': `调整卡片 ${id}`,
+                'aria-expanded': editing ? 'true' : 'false',
+                onClick: () => { if (typeof input.onToggleEdit === 'function') input.onToggleEdit(key, note) }
+              }, editing ? '收起' : '调整')
+            : null),
+        h('h4', { className: 'pbp-ct' }, title),
+        note ? h('div', { className: 'pbp-cnote' }, `备注：${note}`) : null,
+        editing
+          ? h('div', { className: 'pbp-cedit' },
+              h('div', { className: 'pbp-cmoves' },
+                CARD_MOVE_TARGETS.map((target) => h('button', {
+                  key: target.id,
+                  type: 'button',
+                  className: 'pbp-cmini',
+                  disabled: busy || lane === target.id,
+                  'data-move-to': target.id,
+                  onClick: () => { if (typeof input.onMove === 'function') input.onMove(item, target.id) }
+                }, target.label))),
+              h('div', { className: 'pbp-cnoteedit' },
+                h('input', {
+                  className: 'pbp-cinp',
+                  value: text(input.noteDraft),
+                  placeholder: '添加备注（留空保存可清空）',
+                  'aria-label': `卡片 ${id} 备注`,
+                  onChange: (event) => {
+                    if (typeof input.onNoteChange === 'function') input.onNoteChange(text(event && event.target && event.target.value))
+                  }
+                }),
+                h('button', {
+                  type: 'button',
+                  className: 'pbp-cmini',
+                  disabled: busy,
+                  onClick: () => { if (typeof input.onPatch === 'function') input.onPatch(item, text(input.noteDraft)) }
+                }, '保存备注')))
+          : null)
     }
 
     function Cell(props) {
@@ -406,9 +583,45 @@ window.__ModuleLoader__.load({
       const shown = open ? list : list.slice(0, 2)
       const hidden = Math.max(list.length - shown.length, 0)
       const onToggle = typeof input.onToggle === 'function' ? input.onToggle : null
-      return h('div', { className: 'pbp-cell', role: 'cell' },
+      const lane = text(input.lane)
+      const isDropTarget = Boolean(cellKey && input.dragOverCell === cellKey)
+      return h('div', {
+        className: 'pbp-cell',
+        role: 'cell',
+        'data-drop': isDropTarget ? 'true' : 'false',
+        onDragOver: typeof input.onDragOver === 'function'
+          ? (event) => {
+              if (event && typeof event.preventDefault === 'function') event.preventDefault()
+              input.onDragOver(cellKey)
+            }
+          : undefined,
+        onDragLeave: typeof input.onDragLeave === 'function' ? () => input.onDragLeave(cellKey) : undefined,
+        onDrop: typeof input.onDrop === 'function'
+          ? (event) => {
+              if (event && typeof event.preventDefault === 'function') event.preventDefault()
+              input.onDrop(lane, cellKey)
+            }
+          : undefined
+      },
         shown.length === 0 ? h('span', { className: 'pbp-none' }, '无事项') : null,
-        shown.map((it, index) => h(Card, { key: `${cellKey}-${index}`, item: it, lane: text(input.lane) })),
+        shown.map((it, index) => {
+          const ck = `${cellKey}:${cardKeyOf(it, index)}`
+          return h(Card, {
+            key: ck,
+            cardKey: ck,
+            item: it,
+            lane,
+            activeCardKey: input.activeCardKey,
+            noteDraft: input.noteDraft,
+            writeBusy: input.writeBusy,
+            onToggleEdit: input.onToggleEdit,
+            onNoteChange: input.onNoteChange,
+            onMove: input.onMove,
+            onPatch: input.onPatch,
+            onDragStart: input.onDragStart,
+            onDragEnd: input.onDragEnd
+          })
+        }),
         list.length > 2
           ? h('button', {
               key: 'more',
@@ -453,7 +666,20 @@ window.__ModuleLoader__.load({
           lane: column.id,
           items: arr(bucket[column.id]),
           expanded: input.expanded,
-          onToggle: input.onToggle
+          onToggle: input.onToggle,
+          activeCardKey: input.activeCardKey,
+          noteDraft: input.noteDraft,
+          writeBusy: input.writeBusy,
+          dragOverCell: input.dragOverCell,
+          onToggleEdit: input.onToggleEdit,
+          onNoteChange: input.onNoteChange,
+          onMove: input.onMove,
+          onPatch: input.onPatch,
+          onDragStart: input.onDragStart,
+          onDragEnd: input.onDragEnd,
+          onDragOver: input.onDragOver,
+          onDragLeave: input.onDragLeave,
+          onDrop: input.onDrop
         })))
     }
 
@@ -462,7 +688,6 @@ window.__ModuleLoader__.load({
       const grid = obj(input.matrix)
       const nodes = grid.nodes instanceof Map ? grid.nodes : new Map()
       const byRow = grid.byRow instanceof Map ? grid.byRow : new Map()
-      const unassigned = obj(grid.unassigned)
       const head = h('div', { className: 'pbp-mrowhead', role: 'row' },
         h('div', { className: 'pbp-ch', 'data-first': 'true', role: 'columnheader' }, '流程节点'),
         LANE_COLUMNS.map((column) => h('div', {
@@ -480,7 +705,20 @@ window.__ModuleLoader__.load({
         node: nodes.get(row.id) || null,
         bucket: byRow.get(row.id) || {},
         expanded: input.expanded,
-        onToggle: input.onToggle
+        onToggle: input.onToggle,
+        activeCardKey: input.activeCardKey,
+        noteDraft: input.noteDraft,
+        writeBusy: input.writeBusy,
+        dragOverCell: input.dragOverCell,
+        onToggleEdit: input.onToggleEdit,
+        onNoteChange: input.onNoteChange,
+        onMove: input.onMove,
+        onPatch: input.onPatch,
+        onDragStart: input.onDragStart,
+        onDragEnd: input.onDragEnd,
+        onDragOver: input.onDragOver,
+        onDragLeave: input.onDragLeave,
+        onDrop: input.onDrop
       }))
       return h('div', { className: 'pbp-matrix', role: 'table', 'aria-label': '按流程节点的项目看板矩阵' },
         head, rows)
@@ -532,21 +770,34 @@ window.__ModuleLoader__.load({
         ? ''
         : (text(project.code) === 'no_board' ? '未导入看板数据' : '不可用')
       const onSelect = typeof input.onSelect === 'function' ? input.onSelect : null
-      return h('button', {
-        type: 'button',
-        className: 'pbp-mitem',
-        'data-on': input.active ? 'true' : 'false',
-        role: 'menuitem',
-        onClick: () => { if (onSelect) onSelect(text(project.id)) }
-      },
-        h(Dot, { tone: available ? 'ok' : 'err' }),
-        h('div', { className: 'pbp-mbody' },
-          h('div', { className: 'pbp-mname' },
-            h('span', null, name),
-            input.active ? h('span', { className: 'pbp-tick' }, '✓') : null,
-            badge ? h('span', { className: 'pbp-badge' }, badge) : null),
-          text(project.root) ? h('div', { className: 'pbp-mpath' }, text(project.root)) : null),
-        h('div', { className: 'pbp-mmetrics' }, metrics))
+      const onUnbind = typeof input.onUnbind === 'function' ? input.onUnbind : null
+      return h('div', { className: 'pbp-mrow', 'data-on': input.active ? 'true' : 'false' },
+        h('button', {
+          type: 'button',
+          className: 'pbp-mitem',
+          role: 'menuitem',
+          onClick: () => { if (onSelect) onSelect(text(project.id)) }
+        },
+          h(Dot, { tone: available ? 'ok' : 'err' }),
+          h('div', { className: 'pbp-mbody' },
+            h('div', { className: 'pbp-mname' },
+              h('span', null, name),
+              input.active ? h('span', { className: 'pbp-tick' }, '✓') : null,
+              badge ? h('span', { className: 'pbp-badge' }, badge) : null),
+            text(project.root) ? h('div', { className: 'pbp-mpath' }, text(project.root)) : null),
+          h('div', { className: 'pbp-mmetrics' }, metrics)),
+        project.removable === true && onUnbind
+          ? h('button', {
+              type: 'button',
+              className: 'pbp-munbind',
+              'aria-label': `移除项目 ${name}`,
+              title: '从看板列表解绑（不删除本地项目文件）',
+              onClick: (event) => {
+                if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+                onUnbind(text(project.id), name)
+              }
+            }, '移除')
+          : null)
     }
 
     /** 绑定弹窗两态：校验前（idle/busy）与校验后（ok / 错误清单 + snippet）。 */
@@ -694,7 +945,7 @@ window.__ModuleLoader__.load({
         bindOpen: false,
         bindRoot: '',
         bindName: '',
-        bindDocs: 'docs',
+        bindDocs: '',
         bindScaffold: true,
         bindPhase: 'idle',       // idle | checking | binding | checked
         bindResult: null,
@@ -702,7 +953,21 @@ window.__ModuleLoader__.load({
         bindSnippet: '',
         importBusy: false,
         importMessage: '',
-        notice: ''
+        notice: '',
+        activeCardKey: null,
+        noteDraft: '',
+        writeBusy: false,
+        writeError: null,
+        undoItem: null,
+        dragging: null,
+        dragOverCell: null,
+        drift: null,
+        boardNotices: [],
+        projectNotices: [],
+        searchQuery: '',
+        filterAdjusted: false,
+        showDone: false,
+        showUnmapped: false
       }
     }
 
@@ -739,7 +1004,10 @@ window.__ModuleLoader__.load({
               configReceived: payload.configReceived !== false,
               configured: Number.isFinite(Number(payload.configured)) ? Number(payload.configured) : projects.length,
               projects,
-              errors
+              errors,
+              // /projects 的解析提示：不可用项目不发 /board，用它兜底；刷新/切项目时同时清空旧看板提示。
+              projectNotices: arr(payload.notices),
+              boardNotices: []
             }
             if (projects.length > 0) {
               setState((prev) => {
@@ -794,14 +1062,24 @@ window.__ModuleLoader__.load({
 
       // 2) 选中项目的看板：GET /project-board/board?project=|root=
       const currentId = text(page.currentId)
+      const currentProject = arr(page.projects).find((entry) => text(obj(entry).id) === currentId) || null
+      const currentAvailable = Boolean(currentProject && obj(currentProject).available !== false)
+      const currentKey = currentProject
+        ? `${currentId}|${obj(currentProject).workspaceFallback ? 'ws' : 'id'}|${text(obj(currentProject).root)}|${currentAvailable}`
+        : ''
+      const skipNextFetchRef = React.useRef(false)
       React.useEffect(() => {
-        if (!currentId) return undefined
-        const hit = arr(page.projects).find((entry) => text(obj(entry).id) === currentId)
-        if (!hit || obj(hit).available === false) return undefined
+        if (!currentId || !currentAvailable || !currentProject) return undefined
+        if (skipNextFetchRef.current === true) {
+          skipNextFetchRef.current = false
+          return undefined
+        }
         let live = true
         const controller = new AbortController()
         setState((prev) => ({ ...prev, boardLoading: true, boardError: null }))
-        const params = obj(hit).workspaceFallback ? { root: text(obj(hit).root) } : { project: currentId }
+        const params = obj(currentProject).workspaceFallback
+          ? { root: text(obj(currentProject).root) }
+          : { project: currentId }
         getJson(baseUrl('/project-board/board', params), controller.signal)
           .then((body) => {
             if (!live) return
@@ -811,11 +1089,21 @@ window.__ModuleLoader__.load({
                 ...prev,
                 board: null,
                 boardLoading: false,
-                boardError: text(payload.message, '读取看板失败')
+                boardError: text(payload.message, '读取看板失败'),
+                // 404/400 也可能带解析提示（如清单路径越界），一并展示。
+                boardNotices: arr(payload.notices)
               }))
               return
             }
-            setState((prev) => ({ ...prev, board: obj(payload.board), boardLoading: false, boardError: null }))
+            setState((prev) => ({
+              ...prev,
+              board: obj(payload.board),
+              drift: payload.drift && typeof payload.drift === 'object' ? payload.drift : null,
+              // 解析相关的提示（旧绑定按清单调整 / 清单损坏等）只新增字段，空数组也要覆盖旧值。
+              boardNotices: arr(payload.notices),
+              boardLoading: false,
+              boardError: null
+            }))
           })
           .catch((error) => {
             if (!live) return
@@ -830,7 +1118,7 @@ window.__ModuleLoader__.load({
           live = false
           try { controller.abort() } catch { /* 忽略 */ }
         }
-      }, [currentId, page.projects])
+      }, [currentKey, reloadTick])
 
       /* ------------------------------ 交互 ------------------------------ */
       const selectProject = (id) => {
@@ -844,6 +1132,8 @@ window.__ModuleLoader__.load({
             board: null,
             boardError: null,
             boardLoading: true,
+            // 切换项目必须丢掉上一个项目的解析提示，等 /board 返回本项目的 notices。
+            boardNotices: [],
             expanded: {}
           }
         })
@@ -879,7 +1169,7 @@ window.__ModuleLoader__.load({
         bindSnippet: '',
         bindRoot: text(prev.bindRoot) || fallbackRoot,
         bindName: text(prev.bindName),
-        bindDocs: text(prev.bindDocs) || 'docs'
+        bindDocs: text(prev.bindDocs)
       }))
 
       const closeBind = () => setState((prev) => ({
@@ -901,11 +1191,13 @@ window.__ModuleLoader__.load({
 
       const submitBind = async (mode) => {
         const isBind = mode === 'bind'
+        const typedDocs = text(page.bindDocs).trim()
         const draft = {
           root: text(page.bindRoot).trim(),
-          docs: text(page.bindDocs).trim() || 'docs',
           name: text(page.bindName).trim()
         }
+        // 用户没填 docs 就不带该字段：让服务端按 manifest.docsRoot / 默认解析，避免把默认值写死。
+        if (typedDocs) draft.docs = typedDocs
         if (!draft.root) {
           setState((prev) => ({
             ...prev,
@@ -1025,6 +1317,25 @@ window.__ModuleLoader__.load({
           }))
           return
         }
+        // 直接复用接口返回的最新 board，避免再触发一次重复的 GET 拉取。
+        if (payload.board && typeof payload.board === 'object') {
+          if (!currentAvailable) skipNextFetchRef.current = true
+          setState((prev) => ({
+            ...prev,
+            importBusy: false,
+            board: obj(payload.board),
+            drift: { checked: true, hasDrift: false },
+            projects: arr(prev.projects).map((p) => (
+              text(obj(p).id) === text(id) || (root && text(obj(p).root) === text(root))
+                ? { ...obj(p), available: true, rev: num(payload.rev, obj(p).rev) }
+                : p
+            )),
+            importMessage: payload.noop === true
+              ? '文档已最新，无需重新导入'
+              : `已同步 ${num(payload.items)} 条看板记录`
+          }))
+          return
+        }
         setState((prev) => ({
           ...prev,
           importBusy: false,
@@ -1033,10 +1344,180 @@ window.__ModuleLoader__.load({
         }))
       }
 
+      const unbindProject = async (id, name) => {
+        if (!text(id)) return
+        setState((prev) => ({ ...prev, writeError: null, notice: '' }))
+        let result
+        try {
+          result = await postJson('/project-board/unbind', { project: id })
+        } catch (error) {
+          setState((prev) => ({
+            ...prev,
+            writeError: { code: 'unbind_failed', message: text(error && error.message, '解绑请求失败'), conflict: false }
+          }))
+          return
+        }
+        const payload = obj(result.body)
+        if (result.ok !== true || payload.ok !== true) {
+          setState((prev) => ({
+            ...prev,
+            writeError: { code: text(payload.code, 'unbind_failed'), message: text(payload.message, '解绑失败'), conflict: false }
+          }))
+          return
+        }
+        setState((prev) => {
+          const remaining = arr(prev.projects).filter((p) => text(obj(p).id) !== id)
+          const removedCurrent = text(prev.currentId) === id
+          return {
+            ...prev,
+            projects: remaining,
+            currentId: removedCurrent ? (remaining[0] ? text(obj(remaining[0]).id) : null) : prev.currentId,
+            board: removedCurrent ? null : prev.board,
+            pickerOpen: false,
+            notice: `已移除绑定「${text(name, id)}」（本地项目文件未改动）`,
+            reloadTick: num(prev.reloadTick) + 1
+          }
+        })
+      }
+
       const onKeyDown = (event) => {
         if (!event || event.key !== 'Escape') return
         if (page.bindOpen === true) closeBind()
         else if (page.pickerOpen === true) closePicker()
+        else if (page.activeCardKey) setState((prev) => ({ ...prev, activeCardKey: null }))
+      }
+
+      // 6 秒撤销提示条自动收起（与方案约定一致）。
+      const activeUndoRev = page.undoItem && page.undoItem.targetRev
+      React.useEffect(() => {
+        if (!activeUndoRev) return undefined
+        const timer = setTimeout(() => {
+          setState((prev) => (prev.undoItem && prev.undoItem.targetRev === activeUndoRev ? { ...prev, undoItem: null } : prev))
+        }, UNDO_TIMEOUT_MS)
+        return () => clearTimeout(timer)
+      }, [activeUndoRev])
+
+      const projectScope = () => {
+        const hit = arr(page.projects).find((entry) => text(obj(entry).id) === text(page.currentId))
+        if (!hit) return null
+        return obj(hit).workspaceFallback ? { root: text(obj(hit).root) } : { project: text(obj(hit).id) }
+      }
+
+      const toggleCardEdit = (key, noteValue) => {
+        setState((prev) => ({
+          ...prev,
+          activeCardKey: prev.activeCardKey === key ? null : key,
+          noteDraft: prev.activeCardKey === key ? '' : text(noteValue),
+          writeError: null
+        }))
+      }
+
+      const setNoteDraft = (value) => setState((prev) => ({ ...prev, noteDraft: text(value) }))
+
+      const runBoardWrite = async (endpoint, body, onDone) => {
+        const scope = projectScope()
+        const currentBoard = page.board && typeof page.board === 'object' ? page.board : null
+        if (!scope || !currentBoard) return
+        setState((prev) => ({ ...prev, writeBusy: true, writeError: null, notice: '' }))
+        let result
+        try {
+          result = await postJson(endpoint, {
+            ...scope,
+            ...body,
+            ifRev: num(currentBoard.rev),
+            opId: `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+          })
+        } catch (error) {
+          setState((prev) => ({
+            ...prev,
+            writeBusy: false,
+            writeError: { code: 'network_error', message: text(error && error.message, '请求失败'), conflict: false }
+          }))
+          return
+        }
+        const payload = obj(result.body)
+        if (result.ok !== true || payload.ok !== true) {
+          const isConflict = result.status === 409 || payload.code === 'conflict'
+          setState((prev) => ({
+            ...prev,
+            writeBusy: false,
+            writeError: {
+              code: text(payload.code, 'write_failed'),
+              message: text(payload.message, '写入失败'),
+              conflict: isConflict
+            }
+          }))
+          return
+        }
+        onDone(payload)
+      }
+
+      const moveCard = (item, targetLane) => {
+        const target = obj(item)
+        const payload = cardPayload(target)
+        const laneInfo = CARD_MOVE_TARGETS.find((t) => t.id === targetLane)
+        runBoardWrite('/project-board/move', { ...payload, lane: targetLane }, (res) => {
+          setState((prev) => ({
+            ...prev,
+            writeBusy: false,
+            activeCardKey: null,
+            dragging: null,
+            dragOverCell: null,
+            board: res.board && typeof res.board === 'object' ? res.board : prev.board,
+            undoItem: {
+              targetRev: num(res.rev),
+              label: `已将 ${payload.id} 移至「${laneInfo ? laneInfo.label : targetLane}」`
+            }
+          }))
+        })
+      }
+
+      const patchCard = (item, noteText) => {
+        const target = obj(item)
+        const payload = cardPayload(target)
+        runBoardWrite('/project-board/patch', { ...payload, note: text(noteText) }, (res) => {
+          setState((prev) => ({
+            ...prev,
+            writeBusy: false,
+            activeCardKey: null,
+            board: res.board && typeof res.board === 'object' ? res.board : prev.board,
+            undoItem: {
+              targetRev: num(res.rev),
+              label: text(noteText) ? `已更新 ${payload.id} 的备注` : `已清空 ${payload.id} 的备注`
+            }
+          }))
+        })
+      }
+
+      const undoLast = () => {
+        const targetRev = page.undoItem && num(page.undoItem.targetRev)
+        if (!targetRev) return
+        runBoardWrite('/project-board/undo', { targetRev }, (res) => {
+          setState((prev) => ({
+            ...prev,
+            writeBusy: false,
+            undoItem: null,
+            board: res.board && typeof res.board === 'object' ? res.board : prev.board,
+            notice: '已撤销刚才的看板调整'
+          }))
+        })
+      }
+
+      const dismissUndo = () => setState((prev) => ({ ...prev, undoItem: null }))
+      const dismissNotices = () => setState((prev) => ({ ...prev, boardNotices: [], projectNotices: [] }))
+      const handleDragStart = (item, fromLane) => setState((prev) => ({ ...prev, dragging: { item, fromLane } }))
+      const handleDragEnd = () => setState((prev) => ({ ...prev, dragging: null, dragOverCell: null }))
+      const handleDragOver = (cellKey) => {
+        if (page.dragOverCell !== cellKey) setState((prev) => ({ ...prev, dragOverCell: cellKey }))
+      }
+      const handleDragLeave = (cellKey) => {
+        if (page.dragOverCell === cellKey) setState((prev) => ({ ...prev, dragOverCell: null }))
+      }
+      const handleDrop = (targetLane) => {
+        const drag = page.dragging
+        setState((prev) => ({ ...prev, dragging: null, dragOverCell: null }))
+        if (!drag || !drag.item || drag.fromLane === targetLane) return
+        moveCard(drag.item, targetLane)
       }
 
       /* ------------------------------ 渲染 ------------------------------ */
@@ -1045,10 +1526,18 @@ window.__ModuleLoader__.load({
       const current = projects.find((entry) => text(obj(entry).id) === text(page.currentId)) || null
       const board = page.board && typeof page.board === 'object' ? page.board : null
       const items = board ? arr(board.items).filter((entry) => entry && typeof entry === 'object') : []
-      const matrix = buildMatrix(items)
+      const matrix = buildMatrix(items, { query: page.searchQuery, adjustedOnly: page.filterAdjusted === true })
       const groups = board ? arr(board.groups).filter((entry) => entry && typeof entry === 'object') : []
       const errors = arr(page.errors)
       const notice = text(page.notice)
+      const drift = page.drift && typeof page.drift === 'object' && page.drift.hasDrift === true ? page.drift : null
+      const noticeScopeAvailable = Boolean(current) && obj(current).available !== false
+      const boardNotices = arr(page.boardNotices).filter((entry) => entry && typeof entry === 'object')
+      const projectNotices = arr(page.projectNotices).filter((entry) => entry && typeof entry === 'object')
+      // 不可用项目不会发 /board：用 /projects 的解析提示兜底；可用项目只认 /board 的本次结论。
+      const shownNotices = noticeScopeAvailable
+        ? boardNotices
+        : projectNotices.filter((entry) => !text(entry.id) || text(entry.id) === text(page.currentId))
 
       const act = (label, onClick, extra, key) => h('button', {
         key,
@@ -1096,7 +1585,8 @@ window.__ModuleLoader__.load({
                 key: text(obj(entry).id) || `project-${index}`,
                 project: entry,
                 active: text(obj(entry).id) === text(page.currentId),
-                onSelect: selectProject
+                onSelect: selectProject,
+                onUnbind: unbindProject
               })),
           h('button', { type: 'button', className: 'pbp-newitem', onClick: openBind },
             '＋ 绑定项目…',
@@ -1163,8 +1653,110 @@ window.__ModuleLoader__.load({
             ]
           })
         }
+        const renderExtraCard = (item, index, laneId) => {
+          const ck = `extra:${laneId}:${cardKeyOf(item, index)}`
+          return h(Card, {
+            key: ck,
+            cardKey: ck,
+            item,
+            lane: laneId,
+            activeCardKey: page.activeCardKey,
+            noteDraft: page.noteDraft,
+            writeBusy: page.writeBusy === true,
+            onToggleEdit: toggleCardEdit,
+            onNoteChange: setNoteDraft,
+            onMove: moveCard,
+            onPatch: patchCard
+          })
+        }
+        const hasSearch = text(page.searchQuery) !== ''
+        const hasFilters = hasSearch || page.filterAdjusted === true
         return h('div', { className: 'pbp-vstack' },
-          h(Matrix, { matrix, expanded: page.expanded, onToggle: toggleCell }),
+          items.length > 0
+            ? h('div', { className: 'pbp-bar' },
+                h('input', {
+                  className: 'pbp-search',
+                  type: 'search',
+                  value: text(page.searchQuery),
+                  placeholder: '搜索 ID / 标题 / 备注…',
+                  'aria-label': '搜索看板卡片',
+                  onChange: (event) => setState((prev) => ({
+                    ...prev,
+                    searchQuery: text(event && event.target && event.target.value)
+                  }))
+                }),
+                h('button', {
+                  type: 'button',
+                  className: 'pbp-chip',
+                  'data-on': page.filterAdjusted === true ? 'true' : 'false',
+                  onClick: () => setState((prev) => ({ ...prev, filterAdjusted: prev.filterAdjusted !== true }))
+                }, `已调整 (${num(matrix.adjustedCount)})`),
+                h('button', {
+                  type: 'button',
+                  className: 'pbp-chip',
+                  'data-on': page.showDone === true ? 'true' : 'false',
+                  onClick: () => setState((prev) => ({ ...prev, showDone: prev.showDone !== true }))
+                }, `已完成 (${matrix.doneItems.length})`),
+                matrix.unmappedItems.length > 0
+                  ? h('button', {
+                      type: 'button',
+                      className: 'pbp-chip',
+                      'data-on': page.showUnmapped === true ? 'true' : 'false',
+                      onClick: () => setState((prev) => ({ ...prev, showUnmapped: prev.showUnmapped !== true }))
+                    }, `未映射 (${matrix.unmappedItems.length})`)
+                  : null,
+                hasFilters
+                  ? h('button', {
+                      type: 'button',
+                      className: 'pbp-chip',
+                      onClick: () => setState((prev) => ({ ...prev, searchQuery: '', filterAdjusted: false }))
+                    }, '清除筛选')
+                  : null)
+            : null,
+          h(Matrix, {
+            matrix,
+            expanded: page.expanded,
+            onToggle: toggleCell,
+            activeCardKey: page.activeCardKey,
+            noteDraft: page.noteDraft,
+            writeBusy: page.writeBusy === true,
+            dragOverCell: page.dragOverCell,
+            onToggleEdit: toggleCardEdit,
+            onNoteChange: setNoteDraft,
+            onMove: moveCard,
+            onPatch: patchCard,
+            onDragStart: handleDragStart,
+            onDragEnd: handleDragEnd,
+            onDragOver: handleDragOver,
+            onDragLeave: handleDragLeave,
+            onDrop: handleDrop
+          }),
+          page.showDone === true
+            ? h('div', { className: 'pbp-drawer', 'data-drawer': 'done' },
+                h('div', { className: 'pbp-dhead' },
+                  h('span', null, `已完成记录 · ${matrix.doneItems.length}`),
+                  h('button', {
+                    type: 'button',
+                    className: 'pbp-cbtn',
+                    onClick: () => setState((prev) => ({ ...prev, showDone: false }))
+                  }, '收起')),
+                matrix.doneItems.length === 0
+                  ? h('span', { className: 'pbp-none' }, '暂无已完成卡片')
+                  : h('div', { className: 'pbp-dgrid' },
+                      matrix.doneItems.map((it, idx) => renderExtraCard(it, idx, 'done'))))
+            : null,
+          page.showUnmapped === true && matrix.unmappedItems.length > 0
+            ? h('div', { className: 'pbp-drawer', 'data-drawer': 'unmapped' },
+                h('div', { className: 'pbp-dhead' },
+                  h('span', null, `未映射阶段的记录 · ${matrix.unmappedItems.length}`),
+                  h('button', {
+                    type: 'button',
+                    className: 'pbp-cbtn',
+                    onClick: () => setState((prev) => ({ ...prev, showUnmapped: false }))
+                  }, '收起')),
+                h('div', { className: 'pbp-dgrid' },
+                  matrix.unmappedItems.map((it, idx) => renderExtraCard(it, idx, laneOf(it)))))
+            : null,
           h(GroupsLine, { groups }),
           h(Legend, { stageCount: matrix.stageCount, gateCount: matrix.gateCount }))
       }
@@ -1180,6 +1772,9 @@ window.__ModuleLoader__.load({
         })
       }
 
+      const writeError = page.writeError && typeof page.writeError === 'object' ? page.writeError : null
+      const undoItem = page.undoItem && typeof page.undoItem === 'object' ? page.undoItem : null
+
       return h('div', { className: 'pbp-root', tabIndex: -1, onKeyDown },
         h('style', null, STYLES),
         h('div', { className: 'pbp-head' },
@@ -1188,8 +1783,59 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pbp-sub' }, subText)),
           h('div', { className: 'pbp-acts' },
             picker,
+            current && obj(current).available !== false
+              ? h('button', {
+                  type: 'button',
+                  className: 'pbp-btn',
+                  disabled: page.importBusy === true,
+                  onClick: onImportCurrent
+                }, page.importBusy === true ? '同步中…' : '同步文档')
+              : null,
             h('button', { type: 'button', className: 'pbp-btn', onClick: refresh }, '刷新'))),
+        shownNotices.length > 0
+          ? h('div', { className: 'pbp-notice', role: 'status' },
+              h('span', null, `提示：${shownNotices.map(noticeText).filter(Boolean).join('；')}`),
+              h('button', { type: 'button', className: 'pbp-cbtn', onClick: dismissNotices }, '关闭'))
+          : null,
+        drift
+          ? h('div', { className: 'pbp-drift', role: 'status' },
+              h('span', { className: 'pbp-undotxt' }, '检测到文档目录已有新改动，当前看板可能已过期'),
+              h('button', {
+                type: 'button',
+                className: 'pbp-btn',
+                'data-primary': 'true',
+                disabled: page.importBusy === true,
+                onClick: onImportCurrent
+              }, page.importBusy === true ? '同步中…' : '立即同步文档'))
+          : null,
+        undoItem
+          ? h('div', { className: 'pbp-undo', role: 'status' },
+              h('span', { className: 'pbp-undotxt' }, text(undoItem.label)),
+              h('button', {
+                type: 'button',
+                className: 'pbp-btn',
+                'data-primary': 'true',
+                disabled: page.writeBusy === true,
+                onClick: undoLast
+              }, '撤销'),
+              h('button', { type: 'button', className: 'pbp-btn', onClick: dismissUndo }, '关闭'))
+          : null,
+        writeError
+          ? h('div', { className: 'pbp-errs', role: 'alert' },
+              text(writeError.message, '看板写入失败'),
+              writeError.conflict
+                ? h('button', {
+                    type: 'button',
+                    className: 'pbp-cmini',
+                    style: { marginLeft: '8px' },
+                    onClick: refresh
+                  }, '加载最新看板')
+                : null)
+          : null,
         notice ? h('div', { className: 'pbp-notice' }, notice) : null,
+        text(page.importMessage) && current && obj(current).available !== false
+          ? h('div', { className: 'pbp-notice' }, text(page.importMessage))
+          : null,
         errors.length > 0
           ? h('div', {
               className: 'pbp-errs'
@@ -1603,12 +2249,13 @@ window.__ModuleLoader__.load({
         const onKeyDown = (event) => {
           if (!event) return
           if (event.key === 'Escape') { close(true); return }
-          if (event.key !== 'Tab') return
+          const isArrow = event.key === 'ArrowDown' || event.key === 'ArrowUp'
+          if (event.key !== 'Tab' && !isArrow) return
           // 鼠标打开的面板不拦 Tab：焦点本来就在输入框，用户随时可以离开。
-          if (openedByKeyboard !== true) return
+          if (event.key === 'Tab' && openedByKeyboard !== true) return
           const panel = panelRef.current
           if (!panel || typeof panel.querySelectorAll !== 'function') return
-          // 键盘打开后面板是焦点圈：Tab / Shift+Tab 只在首个与末个可获得焦点元素之间循环。
+          // 键盘打开后面板是焦点圈：Tab / Shift+Tab / ArrowUp / ArrowDown 在可聚焦控件间循环。
           const nodes = panel.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')
           const list = Array.prototype.slice.call(nodes)
           if (list.length === 0) return
@@ -1616,7 +2263,17 @@ window.__ModuleLoader__.load({
           const last = list[list.length - 1]
           let active = null
           try { active = typeof document === 'undefined' ? null : document.activeElement } catch { active = null }
+          const idx = list.indexOf(active)
           const inside = active && typeof panel.contains === 'function' ? panel.contains(active) : false
+          if (isArrow) {
+            if (inside !== true && openedByKeyboard !== true) return
+            if (typeof event.preventDefault === 'function') event.preventDefault()
+            const delta = event.key === 'ArrowDown' ? 1 : -1
+            const nextIdx = idx < 0 ? (delta > 0 ? 0 : list.length - 1) : (idx + delta + list.length) % list.length
+            const target = list[nextIdx]
+            if (target && typeof target.focus === 'function') target.focus()
+            return
+          }
           if (event.shiftKey === true) {
             // 在第一个上反向 Tab，或焦点已漏到面板外：从最后一个接上。
             if (inside !== true || active === first) {

@@ -9,8 +9,8 @@
   "properties": {
     "schemaVersion": { "const": 1 },
     "projectId": { "type": "string", "description": "与插件配置 projects[].id 对得上时便于人工核对（可选）" },
-    "docsRoot": { "type": "string", "description": "相对项目根或绝对路径的文档目录" },
-    "boardPath": { "type": "string", "default": ".dsh/project-board/board.json" },
+    "docsRoot": { "type": "string", "description": "文档目录：相对项目根（可用 \".\" 表示项目根本身）或绝对路径；解析结果必须落在项目根内，缺省回退 docs/，越界会回退并提示" },
+    "boardPath": { "type": "string", "default": ".dsh/project-board/board.json", "description": "看板文件路径：相对项目根或绝对路径；解析结果必须落在项目根内，越界会提示并拒绝写入，缺省回退 .dsh/project-board/board.json" },
     "tables": {
       "type": "array",
       "minItems": 1,

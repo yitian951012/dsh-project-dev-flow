@@ -162,11 +162,14 @@ function createLocaleService() {
 }
 
 /** 装载 client.js：影子 React + 桩 react-dom；不启动任何浏览器环境。 */
-function loadClient(runtime) {
+function loadClient(runtime, winOverrides = {}) {
   let captured
   const window = {
     innerWidth: 1280,
     innerHeight: 720,
+    addEventListener() {},
+    removeEventListener() {},
+    ...winOverrides,
     __ModuleLoader__: { load: (mod) => { captured = mod } }
   }
   new Function('window', SOURCE)(window)
@@ -187,7 +190,7 @@ function loadClient(runtime) {
 function createHarness(options = {}) {
   const runtime = createShadowRuntime()
   const locale = createLocaleService()
-  const mod = loadClient(runtime)
+  const mod = loadClient(runtime, options.windowOverrides)
   const calls = { insertText: [], submit: [], setDraft: [], startSession: [], pickDirectory: [] }
 
   const workspaceService = options.workspaceService || {
@@ -573,4 +576,44 @@ test('硬约束：client.js 没有 .submit( / .setDraft( / agentPresets 调用',
     '代码区不得通过属性/索引访问 agentPresets')
   assert.equal(/\.submit\s*\(/.test(code), false)
   assert.equal(/\.setDraft\s*\(/.test(code), false)
+})
+
+test('3.1.0 遗留收口：560px/320px 窄屏面板夹取不溢出、ArrowDown/ArrowUp 键盘导航与卸载样式清理', () => {
+  const prevDoc = globalThis.document
+  const removed = []
+  const appended = []
+  const fakeStyle = {
+    id: '',
+    textContent: '',
+    parentNode: { removeChild: (n) => removed.push(n) }
+  }
+  globalThis.document = {
+    head: { appendChild: (n) => appended.push(n) },
+    body: {},
+    getElementById: () => null,
+    createElement: () => fakeStyle
+  }
+  let styleHarness
+  try {
+    styleHarness = createHarness({ preset: PRESET })
+    assert.equal(appended.length, 1, '样式 effect 应在 document.head 注入一份 style')
+    assert.equal(fakeStyle.id, 'pdflow-composer-styles')
+    for (const item of styleHarness.effectCalls) {
+      if (typeof item.result === 'function') item.result()
+    }
+    assert.equal(removed.length, 1, '卸载清理必须移除注入的 style 节点')
+  } finally {
+    globalThis.document = prevDoc
+  }
+
+  // 560px 与 320px 窄屏夹取验证（width 不得超出 viewport - 16）
+  const narrow560 = createHarness({ preset: PRESET, windowOverrides: { innerWidth: 560, innerHeight: 640 } })
+  const panel560 = byClass(openPanel(narrow560), 'pdflow-panel')
+  assert.equal(panel560.props.style.width, '360px')
+
+  const narrow320 = createHarness({ preset: PRESET, windowOverrides: { innerWidth: 320, innerHeight: 640 } })
+  click(byClass(narrow320.tree(), 'pdflow-entry'))
+  const panel320 = byClass(narrow320.tree(), 'pdflow-panel')
+  assert.equal(panel320.props.style.width, '304px', '320px 极窄视口下应夹取为 304px，不溢出视口')
+  assert.match(SOURCE, /ArrowDown/, '面板键盘导航应支持 ArrowDown/ArrowUp')
 })

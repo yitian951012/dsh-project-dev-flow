@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/yitian951012/dsh-project-dev-flow/schema/board.schema.json",
   "title": "项目进度看板数据契约 v1",
-  "description": "看板只读派生层。derived 由 import-board 独占写入；overlay 由看板独占写入（3.1.0 起）。任何一方都不改对方字段。",
+  "description": "看板派生与 overlay 契约。derived 由 import-board 独占写入；overlay 与 journal 由 3.1.0 写通道独占写入，任何一方都不改对方字段。",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "rev", "project", "source", "items", "groups"],

@@ -25,7 +25,14 @@
    ```
    如需在 CI 中检查文档与看板是否同步，可加 `--check` 参数。
 
-> **当前发布说明**：`3.0.x` 目前仅在本地封板，尚未发布到 npm；npm 上的 `latest` 仍是 `2.1.3`（`legacy` 为 `2.1.2`）。
+> **当前发布说明**：`3.0.0` 与 `3.0.1` 均已发布到 npm（当前 `latest = 3.0.1`，`legacy = 2.1.2`）；`3.1.0` 新增看板 `overlay` 写通道与并发锁机制，目前在本地开发/封板验证中。
+
+## 关于 3.1.0（看板写通道）
+
+1. **新增能力**：看板界面支持拖拽与快捷调整列位、备注编辑、6 秒撤销及「同步文档」；`project_board` 工具新增 `move / patch / undo / import`（带 `ifRev` 乐观锁与 Agent 禁置 `done` 守卫）。
+2. **修复 `/project-board/import`**：重新导入时不再重置 `rev` 或覆盖既有 `overlay` 与 `journal`。
+3. **升级方式**：直接先卸旧包再装 `3.1.0` 目录，新开会话即可使用；既有 `.dsh/project-board/board.json` 完全兼容。
+4. **manifest 项目升级后请重跑一次导入**：`node scripts/import-board.mjs --root <项目绝对路径>`。旧版可能把看板写在默认 `.dsh/project-board/board.json`；新版所有入口（project / workspace / CLI / 工具）统一按 `manifest.json` 的 `docsRoot` / `boardPath` 解析，**默认路径那份可能成为孤儿文件**。`GET /project-board/board` 的 `drift.orphanBoard` 会给出候选 `{ path, rev }`，确认其中没有需要保留的 `overlay` 后，再手动删除旧文件；绑定只登记项目根，文档目录默认不落盘，读取时按清单解析。
 
 ---
 

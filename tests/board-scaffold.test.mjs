@@ -55,6 +55,8 @@ test('脚手架产物能被导入器识别：表头签名对齐 5 类角色', ()
   assert.ok(built.body.items.length >= 10, `应派生阶段/门禁/WBS/裁决/缺口/下一步，实际 ${built.body.items?.length}`)
   assert.deepEqual(built.docs.map((d) => d.role).sort(), ['decisions', 'issues', 'next', 'status', 'wbs'])
   assert.equal(built.skipped.length, 0, '脚手架生成的表不应被跳过')
+  assert.equal(built.body.items.find((i) => i.id === 'FE-01')?.derived?.stage, 'STAGE-3', '铺底项目应自带默认 stageMap 落位到阶段行')
+  assert.equal(built.body.items.find((i) => i.id === 'P-1')?.derived?.stage, 'STAGE-4')
 })
 
 test('脚手架不覆盖项目已有文档', () => {

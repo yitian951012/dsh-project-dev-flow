@@ -48,6 +48,7 @@ test('适配脚本：识别非框架命名的表，缺角色时退出 1 并写�
   assert.equal(manifest.docsRoot, 'docs')
   assert.deepEqual(manifest.tables.map((t) => t.role).sort(), ['status', 'wbs'])
   assert.deepEqual(manifest.tables.map((t) => t.file).sort(), ['STATUS.md', 'TASKS.md'])
+  assert.deepEqual(manifest.stageMap, { A: 'STAGE-2', B: 'STAGE-2' }, '只应为项目真实存在的 STAGE-2 写入映射')
 })
 
 test('清单生效：导入器按清单钉角色，文件名不匹配也能派生卡片', () => {
@@ -77,6 +78,20 @@ test('清单角色与表头不符时不乱解析：跳过并计数', () => {
   const board = JSON.parse(readFileSync(join(root, '.dsh', 'project-board', 'board.json'), 'utf8'))
   assert.equal(board.items.length, 0, '不匹配的表不得产出卡片')
   assert.ok(built.stdout.includes('跳过') || built.stdout.includes('认不出'), '要给出跳过诊断')
+})
+
+test('适配脚本：坏清单保留 invalid 状态，--write 不得覆盖', () => {
+  const root = fixture()
+  const manifestDir = join(root, '.dsh', 'project-board')
+  mkdirSync(manifestDir, { recursive: true })
+  const broken = '{ 这不是 JSON'
+  const manifestPath = join(manifestDir, 'manifest.json')
+  writeFileSync(manifestPath, broken)
+
+  const run = spawnSync(process.execPath, [ADAPT, '--root', root, '--write'], { encoding: 'utf8' })
+  assert.equal(run.status, 1, '坏清单存在时 --write 必须拒绝')
+  assert.match(run.stderr, /不会覆盖坏清单/)
+  assert.equal(readFileSync(manifestPath, 'utf8'), broken, '坏清单必须原样保留')
 })
 
 test('适配脚本：单行台账也算角色（脚手架刚生出来的 1 条记录不能被判缺失）', () => {

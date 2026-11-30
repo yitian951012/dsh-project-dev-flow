@@ -91,6 +91,34 @@ export function scaffoldDocs(root, options = {}) {
       writeFileSync(item.path, item.body)
       created.push(item.name)
     }
+    // 脚手架铺底且尚未建 manifest.json 时，写入与模板前缀对应的默认 stageMap，避免新项目矩阵全 0 张卡。
+    const manifestPath = join(resolve(root), '.dsh', 'project-board', 'manifest.json')
+    if (options.writeManifest !== false && !existsSync(manifestPath)) {
+      const docsRel = docsDir.startsWith(resolve(root))
+        ? docsDir.slice(resolve(root).length).replace(/^[\\/]/, '').split('\\').join('/') || 'docs'
+        : 'docs'
+      mkdirSync(join(resolve(root), '.dsh', 'project-board'), { recursive: true })
+      writeFileSync(manifestPath, `${JSON.stringify({
+        schemaVersion: 1,
+        docsRoot: docsRel,
+        boardPath: '.dsh/project-board/board.json',
+        tables: [
+          { role: 'status', file: '01_入口_项目状态看板.md' },
+          { role: 'wbs', file: '31_验收_WBS拆解明细.md' },
+          { role: 'decisions', file: '04_入口_待裁决台账.md' },
+          { role: 'issues', file: '15_功能_剩余问题.md' },
+          { role: 'next', file: '17_功能_下一步工作清单.md' }
+        ],
+        stageMap: {
+          A: 'STAGE-2',
+          B: 'STAGE-2',
+          FE: 'STAGE-3',
+          BE: 'STAGE-3',
+          CONN: 'STAGE-3',
+          P: 'STAGE-4'
+        }
+      }, null, 2)}\n`)
+    }
   }
   return { docsDir, plan, created, skipped }
 }

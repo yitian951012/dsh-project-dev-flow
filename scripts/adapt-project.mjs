@@ -11,7 +11,31 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadManifest, tableRole, tables } from './import-board.mjs'
+import { buildBoard, loadManifest, resolveProjectPaths, tableRole, tables } from './import-board.mjs'
+
+const DEFAULT_STAGE_PREFIXES = {
+  A: 'STAGE-2',
+  B: 'STAGE-2',
+  FE: 'STAGE-3',
+  BE: 'STAGE-3',
+  CONN: 'STAGE-3',
+  P: 'STAGE-4'
+}
+
+/** 根据项目真实存在的 STAGE-* 节点推导默认 stageMap（目标 STAGE 不存在则不写入）。 */
+export function defaultStageMapFor(root, docsDir) {
+  const built = buildBoard(root, { docs: docsDir, manifest: null })
+  const stageIds = new Set(
+    (built.body?.items ?? [])
+      .filter((it) => it.kind === 'stage')
+      .map((it) => String(it.id).toUpperCase())
+  )
+  const stageMap = {}
+  for (const [prefix, target] of Object.entries(DEFAULT_STAGE_PREFIXES)) {
+    if (stageIds.has(target)) stageMap[prefix] = target
+  }
+  return Object.keys(stageMap).length > 0 ? stageMap : undefined
+}
 
 const ROLES = [
   { role: 'status', label: '阶段/门禁（状态看板）' },
@@ -71,17 +95,27 @@ function main(argv) {
 
   const root = resolve(args.root)
   const manifest = loadManifest(root)
-  const docsDir = args.docs
-    ? resolve(root, args.docs)
-    : manifest?.docsRoot
-      ? resolve(root, manifest.docsRoot)
-      : join(root, 'docs')
+  // docs 走统一解析（显式 > manifest > 默认）：与面板/CLI 同一结论。
+  const paths = resolveProjectPaths(root, { docs: args.docs })
+  const docsDir = paths.docs
+
+  // 坏清单保留 invalid 状态：--write 不允许覆盖坏文件（先人工修复或删除）。
+  if (paths.manifestState === 'invalid') {
+    console.error('✘ 项目清单损坏或 schemaVersion≠1：--write 不会覆盖坏清单；请先修复或删除 .dsh/project-board/manifest.json')
+    if (args.write) return 1
+  }
+  // 最终 board 解析到项目外时拒绝 --write（避免把越界 boardPath 继续写回清单）；绝对但在 root 内合法。
+  if (paths.boardOutsideRoot) {
+    console.error(`✘ ${paths.notice?.message ?? '解析出的 board 路径越出项目根目录，拒绝写入'}`)
+    if (args.write) return 1
+  }
+  if (paths.notice && !paths.boardOutsideRoot) console.error(`⚠ ${paths.notice.message}`)
 
   const { found, fileReport, error } = scan(docsDir)
   if (error) { console.error(error); return 2 }
 
   console.log(`项目：${root}`)
-  console.log(`文档目录：${relative(root, docsDir) || '.'}（${fileReport.length} 个文件含可识别表）`)
+  console.log(`文档目录：${paths.docsRel}（${fileReport.length} 个文件含可识别表）`)
   for (const f of fileReport) {
     console.log(`  ${f.file}: ${f.roles.map((r) => `${r.role}@L${r.line}(${r.rows}行)`).join(', ')}`)
   }
@@ -98,12 +132,14 @@ function main(argv) {
 
   if (args.write) {
     if (found.length === 0) { console.error('没有可写进清单的表，未写盘'); return 1 }
-    const docsRel = relative(root, docsDir).split('\\').join('/')
+    const docsRel = paths.docsRel
+    const stageMap = manifest?.stageMap ?? defaultStageMapFor(root, docsDir)
     const payload = {
       schemaVersion: 1,
       docsRoot: docsRel || 'docs',
-      boardPath: '.dsh/project-board/board.json',
-      tables: found.map((f) => ({ role: f.role, file: f.file }))
+      boardPath: manifest?.boardPath || '.dsh/project-board/board.json',
+      tables: found.map((f) => ({ role: f.role, file: f.file })),
+      ...(stageMap ? { stageMap } : {})
     }
     const out = join(root, '.dsh', 'project-board', 'manifest.json')
     mkdirSync(dirname(out), { recursive: true })

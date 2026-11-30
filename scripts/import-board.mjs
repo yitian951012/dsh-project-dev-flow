@@ -11,9 +11,9 @@
  *   node scripts/import-board.mjs [--root <工作区根>] [--out <board.json>] [--check]
  * 退出码：0 成功/一致；1 --check 发现漂移；2 参数错误。
  */
-import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync, mkdirSync, statSync, writeFileSync, renameSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const FILE_ROLES = [
@@ -105,16 +105,153 @@ const posix = (p) => p.split('\\').join('/')
  * 排序、键序、哈希全部确定，同一输入必得同一字节。
  */
 const MANIFEST_REL = join('.dsh', 'project-board', 'manifest.json')
+const DEFAULT_DOCS_REL = 'docs'
+const DEFAULT_BOARD_REL = join('.dsh', 'project-board', 'board.json')
 
-/** 读取项目清单（可选）：只看 JSON，不引 YAML 依赖。 */
-export function loadManifest(root) {
-  const file = join(root, MANIFEST_REL)
-  if (!existsSync(file)) return null
+/**
+ * 清单缓存：键为解析后的项目根，值为 (mtime, ctime, size) 指纹 + 读取结论。
+ * 目的：面板每个请求会对每个项目解析一次路径，只靠 stat 判变化，避免重复读 JSON。
+ */
+const manifestCache = new Map()
+
+/** 读清单并区分 missing / invalid（区分是 B1 的关键：静默回退默认正是双源入口）。 */
+function inspectManifest(root) {
+  const absRoot = resolve(root)
+  const file = join(absRoot, MANIFEST_REL)
+  let stamp = 'missing'
   try {
-    const manifest = JSON.parse(readFileSync(file, 'utf8'))
-    return manifest?.schemaVersion === 1 ? manifest : null
-  } catch {
-    return null
+    const st = statSync(file)
+    stamp = `${st.mtimeMs}:${st.ctimeMs}:${st.size}`
+  } catch { /* 文件不存在：按 missing 处理 */ }
+  const hit = manifestCache.get(absRoot)
+  if (hit && hit.stamp === stamp) return hit.value
+
+  let value = { state: 'missing', manifest: null }
+  if (stamp !== 'missing') {
+    try {
+      const parsed = JSON.parse(readFileSync(file, 'utf8'))
+      value = parsed?.schemaVersion === 1
+        ? { state: 'ok', manifest: parsed }
+        : { state: 'invalid', manifest: null }
+    } catch {
+      value = { state: 'invalid', manifest: null }
+    }
+  }
+  manifestCache.set(absRoot, { stamp, value })
+  return value
+}
+
+/** 读取项目清单（可选）：只看 JSON，不引 YAML 依赖；结果按 (root, mtime) 记忆化。 */
+export function loadManifest(root) {
+  return inspectManifest(root).manifest
+}
+
+/** 目标路径允许等于 root 本身（docsRoot "."），但不得越出 root。 */
+function isWithinRoot(root, target) {
+  const rel = relative(root, target)
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+}
+
+/**
+ * 清单里声明的路径：相对路径基于 root，绝对路径原样 resolve。
+ * 只以“解析结果是否仍在 root 内”判定越界（绝对但在 root 内是合法的）。
+ */
+function declaredPathOf(raw, root) {
+  if (typeof raw !== 'string' || !raw.trim()) return { path: null, unsafe: false }
+  const value = raw.trim()
+  const abs = isAbsolute(value) ? resolve(value) : resolve(root, value)
+  return { path: abs, unsafe: !isWithinRoot(root, abs) }
+}
+
+/**
+ * 项目路径的唯一解析函数（读写共用）：显式参数 > manifest.json > 默认值。
+ * - 显式 docs / board 与现有语义一致：绝对路径原样、相对路径基于 root。
+ * - manifestState 区分 ok / invalid / missing（invalid 表示坏 JSON 或 schemaVersion≠1）。
+ * - docsSource 标明最终 docs 来自显式 / 清单 / 默认；notice 给出路径回退原因（没有则 null）。
+ * - manifest.docsRoot 目录不存在而默认 docs/ 存在时回退默认（不把人绑到不存在的目录）。
+ * - 清单声明的 docsRoot 越界时回退默认 docs；boardPath 越界保留解析值但标记 boardOutsideRoot，
+ *   由写通道拒绝（显式 projects[].board 优先，显式安全时不会误伤）。
+ */
+export function resolveProjectPaths(root, options = {}) {
+  const absRoot = resolve(root)
+  const inspected = options.manifest !== undefined
+    ? { state: options.manifest ? 'ok' : 'missing', manifest: options.manifest ?? null }
+    : inspectManifest(absRoot)
+  const manifest = inspected.manifest
+
+  const docsArg = options.docs === undefined || options.docs === null ? '' : String(options.docs).trim()
+  const boardArg = options.board === undefined || options.board === null ? '' : String(options.board).trim()
+  const defaultDocs = resolve(absRoot, DEFAULT_DOCS_REL)
+  const defaultBoard = resolve(absRoot, DEFAULT_BOARD_REL)
+
+  const declaredDocs = manifest ? declaredPathOf(manifest.docsRoot, absRoot) : { path: null, unsafe: false }
+  const declaredBoard = manifest ? declaredPathOf(manifest.boardPath, absRoot) : { path: null, unsafe: false }
+  const manifestDocsSafe = !declaredDocs.unsafe
+  const manifestPathsSafe = manifestDocsSafe && !declaredBoard.unsafe
+  const manifestDocs = declaredDocs.path
+  const manifestBoard = declaredBoard.path
+
+  let notice = null
+  if (!manifestPathsSafe) {
+    const parts = []
+    if (declaredDocs.unsafe) {
+      parts.push(`docsRoot 越出项目根目录（${posix(relative(absRoot, declaredDocs.path))}），已回退默认文档目录`)
+    }
+    if (declaredBoard.unsafe) {
+      parts.push(`boardPath 越出项目根目录（${posix(relative(absRoot, declaredBoard.path))}），写入已拒绝`)
+    }
+    notice = { code: 'manifest_path_outside_root', message: `项目清单：${parts.join('；')}` }
+  }
+
+  let docs
+  let docsSource
+  if (docsArg) {
+    docs = resolve(absRoot, docsArg)
+    docsSource = 'explicit'
+  } else if (declaredDocs.unsafe) {
+    // 清单文档目录越界：不回读到项目外，回退默认 docs。
+    docs = defaultDocs
+    docsSource = 'default'
+  } else if (manifestDocs) {
+    docs = manifestDocs
+    if (existsSync(manifestDocs)) {
+      docsSource = 'manifest'
+    } else if (existsSync(defaultDocs)) {
+      // 清单指向的目录不存在，但默认 docs/ 在：回退默认并提示，别让读取/铺底落到空目录。
+      docs = defaultDocs
+      docsSource = 'default'
+      if (!notice) {
+        notice = {
+          code: 'manifest_docs_missing',
+          message: `项目清单的 docsRoot 指向不存在的目录（${posix(relative(absRoot, manifestDocs)) || '.'}），已回退现有默认文档目录`
+        }
+      }
+    } else {
+      docsSource = 'manifest'
+    }
+  } else {
+    docs = defaultDocs
+    docsSource = 'default'
+  }
+
+  // 显式 board 优先；否则清单声明的 boardPath（即使越界也保留，写入由 boardOutsideRoot 拒绝）；最后默认。
+  const board = boardArg ? resolve(absRoot, boardArg) : (manifestBoard ?? defaultBoard)
+
+  return {
+    root: absRoot,
+    docs,
+    board,
+    docsRel: posix(relative(absRoot, docs)) || '.',
+    boardRel: posix(relative(absRoot, board)) || '.',
+    manifestState: inspected.state,
+    docsSource,
+    notice,
+    manifestDocs,
+    manifestBoard,
+    manifestDocsSafe,
+    manifestPathsSafe,
+    boardOutsideRoot: !isWithinRoot(absRoot, board),
+    docsOutsideRoot: !isWithinRoot(absRoot, docs)
   }
 }
 
@@ -137,11 +274,8 @@ export function headerMatchesRole(role, header) {
 
 export function buildBoard(root, options = {}) {
   const manifest = options.manifest === undefined ? loadManifest(root) : options.manifest
-  const docsDir = options.docs
-    ? resolve(root, options.docs)
-    : manifest?.docsRoot
-      ? resolve(root, manifest.docsRoot)
-      : join(root, 'docs')
+  // docs 走同一解析规则（显式 > manifest > 默认），不再在派生入口复制第三份判断。
+  const docsDir = resolveProjectPaths(root, { docs: options.docs, manifest }).docs
 
   const items = []
   const groups = new Map()
@@ -242,20 +376,32 @@ export function buildBoard(root, options = {}) {
   return { body, skipped, warnings, docs, error: null }
 }
 
-/** 把 overlay 原样贴回新主体：按 id 索引，缺失的 id 丢弃并计入 dropped。 */
+/** 把 overlay 原样贴回新主体：优先按 (kind, id) 索引（避免同 id 跨表串写），缺 kind 时回退按 id。 */
 export function mergeOverlay(body, previous) {
-  const keep = new Map()
-  for (const it of previous?.items ?? []) if (it.overlay) keep.set(it.id, it.overlay)
-  const dropped = []
-  for (const item of body.items) {
-    const ov = keep.get(item.id)
-    if (ov) item.overlay = ov
+  const byKindId = new Map()
+  const byId = new Map()
+  for (const it of previous?.items ?? []) {
+    if (!it?.overlay) continue
+    if (it.kind) byKindId.set(`${it.kind}:${it.id}`, it.overlay)
+    else byId.set(it.id, it.overlay)
   }
-  for (const id of keep.keys()) if (!body.items.some((i) => i.id === id)) dropped.push(id)
+  const dropped = []
+  const used = new Set()
+  for (const item of body.items) {
+    const key = `${item.kind}:${item.id}`
+    if (byKindId.has(key)) {
+      item.overlay = byKindId.get(key)
+      used.add(key)
+    } else if (byId.has(item.id)) {
+      item.overlay = byId.get(item.id)
+      used.add(item.id)
+    }
+  }
+  for (const key of byKindId.keys()) if (!used.has(key)) dropped.push(key.split(':').slice(1).join(':'))
+  for (const id of byId.keys()) if (!used.has(id)) dropped.push(id)
   return { body, dropped }
 }
 
-/** 主体内容是否等价（不含 rev / journal / overlay 之外的字段顺序敏感）。 */
 export function sameBody(a, b) {
   if (!a || !b) return false
   return stableStringify(a) === stableStringify(b)
@@ -296,29 +442,31 @@ function parseArgs(argv) {
   return out
 }
 
-function main(argv) {
+async function main(argv) {
   const args = parseArgs(argv)
   if (args.error) { console.error(args.error); return 2 }
   if (args.help) { console.log('用法：node scripts/import-board.mjs [--root <工作区根>] [--out <board.json>] [--check]'); return 0 }
 
+  // 最终 board 解析到项目外时拒绝落盘；显式 --out 在 root 内可覆盖越界的 manifest.boardPath。
+  const paths = resolveProjectPaths(args.root, { docs: args.docs, board: args.out ?? undefined })
+  if (paths.boardOutsideRoot) {
+    console.error(`✘ ${paths.notice?.message ?? '解析出的 board 路径越出项目根目录，拒绝写入'}`)
+    return 1
+  }
+  if (paths.notice) console.error(`⚠ ${paths.notice.message}`)
+
   const built = buildBoard(args.root, { docs: args.docs })
   if (built.error) { console.error(built.error); return 1 }
 
-  if (!args.out) {
-    const manifest = loadManifest(args.root)
-    args.out = manifest?.boardPath
-      ? resolve(args.root, manifest.boardPath)
-      : join(args.root, '.dsh', 'project-board', 'board.json')
-  }
-
-  const prevText = existsSync(args.out) ? readFileSync(args.out, 'utf8') : null
-  let prev = null
-  if (prevText) { try { prev = JSON.parse(prevText) } catch { prev = null } }
-
-  const merged = mergeOverlay(built.body, prev)
-  const unchanged = sameBody(merged.body, bodyOf(prev))
+  // 默认输出路径与面板/工具共用同一解析：manifest.boardPath > 默认；--out 仍优先。
+  if (!args.out) args.out = paths.board
 
   if (args.check) {
+    const prevText = existsSync(args.out) ? readFileSync(args.out, 'utf8') : null
+    let prev = null
+    if (prevText) { try { prev = JSON.parse(prevText) } catch { prev = null } }
+    const merged = mergeOverlay(built.body, prev)
+    const unchanged = sameBody(merged.body, bodyOf(prev))
     if (!prevText) { console.error(`✘ 没有可对照的 ${args.out}；先跑一次导入`); return 1 }
     if (unchanged) { console.log(`✔ board.json 与 docs 一致（${merged.body.items.length} 条）`); return 0 }
     const prevIds = new Set((prev?.items ?? []).map((i) => i.id))
@@ -332,25 +480,42 @@ function main(argv) {
     return 1
   }
 
-  if (unchanged) { console.log(`= no-op：内容未变，不写盘（${merged.body.items.length} 条，rev ${prev?.rev ?? 0}）`); return 0 }
+  // 与 3.1.0 Host/UI 写通道共用同一把 .board.lock 与原子写盘（动态导入避免 ESM 静态环）。
+  const { atomicWriteJson, withBoardLock } = await import('./board-store.mjs')
+  const outcome = await withBoardLock(args.out, async () => {
+    const prevText = existsSync(args.out) ? readFileSync(args.out, 'utf8') : null
+    let prev = null
+    if (prevText) { try { prev = JSON.parse(prevText) } catch { prev = null } }
 
-  const rev = (prev?.rev ?? 0) + 1
-  const journal = Array.isArray(prev?.journal) ? prev.journal.slice(-19) : []
-  journal.push({ rev, op: 'import', at: new Date().toISOString(), items: merged.body.items.length })
-  const next = { ...merged.body, rev, journal }
+    const merged = mergeOverlay(built.body, prev)
+    if (sameBody(merged.body, bodyOf(prev))) {
+      console.log(`= no-op：内容未变，不写盘（${merged.body.items.length} 条，rev ${prev?.rev ?? 0}）`)
+      return 0
+    }
 
-  mkdirSync(dirname(args.out), { recursive: true })
-  const tmp = `${args.out}.tmp`
-  writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n')
-  renameSync(tmp, args.out)
+    const rev = (prev?.rev ?? 0) + 1
+    const journal = Array.isArray(prev?.journal) ? prev.journal.slice(-49) : []
+    journal.push({ rev, op: 'import', at: new Date().toISOString(), items: merged.body.items.length })
+    const next = { ...merged.body, rev, journal }
 
-  console.log(`✔ 已写入 ${args.out}（rev ${rev}，${next.items.length} 条，overlay 保留 ${next.items.filter((i) => i.overlay).length} 条）`)
-  if (merged.dropped.length) console.log(`  overlay 丢弃 ${merged.dropped.length} 条（对应卡已不存在）：${merged.dropped.slice(0, 5).join(', ')}`)
-  if (built.skipped.length) console.log(`  跳过 ${built.skipped.length} 张认不出的表（不猜）`)
-  return 0
+    const written = await atomicWriteJson(args.out, next)
+    if (!written.ok) {
+      console.error(written.message)
+      return 1
+    }
+
+    console.log(`✔ 已写入 ${args.out}（rev ${rev}，${next.items.length} 条，overlay 保留 ${next.items.filter((i) => i.overlay).length} 条）`)
+    if (merged.dropped.length) console.log(`  overlay 丢弃 ${merged.dropped.length} 条（对应卡已不存在）：${merged.dropped.slice(0, 5).join(', ')}`)
+    if (built.skipped.length) console.log(`  跳过 ${built.skipped.length} 张认不出的表（不猜）`)
+    return 0
+  })
+
+  if (typeof outcome === 'number') return outcome
+  console.error(outcome?.message || '导入加锁失败')
+  return 1
 }
 
 const invoked = fileURLToPath(import.meta.url)
 if (process.argv[1] && resolve(process.argv[1]) === resolve(invoked)) {
-  process.exit(main(process.argv.slice(2)))
+  Promise.resolve(main(process.argv.slice(2))).then((code) => { process.exitCode = code })
 }
