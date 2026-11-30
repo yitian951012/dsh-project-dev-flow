@@ -31,9 +31,9 @@
 
 ### 安装方式
 
-- **通过 npm 安装最新稳定版（`latest = 3.0.1`）**：
+- **通过 npm 安装最新稳定版（`latest = 3.1.0`）**：
   `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow`
-- **安装 `3.1.0`（含看板写通道）**：在 Plugins 面板选择「本地目录安装」并指向本包目录，或通过 GitHub 安装：
+- **安装旧版或源码开发版**：在 Plugins 面板选择「本地目录安装」并指向本包目录，或通过 GitHub 安装：
   `dsh plugin --profile <profile> add github:yitian951012/dsh-project-dev-flow`
 
 ### 上手步骤

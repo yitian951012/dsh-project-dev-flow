@@ -30,6 +30,16 @@
 - B1 回归集中在 `tests/board-paths.test.mjs`：e2e 单文件、孤儿双向、notices 链路、绝对但 root 内路径、`docsRoot: "."`、显式安全 board 优先、工具与 HTTP 同一写守卫。
 - 历史缺陷回归见 `tests/board-import.test.mjs`：`sameBody` JSON 归一、稀疏 WBS 二次导入 no-op（rev/journal 不变）、`--check` 首次 0 / 改状态后 1、真实 4 列二次 no-op。
 
+
+### 发布记录（2026-11-30）
+
+| 项 | 值 |
+| :--- | :--- |
+| npm | `latest = 3.1.0`（`npm view` 回读）；本地 `npm pack` 的 sha512 与 registry `dist.integrity` 一致（105 files） |
+| git tag | `v3.1.0`（annotated `115cf9e` → commit `812afb7`），已 push 到 `origin` |
+| GitHub release | [v3.1.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.1.0)，published、非 draft |
+| 一致性 | tag / GitHub release / npm 三处版本均为 `3.1.0`；npm tarball 与本地打包逐字节一致 |
+
 ## 3.0.1 — 2026-11-27
 
 **补丁版本：只加「会话输入框入口」。preset id、5 个技能、六阶段判定、看板与 `project_board` 工具面均不变；写通道落于 `3.1.0`。**（本版已于 2026-11-28 发布至 npm，`latest = 3.0.1`、`shasum db02b2ec…`、99 files，GitHub Release `v3.0.1`。）

@@ -59,3 +59,12 @@
 - 真实模型的任务成功率
 
 > 本清单证明的是「当前 commit 上包内检查全部通过」。它**不证明** DSH 装配、技能路由、升级回滚可用；那需要隔离 profile 的真实安装记录。
+
+## 发布记录（2026-11-30）
+
+| 项 | 值 |
+| :--- | :--- |
+| npm | `latest = 3.1.0`；tarball integrity 与本地 `npm pack` 一致（105 files） |
+| git tag | `v3.1.0` → `812afb70714371b65580840ada43edc84cb7f029`（annotated `115cf9e`） |
+| GitHub release | https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.1.0（published、非 draft） |
+| 结论 | tag / GitHub release / npm 三处一致，发布完成 |

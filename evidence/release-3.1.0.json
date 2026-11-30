@@ -189,5 +189,24 @@
     "真实会话中的技能自动路由与 slash 调用",
     "工具 schema 与 token 实测",
     "真实模型的任务成功率"
-  ]
+  ],
+  "published": {
+    "at": "2026-11-30T10:21:17Z",
+    "npm": {
+      "distTag": "latest",
+      "version": "3.1.0",
+      "fileCount": 105,
+      "integrity": "sha512-PQTKvhV2yC9b49iaWpYht/pLR7AYfyF4HdUEl4pvWU8d4AVcgHf3Bz0sKd0Rit5KrGkZJGsxHPzhBniTJTzlZg=="
+    },
+    "tag": {
+      "name": "v3.1.0",
+      "tagObject": "115cf9ef3f36a2a59d1250f6adb7b16d3565cd2b",
+      "commit": "812afb70714371b65580840ada43edc84cb7f029"
+    },
+    "githubRelease": {
+      "tag": "v3.1.0",
+      "draft": false,
+      "url": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.1.0"
+    }
+  }
 }
