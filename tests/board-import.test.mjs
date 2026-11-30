@@ -36,6 +36,29 @@ function fixture() {
   return root
 }
 
+// 稀疏 WBS：只有 3 列，buildBoard 的 c[3]/c[4] 会是 undefined（历史缺陷触发点）。
+const SPARSE_WBS = `# WBS
+| ID | 验收标准（可失败） | 状态 |
+| :--- | :--- | :--- |
+| FE-01 | 断言一 | ❌ |
+| FE-02 | 断言二 | ✅ |
+`
+
+// 真实 4 列表：表头带 criteria/evidence，但 c[4] 仍是 undefined。
+const FOUR_COL_WBS = `# WBS
+| ID | 验收标准（可失败） | 证据 | 状态 |
+| :--- | :--- | :--- | :--- |
+| FE-01 | 断言一 | e2e/a.spec.ts | ❌ |
+| FE-02 | 断言二 | e2e/b.spec.ts | ✅ |
+`
+
+function wbsOnlyFixture(text, prefix) {
+  const root = mkdtempSync(join(tmpdir(), prefix))
+  const docs = join(root, 'docs')
+  mkdirSync(docs, { recursive: true })
+  writeFileSync(join(docs, '31_验收_WBS拆解明细.md'), text)
+  return root
+}
 
 test('splitRow 不把转义管道当分隔符', () => {
   const cells = splitRow('| A | `[a\\|b]` 各一 | ✅ |')
@@ -99,6 +122,76 @@ test('no-op 与 --check：内容未变不写盘，改动后 exit 1', () => {
   const checkDrift = spawnSync(process.execPath, [SCRIPT, '--root', root, '--out', out, '--check'], { encoding: 'utf8' })
   assert.equal(checkDrift.status, 1)
   assert.match(checkDrift.stderr, /发现漂移/)
+})
+
+test('sameBody 按 JSON 写盘口径：带 undefined 键与 JSON round-trip 等价', () => {
+  const sparse = {
+    items: [{ id: 'FE-01', kind: 'wbs', derived: { status: 'unknown', criteria: undefined, evidence: undefined } }]
+  }
+  assert.equal(sameBody(sparse, JSON.parse(JSON.stringify(sparse))), true, '对象上的 undefined 键必须按写盘 JSON 忽略')
+  assert.equal(
+    sameBody(
+      { items: [{ id: 'A', derived: { criteria: undefined } }] },
+      { items: [{ id: 'A', derived: {} }] }
+    ),
+    true
+  )
+  assert.equal(
+    sameBody(
+      { items: [{ id: 'A', derived: { criteria: 'x' } }] },
+      { items: [{ id: 'A', derived: {} }] }
+    ),
+    false,
+    '真实内容差异仍必须判定不等'
+  )
+})
+
+test('稀疏 WBS（3 列）导入两次 no-op：rev 与 journal 都不增长', () => {
+  const root = wbsOnlyFixture(SPARSE_WBS, 'board-sparse-')
+  const out = join(root, '.dsh', 'project-board', 'board.json')
+
+  const first = spawnSync(process.execPath, [SCRIPT, '--root', root, '--out', out], { encoding: 'utf8' })
+  assert.equal(first.status, 0, first.stderr)
+  const rev1 = JSON.parse(readFileSync(out, 'utf8'))
+  assert.equal(rev1.rev, 1)
+  const journalLen = rev1.journal.length
+  assert.equal(journalLen, 1)
+
+  const second = spawnSync(process.execPath, [SCRIPT, '--root', root, '--out', out], { encoding: 'utf8' })
+  assert.equal(second.status, 0, second.stderr)
+  assert.match(second.stdout, /no-op/, 'undefined 字段不得让第二次导入误判为变更')
+  const rev2 = JSON.parse(readFileSync(out, 'utf8'))
+  assert.equal(rev2.rev, 1, 'no-op 不得递增 rev')
+  assert.equal(rev2.journal.length, journalLen, 'no-op 不得追加 journal')
+})
+
+test('稀疏 WBS：首次导入 --check exit 0，改状态后 exit 1（真漂移仍能检出）', () => {
+  const root = wbsOnlyFixture(SPARSE_WBS, 'board-sparse-check-')
+  const out = join(root, '.dsh', 'project-board', 'board.json')
+  const first = spawnSync(process.execPath, [SCRIPT, '--root', root, '--out', out], { encoding: 'utf8' })
+  assert.equal(first.status, 0, first.stderr)
+
+  const checkOk = spawnSync(process.execPath, [SCRIPT, '--root', root, '--out', out, '--check'], { encoding: 'utf8' })
+  assert.equal(checkOk.status, 0, checkOk.stderr || checkOk.stdout)
+
+  writeFileSync(join(root, 'docs', '31_验收_WBS拆解明细.md'), SPARSE_WBS.replace('| ❌ |', '| ✅ |'))
+  const checkDrift = spawnSync(process.execPath, [SCRIPT, '--root', root, '--out', out, '--check'], { encoding: 'utf8' })
+  assert.equal(checkDrift.status, 1, '改 docs 后必须仍报漂移')
+  assert.match(checkDrift.stderr, /发现漂移/)
+})
+
+test('真实 4 列表（带 criteria/evidence）导入两次也 no-op', () => {
+  const root = wbsOnlyFixture(FOUR_COL_WBS, 'board-four-col-')
+  const out = join(root, '.dsh', 'project-board', 'board.json')
+
+  const first = spawnSync(process.execPath, [SCRIPT, '--root', root, '--out', out], { encoding: 'utf8' })
+  assert.equal(first.status, 0, first.stderr)
+  assert.equal(JSON.parse(readFileSync(out, 'utf8')).rev, 1)
+
+  const second = spawnSync(process.execPath, [SCRIPT, '--root', root, '--out', out], { encoding: 'utf8' })
+  assert.equal(second.status, 0, second.stderr)
+  assert.match(second.stdout, /no-op/)
+  assert.equal(JSON.parse(readFileSync(out, 'utf8')).rev, 1)
 })
 
 const SCHEMA = fileURLToPath(new URL('../schema/board.schema.json', import.meta.url))

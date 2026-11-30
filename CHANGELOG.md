@@ -22,11 +22,13 @@
    - 新增 `scripts/run-tests.mjs`，让 `npm test` 与 `scripts/verify.mjs` 自动扫描 `tests/*.test.mjs`，消除测试清单漏跑风险；`release-evidence.mjs` 哈希清单补全 `board-store.mjs` / `import-board.mjs` / `run-tests.mjs`。
    - `import-board.mjs` CLI 与写通道统一走 `.board.lock` 与原子写；**修复 B1（同一项目两个 `board.json`）**：project / workspace / CLI / `project_board` 工具全部按 `manifest.json` 的 `docsRoot` / `boardPath` 解析（显式配置优先，manifest 次之，默认值仅作兜底）；绑定默认 `docs` 不再落盘；坏清单、目录缺失与路径越界通过 `/projects`、`/board` 的 `notices` 提示；最终 board 越出项目根时 CLI 与写通道一律拒绝；`scaffold-docs.mjs` 与 `adapt-project.mjs --write` 仍自动写入匹配的默认 `stageMap`。
    - 输入框面板补充 `ArrowDown`/`ArrowUp` 键盘焦点导航，并补齐窄屏（560px/320px）夹取与卸载 `<style>` 清理的单测覆盖；对齐 `3.0.1` 已发布 npm（`latest = 3.0.1`）的文档与 `evidence/README.md` 口径。
+5. **附带修复（历史缺陷）**：`sameBody` 改为按 JSON 写盘口径归一后再比较——稀疏 WBS 会产出 `derived.criteria` / `derived.evidence: undefined`，旧实现把这些 `undefined` 键算作差异，导致刚导入成功 `--check` 仍报漂移、同一份 docs 重导还会 `rev+1`；现在先 `JSON.parse(JSON.stringify(value))` 再确定性比较（产物形状与 schema 不变），真实 docs 改动仍按 sha 检出漂移。
 
-### 验收状态（B1 复评修复轮）
+### 验收状态（B1 复评 + 历史缺陷修复轮）
 
-- 复评修复前基线：`tests 268 / pack 103 files`；本轮新增 5 条路径/提示回归后，`node scripts/verify.mjs` 七步全绿：**tests 273（pass 273）/ pack 103 files**、`test:source 2`。
+- 当前基线：`tests 273 / pack 103 files`；本轮历史缺陷修复新增 4 条回归后，`node scripts/verify.mjs` 七步全绿：**tests 277（pass 277）/ pack 103 files**、`test:source 2`。
 - B1 回归集中在 `tests/board-paths.test.mjs`：e2e 单文件、孤儿双向、notices 链路、绝对但 root 内路径、`docsRoot: "."`、显式安全 board 优先、工具与 HTTP 同一写守卫。
+- 历史缺陷回归见 `tests/board-import.test.mjs`：`sameBody` JSON 归一、稀疏 WBS 二次导入 no-op（rev/journal 不变）、`--check` 首次 0 / 改状态后 1、真实 4 列二次 no-op。
 
 ## 3.0.1 — 2026-11-27
 

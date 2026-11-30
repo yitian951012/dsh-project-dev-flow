@@ -402,9 +402,15 @@ export function mergeOverlay(body, previous) {
   return { body, dropped }
 }
 
+/** 写盘是 JSON：比较前先按 JSON 语义归一（对象上的 undefined 键会被丢弃、数组里的 undefined 变 null）。 */
+function jsonNormalize(value) {
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+}
+
+/** 主体内容是否等价（不含 rev / journal；按 JSON 写盘口径比较，避免 undefined 键被误判为差异）。 */
 export function sameBody(a, b) {
   if (!a || !b) return false
-  return stableStringify(a) === stableStringify(b)
+  return stableStringify(jsonNormalize(a)) === stableStringify(jsonNormalize(b))
 }
 
 function stableStringify(value) {
