@@ -1,9 +1,36 @@
 import { existsSync, statSync } from 'node:fs'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { buildBoard, resolveProjectPaths } from './scripts/import-board.mjs'
 import { scaffoldDocs } from './scripts/scaffold-docs.mjs'
 import { mergeProjects, readRegistry, registryPath, uniqueProjectId, writeRegistry } from './scripts/project-registry.mjs'
 import { importIntoBoard, moveItem, patchItem, readBoardStrict, undoBoard } from './scripts/board-store.mjs'
+
+/**
+ * 包根与技能目录自检（J1）。
+ *
+ * preset 里 `skill-filesystem.customSkillDirs` 走的是 `!!js … createRequire(baseUrl)`，
+ * 它依赖 Loader 把 `baseUrl` 锚在 profile 目录。那条链一旦断，技能会整包消失、只留装配错误。
+ * 这里用不依赖 baseUrl 的 `import.meta.url` 独立算一次目标目录，把「目录在不在、5 个技能齐不齐」
+ * 变成装配期可见的结论：stderr 一行 + 只读路由 `/project-board/health`。
+ */
+const PACKAGE_ROOT = dirname(fileURLToPath(import.meta.url))
+const EXPECTED_SKILLS = ['project-intake', 'project-dev-flow', 'project-docs', 'project-acceptance', 'project-case-distill']
+
+function inspectSkillsDir() {
+  const dir = join(PACKAGE_ROOT, 'skills')
+  const found = []
+  const missing = []
+  for (const name of EXPECTED_SKILLS) {
+    try {
+      if (statSync(join(dir, name, 'SKILL.md')).isFile()) found.push(name)
+      else missing.push(name)
+    } catch {
+      missing.push(name)
+    }
+  }
+  return { ok: missing.length === 0, dir, found, missing }
+}
 
 export const name = '@yitian951012/dsh-project-dev-flow'
 export const inject = ['tools']
@@ -409,6 +436,16 @@ export function createBoardRoutes(config, runtime = {}) {
     })
   }
 
+  /** 装配自检：包根是否解析到本包、5 个技能目录是否齐全。只读，无副作用。 */
+  const healthHandler = (request, response) => {
+    const skills = runtime.skills ?? inspectSkillsDir()
+    sendJson(response, 200, {
+      ok: skills.ok === true,
+      packageRoot: PACKAGE_ROOT,
+      skills: { dir: skills.dir, ok: skills.ok === true, found: skills.found, missing: skills.missing }
+    })
+  }
+
   /** 绑定前校验：纯函数，路由与单测共用。 */
   const validateBind = (input) => {
     const errors = []
@@ -663,6 +700,7 @@ export function createBoardRoutes(config, runtime = {}) {
     get normalized() { return catalog.normalized },
     boardHandler,
     projectsHandler,
+    healthHandler,
     validateHandler,
     bindHandler,
     unbindHandler,
@@ -682,12 +720,31 @@ export function boardRouteHandler(request, response) {
 
 export function apply(ctx, config) {
   const runtime = {}
+  runtime.skills = inspectSkillsDir()
+  if (!runtime.skills.ok) {
+    // 装配期必须可见：技能缺失时 preset 照样装得上，用户只会在会话里发现技能用不了。
+    console.error(
+      `[dsh-project-dev-flow] 技能目录自检失败：${runtime.skills.dir} 缺少 ${runtime.skills.missing.join('、')}；` +
+      'preset 的 skill-filesystem.customSkillDirs 指向此处，技能将不可用。'
+    )
+  }
   const routes = createBoardRoutes(config, runtime)
 
   ctx.effect(() => {
     const offTool = ctx.tools.register({
       name: 'project_board',
       description: '项目进度看板工具：读写 board.json 的 overlay 层（不修改 docs/）。支持 list/projects/move/patch/undo/import；Agent 不允许直接将卡片置为 done。',
+      guidance: {
+        section: 'project-board',
+        order: 'TOOL_REPORT',
+        text: [
+          '项目进度看板的事实源是项目工作区里的 board.json：`derived` 由导入器独占写入，`overlay` 由本工具写入，两者互不覆盖，任何一方都不改对方字段。',
+          '`list` / `projects` 只读；`move` / `patch` / `undo` / `import` 必须带 `ifRev`（取自上一步读到的 rev），版本不符时返回 `conflict` 而不是静默覆盖。',
+          '卡片不能由 Agent 直接置为 `done`：`done` 只能由人在界面上确认，Agent 最多移动到 `verify`。',
+          '看板只是 `docs/` 的投影：写入只落在 `overlay` 层，不改写 `docs/` 原文；文档与看板是否同步用 `import` 与 drift 判断，不要手工改 `derived`。'
+        ].join('\n'),
+        retirement: '项目进度看板段已失效：本会话不再挂载 project_board 工具，不要按旧的看板写入规则执行。'
+      },
       parameters: {
         type: 'object',
         additionalProperties: false,
@@ -821,7 +878,7 @@ export function apply(ctx, config) {
           }
         }
 
-        return { ok: false, code: 'unsupported_action', message: '3.1.0 支持 action=list|projects|move|patch|undo|import' }
+        return { ok: false, code: 'unsupported_action', message: '支持 action=list|projects|move|patch|undo|import' }
       }
     })
     return () => { try { offTool?.() } catch { /* 卸载期忽略 */ } }
@@ -838,6 +895,7 @@ export function apply(ctx, config) {
         } catch { /* 单个路由失败不影响其他 */ }
       }
       mount('/project-board/projects', routes.projectsHandler)
+      mount('/project-board/health', routes.healthHandler)
       mount('/project-board/board', routes.boardHandler)
       mount('/project-board/validate', routes.validateHandler)
       mount('/project-board/bind', routes.bindHandler)

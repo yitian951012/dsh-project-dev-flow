@@ -1,5 +1,35 @@
 # CHANGELOG
 
+## 3.2.0 — 2026-12-01
+
+**兼容 + 能力版本：适配 DSH `0.2.3-alpha.3`（声明面、兼容口径、证据面），并落地三项与新宿主契约相关的能力落点（J1 技能目录自检 / J2 工具 `guidance` / J3 预设内工具预算）。preset id、5 个技能、六阶段判定与 `project_board` 的 schema 均未变。**
+
+### 变更
+
+1. **`engines.dsh`**：`>=0.2.3-alpha.2 <0.3.0-0` → **`>=0.2.3-alpha.3 <0.3.0-0`**。下界取实测运行时；上界 `<0.3.0-0` 不变（`includePrerelease` 判定下仍拒绝 `0.3.0-alpha.x`）。本次收窄对 `0.2.3-alpha.2` 宿主是硬拒绝，属支持面收窄，故走 minor 而非 patch。
+2. **工具错误文案去掉版本硬编码**：`index.js` 的 `unsupported_action` 提示不再写死版本号，避免每版漏改一处。
+3. **三处兼容声明同步**：`README.md` / `detail/DETAIL.md` / `MIGRATION.md` 的「已校验运行时」由 `0.2.3-alpha.2` 改为 `0.2.3-alpha.3`。
+4. **契约测试同步**：`tests/contract-consistency.test.mjs` 的区间判定翻转为「接受 `0.2.3-alpha.3`、拒绝 `0.2.3-alpha.2`」，并更新三份文档的正则。
+5. **J1 技能目录自检**：`index.js` 用不依赖 `baseUrl` 的 `import.meta.url` 独立解析包根，装配时核对 `skills/` 下 5 个 `SKILL.md`；缺失时向 stderr 打一行，并新增只读路由 `GET /project-board/health`（返回 `packageRoot` 与 `skills.found|missing`）。该检查与 preset 里那条 `!!js … createRequire(baseUrl)` 互为交叉验证。
+6. **J2 `project_board` 的 `guidance`**：把「`derived`/`overlay` 分层」「`ifRev` 冲突语义」「Agent 不得置 `done`」「看板只是 `docs/` 投影」四条写进 `ToolGuidance`（`section: project-board`、`order: TOOL_REPORT`、含非空 `retirement`），只在工具可调用时渲染；工具 `description` 与 `parameters` 均未变。
+   - 契约已复核：`order` 必须是 `SECTION_ORDERS` 的**键名**（`TOOL_REPORT` = 2900），写数值或表外名字会让 `systemPrompt.section()` 抛 `TypeError`；`section` 默认 `tool:<工具名>`，同名段由「最近作用域 + 最后注册」静默生效，**宿主不做唯一性校验**——发布验证需确认 `project-board` 段只出现一次。
+7. **J3 预设内工具预算**：新增 `preset-budget.js` 与预设行 `preset-budget`，在 **preset revision 作用域**内执行 `ctx.tools.restrict({ deny: ['subagent_fork', 'workflow'] })`（`mountPreset` 保证该作用域必为 scoped，一次挂载覆盖该 revision 下全部 agent）。**当前在 web/desktop 上是空操作**：那几行已由 `dsh-web-app` 在 profile 根 disabled、各 preset 自行声明，本 preset 未声明即不存在；只在仅装 `dsh-base` 的 profile（headless / tui / 自建）里该行才真正生效。保留它是防编排变化的护栏。**降级只对 unscoped 一条生效**（走 logger），其余错误外抛，避免将来真错误被永久静默。
+8. **历史口径更正**：`CHANGELOG 2.1.0` 记的「三簇写 `disabled: true` 会被宿主预设合并逻辑丢弃」是**误读**——那次探针 profile 只装 `dsh-base`，`--dump-config` 里看到的是 profile 根的行，不是 preset 的关闭声明被丢弃。真实机制见第 7 条与 `cordis.patch.yml` 同处注释。2.1.x 的历史条目与 `evidence/` 保持原样（历史只讲当时），本版只做指向式更正。
+
+### 隔离 profile 复核（临时 `DSH_HOME`：`dsh plugin --profile c1 add <包目录>` → `--dump-config`）
+
+1. **`customSkillDirs` 的 `!!js`：保留且可求值。** dump 中原样保留表达式；`baseUrl` 由 Loader 锚定在 profile 目录、并在 `with (ctx)` 作用域内可见，按同一表达式在 `<profile>/` 锚点解析得到 `…/dsh-project-dev-flow/package.json` → `skills` 目录存在，含全部 5 个技能（`project-intake / project-dev-flow / project-docs / project-acceptance / project-case-distill`）。
+   - **口径更正**：该表达式若求值抛错，会经 `internal/config` 钩子抛到对应 fiber，是**可见的装配错误**，不是静默丢技能。此前把它记作「全静默」的说法作废。
+2. **预设配置键原样保留**：`provider: spawn` / `toolName: subagent` / `modelSelection: true` / `modelDiscovery: true` / `interrupt: false` / `searchTimeoutMs: 60000` / `allowParallelInProgress: true` / `thresholdChars|headChars|tailChars` / `isolate: { workflowEngine, planMode }` / `plan-mode.section` / `applyPatch: false` / `sampleOverCapGlobResults: false` 均出现在组合结果中。
+3. **安装与可见性**：`@yitian951012/dsh-project-dev-flow 3.2.0` 装配成功，`preset-project-dev-flow` 与 `project-dev-flow-board` 各出现 1 次。
+
+### 未验证（不能由包内检查或 dump 替代）
+
+- 真实会话中由 preset 挂载后的**技能自动路由与 slash 调用**（需人新开会话）。
+- 预设行的**挂载期 Config schema 校验**：dump 只证明组合保留，不证明每个键被 schema 接受。
+- `project_board` 工具在 `0.2.3-alpha.3` 下的 token 实测，以及 `guidance` 段在真实请求中的渲染位置。
+- **J3 的实际效果**：`restrict({ deny })` 是否真把 `subagent_fork` / `workflow` 挡在工具块之外（需真实会话查看工具清单；web 面预期为空操作，base-only 面才生效）。「预设行必为 scoped」已由源码确认（`dsh-agent-preset-registry/lib/index.js:218-219`），不再列为未验证项。
+
 ## 3.1.0 — 2026-11-28
 
 **能力版本：上线看板写通道（`overlay` 可写 + 锁/CAS/Journal/6 秒撤销 + `project_board` 写动作）并收口 `3.0.x` 遗留问题。`docs/` 仍是唯一文档事实源，所有写操作只修改 `board.json` 的 `overlay` 层。**

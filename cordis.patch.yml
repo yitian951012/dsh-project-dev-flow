@@ -116,11 +116,17 @@
                   toolName: subagent
                   modelSelection: true
                   modelDiscovery: true
+          # 工具预算：本模式用不到的成簇工具，在 preset revision 作用域内 deny。
+          # 为什么不用 disabled：preset 内再写一条 disabled 关不掉 profile 根上的同名行
+          # （web 面由 dsh-web-app 在根上把 tool-subagent-fork / workflow-ptc / tool-workflow 逐个 disabled，
+          #  再由各 preset 自行声明）；本 preset 不声明，即不存在。详见 preset-budget.js 顶部注释。
+          - id: preset-budget
+            name: '@yitian951012/dsh-project-dev-flow/preset-budget'
           # 算力预算：定时任务与本模式无关，已实测 disabled 在 preset 内生效。
-          # fork / workflow 三簇不在此声明：2026-11-20 隔离 profile --dump-config 实测，
-          # 这三项即使带 disabled: true 也会被宿主的预设合并逻辑丢弃（组内与列表顶层都一样，
-          # 带不带 config 都一样），等于「看起来关了、实际没关」。与其保留一条不生效的声明，
-          # 不如不安装它们；若宿主 profile 另有启用，需在宿主侧关闭（见 README §5）。
+          # fork / workflow 三簇不在此声明：2026-11-20 探针 profile（只装 dsh-base）的 --dump-config
+          # 里能看到它们，那是因为该 profile 没有 web 层、根行未被 disabled——不是「合并逻辑丢弃 disabled」。
+          # web/desktop 面由 dsh-web-app/cordis.patch.yml:649-662 在根上 disabled；base-only 面则留在
+          # 全局层、每个 agent 都继承，那里由上面 preset-budget 行的 restrict({ deny }) 声明预算。
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-todo

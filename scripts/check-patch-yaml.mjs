@@ -621,16 +621,16 @@ export function validatePatchStructure(value, { file = 'cordis.patch.yml', locat
     }
   }
 
-  // 这三项即使写 disabled: true，也会被宿主预设合并逻辑丢弃（2026-11-20 实测）。
-  // 出现即视为「不生效的关闭」：要缩小工具面，正确做法是不声明，而不是写一条假关闭。
+  // 这三项由 profile 根的 dsh-base 行提供；web 面已由 dsh-web-app 在根上逐个 disabled，
+  // 再由各 preset 自行声明。在 preset 里重复声明同 id 关不掉根上那份，只会造成「看起来关了、实际没关」。
   for (const id of FORBIDDEN_TOOL_DECLARATIONS) {
     const owner = items.find((entry) => !entry.isPreset && entry.id === id);
     if (!owner) continue;
     fail(
       'PATCH-TOOL-INEFFECTIVE-DISABLE',
       owner.path,
-      `${id} 出现在 preset 中：宿主会与默认工具合并并丢弃 disabled，声明关闭不会生效`,
-      '从 preset 删除该项（不安装即不占工具块）；若宿主 profile 另行启用了它，到宿主侧关闭，不要在本包写一条不生效的 disabled',
+      `${id} 出现在 preset 中：同名行由 profile 根提供，preset 内声明关闭关不掉根上那份`,
+      '从 preset 删除该项；要按模式收窄工具面，请用 preset 内的 restrict({ deny }) 声明预算（见 preset-budget.js），不要重复声明一条关不掉的 disabled',
     );
   }
 

@@ -3,13 +3,14 @@
  * smoke-profile.mjs — 隔离 profile 的真实装配烟测
  *
  * 为什么需要它：`check:patch` 只能证明「声明符合契约」，证明不了宿主会保留这些声明。
- * 2.1.0 声称关闭三簇工具，就是在这里被证明「写了也不生效」的。
+ * 2.1.0 曾据此判定「preset 内写 disabled 会被丢弃」——那是误读：探针 profile 只装 dsh-base，
+ * dump 里看到的是 profile 根的行。真实机制见 cordis.patch.yml 同处注释。
  *
  * 本脚本在**临时 DSH_HOME** 里做，不触碰用户真实 profile：
  *   1. dsh plugin --profile smoke add <本包目录>
  *   2. dsh --profile smoke --dump-config  → 断言 preset 已装配
  *   3. 断言 tool-schedule 带 disabled: true
- *   4. 断言三簇不生效声明没有出现
+ *   4. 断言本包没有声明这三簇（它们由 profile 根的 dsh-base 行提供）
  *   5. 移除插件 → 再 dump → 断言 preset 消失（回滚闭环）
  *   6. 清理临时目录
  *
@@ -99,17 +100,18 @@ function main(argv) {
     check('模式名可见（项目开发流程）', text1.includes('项目开发流程'));
     check('tool-schedule 保留 disabled: true', /disabled: true/.test(segment(text1, 'tool-schedule')));
 
-    // 这三簇即使从本包删除，也仍会出现在组合配置里：它们由宿主预设的默认工具集提供，
-    // preset 内无法关闭。因此这里断言的是「本包没有写一条不生效的关闭声明」，
-    // 而不是「dump 里没有它们」——后者不归本包控制。
+    // 这三簇由 profile 根的 dsh-base 行提供：web/desktop 面会被 dsh-web-app 在根上逐个 disabled
+    // （cordis.patch.yml:649-662），再由各 preset 自行声明；本探针 profile 只装 dsh-base，
+    // 所以它们仍在组合里。这里断言两件事：「本包没有写一条在 preset 内关不掉的行」，
+    // 以及「base-only 探针面确实观察得到根行」——后者只对该 profile 成立，不构成 web 面的结论。
     const patchText = readFileSyncSafe(path.join(PLUGIN_ROOT, 'cordis.patch.yml'));
     for (const id of FORBIDDEN) {
       check(`本包未声明不生效的关闭：${id}`, countId(patchText, id) === 0, countId(patchText, id) > 0 ? 'patch 里仍有该 id' : '');
     }
     check(
-      '三簇由宿主提供（本包无法从 preset 关闭）',
+      '三簇在 base-only 探针 profile 里由根行提供（web 面由 web-app 在根上 disabled）',
       FORBIDDEN.every((id) => countId(text1, id) >= 1),
-      '若未来宿主不再默认提供，本项会变红，需要重新评估',
+      '若 base-only 面不再提供根行，本项会变红，需要重新评估',
     );
 
     if (upgradeFrom) {

@@ -86,7 +86,7 @@ describe('profile：模板 / 字段表 / 机器可读示例同构', () => {
   });
 });
 
-describe('运行时适配：DSH 0.2.3-alpha.2 口径（DEC-013）', () => {
+describe('运行时适配：DSH 0.2.3-alpha.3 口径（DEC-013）', () => {
   async function engines() {
     return JSON.parse(await read('package.json')).engines ?? {};
   }
@@ -100,10 +100,10 @@ describe('运行时适配：DSH 0.2.3-alpha.2 口径（DEC-013）', () => {
     assert.equal(engineSatisfies(node, '26.12.0'), false, `engines.node=${node} 错误地接受了 26.13.1 以下的 26.12.0`);
   });
 
-  it('engines.dsh 按区间判定：接受 0.2.3-alpha.2，拒绝旧地板与 0.3.x 预发布（DEC-017）', async () => {
+  it('engines.dsh 按区间判定：接受 0.2.3-alpha.3，拒绝旧地板与 0.3.x 预发布（DEC-017）', async () => {
     const dsh = String((await engines()).dsh ?? '').trim().split(/\s+/).join(' ');
-    assert.equal(engineSatisfies(dsh, '0.2.3-alpha.2'), true, `engines.dsh=${dsh} 未覆盖已校验运行时 0.2.3-alpha.2`);
-    assert.equal(engineSatisfies(dsh, '0.2.3-alpha.1'), false, `engines.dsh=${dsh} 错误地接受了旧地板以下的 0.2.3-alpha.1`);
+    assert.equal(engineSatisfies(dsh, '0.2.3-alpha.3'), true, `engines.dsh=${dsh} 未覆盖已校验运行时 0.2.3-alpha.3`);
+    assert.equal(engineSatisfies(dsh, '0.2.3-alpha.2'), false, `engines.dsh=${dsh} 错误地接受了旧地板以下的 0.2.3-alpha.2`);
     assert.equal(engineSatisfies(dsh, '0.2.2-rc.5'), false, `engines.dsh=${dsh} 错误地接受了 2.x 时代的 0.2.2-rc.5`);
     assert.equal(engineSatisfies(dsh, '0.3.0'), false, `engines.dsh=${dsh} 错误地覆盖了 0.3.0`);
     // DEC-017：3.0.0 起上限写作 <0.3.0-0——旧写法 <0.3.0 在 includePrerelease 下会放行
@@ -111,10 +111,10 @@ describe('运行时适配：DSH 0.2.3-alpha.2 口径（DEC-013）', () => {
     assert.equal(engineSatisfies(dsh, '0.3.0-alpha.1'), false, 'engines.dsh 应使用 <0.3.0-0 上限（DEC-017）');
   });
 
-  it('三处兼容声明以「已校验运行时」口径写明 0.2.3-alpha.2，并保留 Node 地板 24.22.3', async () => {
+  it('三处兼容声明以「已校验运行时」口径写明 0.2.3-alpha.3，并保留 Node 地板 24.22.3', async () => {
     for (const rel of ['README.md', 'detail/DETAIL.md', 'MIGRATION.md']) {
       const text = await read(rel);
-      assert.match(text, /已校验运行时[^。\n]{0,24}0\.2\.3-alpha\.2/, `${rel} 未以「已校验运行时 … 0.2.3-alpha.2」口径写明已校验版本`);
+      assert.match(text, /已校验运行时[^。\n]{0,24}0\.2\.3-alpha\.3/, `${rel} 未以「已校验运行时 … 0.2.3-alpha.3」口径写明已校验版本`);
       assert.match(text, /24\.22\.3/, `${rel} 未写明 Node 地板 24.22.3`);
       assert.equal(/本包在 `0\.2\.2-rc\.5` 上完成校验/.test(text), false, `${rel} 仍称在 0.2.2-rc.5 上校验`);
     }

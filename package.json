@@ -1,6 +1,6 @@
 {
   "name": "@yitian951012/dsh-project-dev-flow",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": false,
   "license": "Apache-2.0",
   "type": "module",
@@ -29,11 +29,13 @@
     "./client": "./client/client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
+    "./preset-budget": "./preset-budget.js",
     "./icon": "./icon.svg"
   },
   "files": [
     "cordis.patch.yml",
     "index.js",
+    "preset-budget.js",
     "client",
     "schema",
     "skills",
@@ -55,7 +57,7 @@
     "AUTHORING.md"
   ],
   "engines": {
-    "dsh": ">=0.2.3-alpha.2 <0.3.0-0",
+    "dsh": ">=0.2.3-alpha.3 <0.3.0-0",
     "node": "^24.22.3 || >=26.13.1"
   },
   "dsh": {
