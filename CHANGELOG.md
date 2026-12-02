@@ -23,12 +23,15 @@
 2. **预设配置键原样保留**：`provider: spawn` / `toolName: subagent` / `modelSelection: true` / `modelDiscovery: true` / `interrupt: false` / `searchTimeoutMs: 60000` / `allowParallelInProgress: true` / `thresholdChars|headChars|tailChars` / `isolate: { workflowEngine, planMode }` / `plan-mode.section` / `applyPatch: false` / `sampleOverCapGlobResults: false` 均出现在组合结果中。
 3. **安装与可见性**：`@yitian951012/dsh-project-dev-flow 3.2.0` 装配成功，`preset-project-dev-flow` 与 `project-dev-flow-board` 各出现 1 次。
 
-### 未验证（不能由包内检查或 dump 替代）
+### 未验证项收拢（2026-12-02，专家复核 + 本机证据）
 
-- 真实会话中由 preset 挂载后的**技能自动路由与 slash 调用**（需人新开会话）。
-- 预设行的**挂载期 Config schema 校验**：dump 只证明组合保留，不证明每个键被 schema 接受。
-- `project_board` 工具在 `0.2.3-alpha.3` 下的 token 实测，以及 `guidance` 段在真实请求中的渲染位置。
-- **J3 的实际效果**：`restrict({ deny })` 是否真把 `subagent_fork` / `workflow` 挡在工具块之外（需真实会话查看工具清单；web 面预期为空操作，base-only 面才生效）。「预设行必为 scoped」已由源码确认（`dsh-agent-preset-registry/lib/index.js:218-219`），不再列为未验证项。
+| 项 | 判定 | 依据 |
+| :--- | :--- | :--- |
+| 预设行挂载期 **Config schema 接受性** | **已收拢（源码级）** | 29 行逐键比对：11 个有 `config` 的子行全部命中宿主 schema；3 个 group 行走 Loader 的 group 校验（`config` 必须数组、`isolate` 值为 `true`/字符串）；15 个无 `config` 的行不产生 schema 输入；`customSkillDirs` 先由 `interpolate` 求值再交给 `z.array(z.string())`，得到的是字符串数组。任一 schema 拒绝都会让 preset 挂载失败（可见，不静默）。 |
+| **`guidance` 渲染位置** | **已收拢（真实会话日志）** | 本机会话日志 `system/message` 中该段为 `order 2900` / `name project-board` / `len 361`，与 `index.js` 的 `join('\n')` 逐字符相等；前后相邻段为 2800 与 3100。 |
+| **`guidance` token 增量** | **部分收拢**：上界可证，精确值接受风险 | 段文本 361 字符 / 669 字节 → 可证上界 ≤671 tokens；宿主 `token-meter` 口径 91（≈`ceil(363/4)`）；DeepSeek BBPE 经验估算约 170–220。`retirement` 50 字符、一次性退役通知，不计入常驻段。精确值需改码做 A/B 并产生真实请求，收益不抵成本。 |
+| **J3 `deny` 实际效果** | **目标面接受风险；宣称生效需对照会话** | web/desktop 面 `dsh-web-app` 已在 profile 根 disabled 这些行、本 preset 未声明 → `deny` 输入集合为空；本机 16 份 `agentPreset: project-dev-flow` 的历史会话（均早于 3.2.0）工具块里本就没有 `subagent_fork` / `workflow`；shipped headless 不 join preset。要宣称 J3 生效，需一次「临开根行 + 空 preset 正向对照」的真实会话。 |
+| **技能自动路由与 slash 调用** | **已收拢（机制 + 运行证据）** | `/project-name` **不是** `ctx.commands` 命令：客户端 `CommandUiRuntime.matchEnter` 用宿主命令目录解析名字，查不到就落回 default sink，作为普通 `user/message` 发出；宿主 `dsh-tool-skill` 的 `agent/pre-step` 再按「首行 `/skill-name`」手势把它当作用户显式调用，注入一条 `source.kind = 'skill-invocation'` 的 `<skill_content>` 消息。运行证据（本机日志 `session-976f8cee`）：seq 17 `source=user` 文本 `/project-acceptance …` → seq 20 `source=skill-invocation` / `name=project-acceptance`；同会话唯一的 `command/run` 是 `permission`，证明该行走技能手势而非命令。5 个技能 `name` 与 composer 的 5 条串逐一对应，`manual: true` 与 `disable-model-invocation: true` 同集合 → 显式调用路径成立。**更正**：上一版据「零 command 事件」判定「可能插入死 token」是扫描口径错误（读错 `data.content` 字段，且把 `command/run` 漏掉），该结论作废。**措辞风险（非功能缺陷）**：UI 把这行称作「命令」，实际是「技能调用行」，可择机统一文案。**依赖 preset**：脱离 preset 时只是普通文本（`stages.disabled` 文案已写明）。 |
 
 ## 3.1.0 — 2026-11-28
 
