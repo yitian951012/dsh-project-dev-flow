@@ -248,6 +248,9 @@ function createHarness(options = {}) {
     },
     slots: {
       register(opts, comp) {
+        if (opts && (options.throwSlots || []).includes(opts.name)) {
+          throw new Error(`slot ${opts.name} unavailable`)
+        }
         const disposer = () => {}
         registrations.push({ opts, comp, disposer })
         registerReturns.push(disposer)
@@ -616,4 +619,63 @@ test('3.1.0 遗留收口：560px/320px 窄屏面板夹取不溢出、ArrowDown/A
   const panel320 = byClass(narrow320.tree(), 'pdflow-panel')
   assert.equal(panel320.props.style.width, '304px', '320px 极窄视口下应夹取为 304px，不溢出视口')
   assert.match(SOURCE, /ArrowDown/, '面板键盘导航应支持 ArrowDown/ArrowUp')
+})
+
+/* --------------------------------------------------------------------------
+ * 插件详情页标签（plugins.detail.badge，list / root）
+ * 宿主对每个插件详情页都会调用本 entry，非本包必须返回 null，否则标签会画到别人页面上。
+ * ----------------------------------------------------------------------- */
+
+function badgesOf(tree) {
+  return findAll(tree, (node) => node.props && node.props.className === 'pbp-badge-fact')
+    .map((node) => (Array.isArray(node.children) ? node.children.join('') : ''))
+}
+
+test('详情页标签：只注册一次、按 subject 过滤，本包 bundle / row 才出标签', () => {
+  const harness = createHarness()
+  const registered = harness.registrations.filter((item) => item.opts && item.opts.name === 'plugins.detail.badge')
+  assert.equal(registered.length, 1, 'plugins.detail.badge 必须只注册一次')
+  assert.equal(registered[0].opts.id, 'project-dev-flow-facts')
+  assert.equal(registered[0].opts.order, 10)
+
+  const comp = registered[0].comp
+  const PKG = '@yitian951012/dsh-project-dev-flow'
+  // 注册的是转发器 (owner) => h(FactBadges, owner)：必须渲染后才看得出返回 null 还是标签。
+  const render = (subject) => harness.runtime.renderRoot(comp, subject === undefined ? {} : { subject })
+
+  // 非本包 / 无 pkg 的 subject 一律 null（宿主的 item 页没有 pkg）
+  assert.equal(render({ kind: 'bundle', pkg: { name: '@other/pkg' } }), null)
+  assert.equal(render({ kind: 'item', id: 'some-official-plugin' }), null)
+  assert.equal(render(undefined), null)
+
+  // 本包 bundle：两条静态事实
+  assert.deepEqual(
+    badgesOf(render({ kind: 'bundle', pkg: { name: PKG } })),
+    ['事实源：board.json', 'docs/ 只读投影']
+  )
+
+  // 本包 row：多一条 overlay 写入说明
+  assert.deepEqual(
+    badgesOf(render({ kind: 'row', pkg: { name: PKG }, row: { id: 'project-dev-flow-board' } })),
+    ['事实源：board.json', 'docs/ 只读投影', '只读 HTTP + 写入 overlay']
+  )
+
+  // 标签样式随同一份 style 注入（宿主主题 token，不写死颜色）
+  assert.match(SOURCE, /\.pbp-badge-fact\{/)
+  assert.match(SOURCE, /var\(--dsw-alias-label-secondary\)/)
+})
+
+test('详情页标签：插槽缺失时只跳过该注册，不拖垮面板与会话入口', () => {
+  // 让 plugins.detail.badge 的 register 抛错，模拟宿主没有该插槽
+  const harness = createHarness({ throwSlots: ['plugins.detail.badge'] })
+  assert.ok(harness.registrations.some((item) => item.opts && item.opts.name === 'main'), 'main 面板仍在')
+  assert.ok(
+    harness.registrations.some((item) => item.opts && item.opts.name === 'conversation.input.left'),
+    '会话入口仍在'
+  )
+  assert.equal(
+    harness.registrations.filter((item) => item.opts && item.opts.name === 'plugins.detail.badge').length,
+    0,
+    '插槽不可用时不应记录任何标签注册'
+  )
 })

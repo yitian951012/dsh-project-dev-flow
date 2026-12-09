@@ -8,6 +8,7 @@ window.__ModuleLoader__.load({
 
     const PANEL_KEY = 'project-board'
     const NS = 'project-dev-flow'
+    const PACKAGE_NAME = '@yitian951012/dsh-project-dev-flow'
 
     // 选择器身份必须稳定：每次渲染新建 (s)=>s 会击穿宿主快照缓存（useSyncExternalStore 契约）。
     const SELECT_SNAPSHOT = (snapshot) => snapshot
@@ -1971,6 +1972,10 @@ window.__ModuleLoader__.load({
      * 样式：只用 --dsw-alias-* 语义 token，选择器统一 pdflow- 前缀。
      * ------------------------------------------------------------------ */
     const COMPOSER_STYLES = [
+      '.pbp-badge-facts{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}',
+      '.pbp-badge-fact{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;',
+      'border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);',
+      'font-size:11px;line-height:18px;white-space:nowrap}',
       '.pdflow-entry{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;',
       'padding:0;flex:none;border:0;border-radius:6px;background:transparent;cursor:pointer;',
       'color:var(--dsw-alias-label-secondary);transition:background .12s ease,color .12s ease}',
@@ -2501,6 +2506,26 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /**
+     * 插件详情页标签（plugins.detail.badge，list / root）。owner 只带 subject：
+     *   {kind:'bundle', pkg} | {kind:'row', pkg, row} | {kind:'item', id}
+     * 宿主对**每个**插件详情页都会调用本 entry，所以不相关的 subject 必须返回 null，
+     * 否则会把标签画到别人的页面上。只写静态事实，不读看板数据（详情页没有工作区上下文）。
+     */
+    function FactBadges(owner) {
+      const subject = obj(owner && owner.subject)
+      const pkg = obj(subject.pkg)
+      if (text(pkg.name) !== PACKAGE_NAME) return null
+
+      const chip = (key, label) => h('span', { key, className: 'pbp-badge-fact' }, label)
+      const chips = [
+        chip('src', '事实源：board.json'),
+        chip('proj', 'docs/ 只读投影')
+      ]
+      if (subject.kind === 'row') chips.push(chip('row', '只读 HTTP + 写入 overlay'))
+      return h('span', { className: 'pbp-badge-facts' }, chips)
+    }
+
     function apply(ctx) {
       let layout
       ctx.inject(['layout'], (scoped) => { layout = (scoped && scoped.layout) || null })
@@ -2523,11 +2548,20 @@ window.__ModuleLoader__.load({
           { name: 'sidebar.panellist', id: PANEL_KEY, order: 2, label: () => '项目看板' },
           (owner) => h(RowIcon, owner || {})
         )
+        // 详情页标签：插槽不存在时只是少一处展示，不能让整块面板注册失败。
+        let offBadge = null
+        try {
+          offBadge = ctx.slots.register(
+            { name: 'plugins.detail.badge', id: 'project-dev-flow-facts', order: 10 },
+            (owner) => h(FactBadges, owner || {})
+          )
+        } catch { offBadge = null }
 
         return () => {
           try {
             if (layout && layout.panelInfo.getSnapshot().activePanelId === PANEL_KEY) layout.selectPanel(null)
           } catch { /* 宿主无 layout 时忽略 */ }
+          if (typeof offBadge === 'function') offBadge()
           if (typeof offRow === 'function') offRow()
           if (typeof offPanel === 'function') offPanel()
         }

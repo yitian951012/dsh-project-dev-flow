@@ -26,12 +26,12 @@
 
 ## 环境要求与安装
 
-- **DSH 版本**：`>=0.2.3-alpha.3 <0.3.0-0`（已校验运行时：`0.2.3-alpha.3`；`0.2.3-alpha.2` 及更早版本会被版本门禁拒绝）
+- **DSH 版本**：`>=0.2.3-alpha.3 <0.3.0-0`（已校验运行时：`0.2.3-alpha.4`；`0.2.3-alpha.2` 及更早版本会被版本门禁拒绝）
 - **Node.js 版本**：`^24.22.3 || >=26.13.1`
 
 ### 安装方式
 
-- **通过 npm 安装最新稳定版（`latest = 3.1.0`）**：
+- **通过 npm 安装最新稳定版（`latest = 3.2.0`）**：
   `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow`
 - **安装旧版或源码开发版**：在 Plugins 面板选择「本地目录安装」并指向本包目录，或通过 GitHub 安装：
   `dsh plugin --profile <profile> add github:yitian951012/dsh-project-dev-flow`

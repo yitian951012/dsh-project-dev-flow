@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## 3.2.1 — 2026-12-09
+
+**运行时适配版本：对齐 DSH 桌面构建 `0.2.3-alpha.4.20261208.19`（CLI 版本 `0.2.3-alpha.4`）。支持面未收窄——`engines.dsh` 区间保持 `>=0.2.3-alpha.3 <0.3.0-0`，仍接受 alpha.3 宿主；只把「已校验运行时」推进到 alpha.4，并新增一处插件详情页标签。**
+
+### 变更
+
+1. **「已校验运行时」升到 `0.2.3-alpha.4`**：`README.md` / `detail/DETAIL.md` / `MIGRATION.md` 三处口径同步，`tests/contract-consistency.test.mjs` 的区间断言改为「engines 覆盖 alpha.4」。**区间串本身不动**——下界仍是 `0.2.3-alpha.3`，因为 alpha.4 对本插件为零破坏（见第 3 条），抬下界只会硬拒仍在 alpha.3 的机器。
+2. **新增 `plugins.detail.badge` 标签（客户端）**：在「设置 → 插件 → 本插件 / 本行」详情页标题旁显示三条静态事实——`事实源：board.json`、`docs/ 只读投影`、行页额外显示 `只读 HTTP + 写入 overlay`。该插槽是 **list / root**，宿主对**每个**插件详情页都会调用本 entry，因此按 `subject.pkg.name` 过滤，非本包一律返回 `null`；插槽不存在时只跳过该注册（`try/catch`），不影响看板面板与会话入口。未新增 `inject` 依赖，未改任何既有插槽。
+3. **alpha.4 升级面复核（8 项，逐项未击中）**：`deepseek-chat-import` bundle 移除、`ForgeFailure.code`/`ForgeReadiness.state` 增 `tool-missing`、`ForgeViewerQuery` 增必填字段、`sessionProjectionCache.cachedPredecessorTitle` 移除、`ArraySessionData` 构造参数、投影变更发布节奏、投影停用单元、Session 状态迁入 `ctx.sessionData` —— 本插件不触及 Session 数据 / 投影 / Forge / 导入 bundle，全部未受影响。用到的宿主面（`ctx.tools.register`+`guidance`、`ctx.tools.restrict`、`webServer.register`、`slots.register/inject`、`locale`、`uiWorkspace.pickDirectory/startSession`、`layout.panelInfo`、`skill-filesystem.customSkillDirs`、`tool-skill`）在 alpha.4 原样存在。
+4. **文档时效修正**：`README.md` / `detail/DETAIL.md` / `MIGRATION.md` 里陈旧的 `latest = 3.1.0` 改为当前回读值 `3.2.0`（3.2.0 已发布到 npm）。
+
+### 验证
+
+- `node scripts/verify.mjs` 在 `0.2.3-alpha.4` 上七步全绿：`validate` / `sources` / `lock` / `patch` / `test` 286（3.2.0 为 284，新增 2 条详情页标签用例）/ `test:source` 2 / `pack` 109。
+- `node scripts/smoke-profile.mjs`：隔离 `DSH_HOME` 12 项断言全过（安装 / `--dump-config` / preset 装配 / 模式名 / `tool-schedule` disabled / 三簇未声明 / 卸载回滚）。
+- 注意：本机升级后 `pnpm` 不在 PATH 上，`dsh plugin add/remove` 需要可执行的 `pnpm`；烟测时以临时 shim 指向 DSH 运行时自带的 `primary-runtime/dependencies/pnpm` 完成，未改系统 PATH。
+
+### 未验证（不能由包内检查替代）
+
+- 真实会话中的技能自动路由与 slash 调用、`project_board` 的 token 实测（沿袭 3.2.0 口径）。
+- 新增的 `plugins.detail.badge` 在真实 Plugins 页面上的渲染（需人打开「设置 → 插件」目视确认；本版只保证注册不抛错、非本包返回 `null`）。
+
 ## 3.2.0 — 2026-12-01
 
 **兼容 + 能力版本：适配 DSH `0.2.3-alpha.3`（声明面、兼容口径、证据面），并落地三项与新宿主契约相关的能力落点（J1 技能目录自检 / J2 工具 `guidance` / J3 预设内工具预算）。preset id、5 个技能、六阶段判定与 `project_board` 的 schema 均未变。**
