@@ -24,10 +24,10 @@
 - 写通道在临时看板上全通：`move` rev 1→2、`patch` 2→3、`undo` 3→4（`undoneRev=3` 精确回滚）；`move → done` 返回 `403 forbidden_done`。
 - token（宿主 `estimateToolsTokens` 口径）：schema 1315 字符 → **333 tokens**；guidance 361 字符 → **91 tokens**；retirement 50 字符。与 3.2.0 记录逐字一致。
 - 技能目录：会话日志 `source.kind='skill-catalog'` 含 `project-dev-flow` / `project-docs` / `project-intake`；本轮经 `skill` 工具加载 `project-dev-flow` 成功。
+- slash 显式调用：主理人 2026-12-13 发送 `/project-acceptance 给出三条交付判定要点`，会话 `d4ab6433` 消息 `4203d8a0…` 记录 `source={kind:'skill-invocation', name:'project-acceptance', form:'instructions'}`，技能内容注入成功（此前 7 个会话为 0 条）。
 
 ### 未验证（不能由包内检查替代）
 
-- **slash 显式调用的 runtime 证据**：`dsh-tool-skill/src/index.ts:202-243` 只认 `source.kind='user'` 的首行 `/<name>`；全量 7 个会话日志中 `skill-invocation` 事件为 0。需要一条真实用户消息（例如 `/project-acceptance 给出三条交付判定要点`）才能补上，agent 不能代发。
 - npm 发布：3.3.1 未发布（按主理人指示从本轮范围剔除）。
 
 ## 3.3.0 — 2026-12-13

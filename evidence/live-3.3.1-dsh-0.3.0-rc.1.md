@@ -34,9 +34,8 @@
 | 目录已挂载 | 本会话日志 `source.kind='skill-catalog'`，entries 含 `project-dev-flow` / `project-docs` / `project-intake` |
 | 模型调用路径 | 本会话第 1 轮经 `skill` 工具加载 `project-dev-flow`，返回完整 SKILL.md |
 | slash 手势（源码） | `dsh-tool-skill/src/index.ts:202-243`：只扫 `source.kind='user'` 的首行 `/<name>`，注入 `source.kind='skill-invocation'` |
-| slash 运行事件 | **0 条**：解压全部 7 个会话日志，未发现 `kind:"skill-invocation"` |
+| slash 运行事件 | **1 条**：主理人 2026-12-13 发送 `/project-acceptance 给出三条交付判定要点`；会话 `d4ab6433` 消息 `4203d8a0…` 记录 `source={kind:'skill-invocation', name:'project-acceptance', form:'instructions'}`，技能内容注入成功（此前 7 个会话为 0 条） |
 
 ## 4. 未验证（如实披露）
 
-1. **slash 显式调用的 runtime 证据**：需要一条 `source.kind='user'` 且首行为 `/project-*` 的消息。协议注释明确「外部文本不可伪造该手势」，所以 agent 侧无法代发；这是安全边界，不是实现缺口。
-2. **npm 发布**：按主理人 2026-12-13 指示从本轮范围剔除。
+1. **npm 发布**：按主理人 2026-12-13 指示从本轮范围剔除。

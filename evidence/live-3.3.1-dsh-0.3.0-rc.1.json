@@ -59,12 +59,18 @@
     "catalog": "本会话日志 source.kind='skill-catalog'，entries 含 project-dev-flow / project-docs / project-intake（customSkillDirs 在 rc.1 生效）",
     "modelInvocation": "本会话第 1 轮通过 skill 工具加载 project-dev-flow（工具返回完整 SKILL.md）",
     "slashGestureSource": "dsh-tool-skill/src/index.ts:202-243：只扫 source.kind='user' 的首行 /<name>，注入 source.kind='skill-invocation'",
-    "slashRuntimeEvents": 0,
+    "slashRuntimeEvents": 1,
     "sessionsScanned": 7,
-    "note": "全量解压 7 个会话日志，未发现任何 skill-invocation 事件；slash 手势自安装以来从未被真实用户消息触发过。"
+    "slashEvent": {
+      "session": "dsh-session-d4ab6433-88c5-4e16-a132-1ef01db58a41",
+      "messageId": "4203d8a0-d3d2-4269-8a77-7e3d1bf1cbcf",
+      "at": "2026-12-13T04:49:51.695Z",
+      "prompt": "/project-acceptance 给出三条交付判定要点",
+      "source": { "kind": "skill-invocation", "name": "project-acceptance", "form": "instructions" }
+    },
+    "note": "重启后由主理人发送一行 /project-acceptance，会话日志出现 1 条 skill-invocation 事件（此前 7 个会话为 0 条），技能内容已注入。"
   },
   "notVerified": [
-    "slash 显式调用的 runtime 证据：需要一条 source.kind='user' 且首行为 /project-* 的消息（协议只认用户消息，外部文本不可伪造）",
     "npm 发布：按主理人 2026-12-13 指示从本轮范围剔除"
   ]
 }
