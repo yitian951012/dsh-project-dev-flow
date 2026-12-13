@@ -1,5 +1,32 @@
 # CHANGELOG
 
+## 3.3.0 — 2026-12-13
+
+**运行时适配版本：对齐 DSH `0.3.0-rc.1`（本机 `dsh --version` 回读）。零代码改动——`index.js`、`client/client.js`、`cordis.patch.yml`、`preset-budget.js` 一行未动；包名、preset id、5 个技能、六阶段判定口径均不变。**
+
+### 变更
+
+1. **支持面上限打开到 0.3 线（DEC-018）**：`engines.dsh` 由 `>=0.2.3-alpha.3 <0.3.0-0` 改为 **`>=0.2.3-alpha.3 <0.4.0-0`**，覆盖 `0.3.0` 正式线与预发布；`0.4.0` 及其预发布仍被拒（上限必须带 `-0`——`<0.4.0` 在 `includePrerelease` 下会误放行 `0.4.0-alpha.x`）。下界不抬，`0.2.3-alpha.3` 起的旧宿主照常可装。版本 `3.2.1 → 3.3.0`（支持面扩大属 minor，沿用 3.2.0 先例）。
+2. **「已校验运行时」由 `0.3.0-alpha.1` 推进到 `0.3.0-rc.1`**：`README.md` / `detail/DETAIL.md` / `MIGRATION.md` 三处口径同步；`MIGRATION.md` 的「`3.3.0` 起上限放到 `<0.4.0-0`」一句同步改为 rc.1 已实测。alpha.1 从未随包提供证据文件，本轮把声明落到唯一可复现的运行时上。
+3. **契约测试只改值、不加宽**：`tests/contract-consistency.test.mjs` 的「已校验运行时」断言由 alpha.1 改为 rc.1，并**新增** `0.3.0-rc.1` 正向断言；原有「拒绝 `0.4.0-alpha.1`」「拒绝 `0.2.3-alpha.2`」两条拒绝断言一条未删。测试数 286 不变。
+4. **宿主侧变更面核对（1 项，未击中）**：宿主内置 `docs/upgrade-guide/README.md` 的 `v0.3.0-alpha.1` 节（= 从 alpha.1 升到下一版的变更清单）只有 1 项——`dsh-client-ui-rewind` bundle、`ctx.rewind`、`rewind` Remote 与撤回控件移除。本插件全仓 `rewind|retract` 零引用，判定文档级零破坏。交叉校验：同一指南 `v0.2.3-alpha.4` 节为 22 项，与 DEC-018⑥ 记载一致。
+5. **证据补齐**：新增 `evidence/compat-3.3.0-dsh-0.3.0-rc.1.{json,md}` 与 `evidence/release-3.3.0.{json,md}`；`evidence/README.md` 发布索引补 3.1.0 / 3.2.0 / 3.2.1 / 3.3.0 四行，并把 `latest` 口径更正为 `3.2.0`。
+
+### 验证（本机，DSH `0.3.0-rc.1` / Node `24.22.3` / npm `11.19.1`）
+
+- `dsh --version` → `0.3.0-rc.1`，exit 0。
+- `node scripts/verify.mjs --json` → exit 0：`ok=true`、`dshVersion=0.3.0-rc.1`；validate / sources（39/39）/ lock / patch 全 0；test `286 pass 286 fail 0`；test:source 2/2；pack 111 files。
+- `node scripts/smoke-profile.mjs` → exit 0：隔离 `DSH_HOME` 12 项断言全过（安装 / bundle 依赖 / `--dump-config` / preset 装配 / 模式名 / `tool-schedule` disabled / 三簇未声明 / base-only 根行 / 卸载 / 回滚闭环）。
+- `node scripts/release-evidence.mjs` → exit 0：`commit=d1b19f1`、`clean=true`、`verify.ok=true`。
+
+### 未验证（不能由包内检查替代）
+
+- GUI 目视：侧栏「项目看板」、输入框入口面板、`plugins.detail.badge` 标签（本轮未打开真机）。
+- 真实会话中的技能自动路由与 `/project-*` 技能调用行（需人新建会话）。
+- `project_board` 写通道（move / patch / undo + `ifRev`）在 `0.3.0-rc.1` 的实测。
+- 工具 schema 与 guidance token 增量实测。
+- npm 发布：3.3.0 未发布。
+
 ## 3.2.1 — 2026-12-09
 
 **运行时适配版本：对齐 DSH 桌面构建 `0.2.3-alpha.4.20261208.19`（CLI 版本 `0.2.3-alpha.4`）。支持面未收窄——`engines.dsh` 区间保持 `>=0.2.3-alpha.3 <0.3.0-0`，仍接受 alpha.3 宿主；只把「已校验运行时」推进到 alpha.4，并新增一处插件详情页标签。**

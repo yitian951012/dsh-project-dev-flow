@@ -1,0 +1,55 @@
+{
+  "generatedAt": "2026-12-13T04:35:20.922Z",
+  "package": "@yitian951012/dsh-project-dev-flow",
+  "version": "3.3.0",
+  "subject": "DSH 0.3.0-rc.1 运行时适配（零代码改动）",
+  "decision": "DEC-018（0.3 线适配口径）；本轮把「已校验运行时」由 0.3.0-alpha.1 推进到 0.3.0-rc.1。DEC-019 补登按主理人 2026-12-13 指示暂缓，本文件不代替决策登记。",
+  "commit": "d1b19f105c05a696c0266d2d017bafa3acf60a6b",
+  "predecessorCommit": "47cdb3cdd8fa09f81f9dc1f1d56003ad2fd40471",
+  "runtime": {
+    "dsh": "0.3.0-rc.1",
+    "node": "24.22.3",
+    "npm": "11.19.1",
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "dsh": ">=0.2.3-alpha.3 <0.4.0-0",
+    "node": "^24.22.3 || >=26.13.1"
+  },
+  "semverProbe": {
+    "tool": "node-semver（DSH 运行时自带 pnpm 依赖副本：resources/runtime/primary-runtime/dependencies/pnpm/dist/node_modules/semver）",
+    "dshRangeVerdicts": {
+      "0.2.3-alpha.2": { "default": false, "includePrerelease": false },
+      "0.2.3-alpha.4": { "default": true, "includePrerelease": true },
+      "0.3.0-alpha.1": { "default": false, "includePrerelease": true },
+      "0.3.0-rc.1": { "default": false, "includePrerelease": true },
+      "0.3.0": { "default": true, "includePrerelease": true },
+      "0.3.1": { "default": true, "includePrerelease": true },
+      "0.4.0-alpha.1": { "default": false, "includePrerelease": false }
+    },
+    "note": "DSH 门禁用 includePrerelease:true（dsh-app-boot/src/plugin-compatibility.ts:51-53），故 rc.1 被放行；0.3.1 同属区间放行但本轮未校验；0.4.0-alpha.1 仍被 <0.4.0-0 拒绝。默认语义下 rc.1 为 false 不影响装配——npm 只校验 engines.node，不读 engines.dsh。"
+  },
+  "upgradeSurface": {
+    "source": "宿主内置升级指南 node_modules/@deepseek-ai/dsh/docs/upgrade-guide/README.md（v<T> 节 = 从 vT 升到下一版的变更；vT 是升级前版本）",
+    "section": "v0.3.0-alpha.1",
+    "items": 1,
+    "item": "@deepseek-ai/dsh-client-ui-rewind bundle、ctx.rewind 服务、rewind Remote 与已发送消息撤回控件移除",
+    "pluginImpact": "零引用：全仓 grep -E 'rewind|retract'（*.js/*.mjs/*.json/*.yml/*.md）无匹配",
+    "crossCheck": "同一指南 v0.2.3-alpha.4 节为 22 项，与 DEC-018⑥「22 份新增升级指南」互证节语义"
+  },
+  "checks": [
+    { "id": "dsh-version", "command": "dsh --version", "exit": 0, "observed": "0.3.0-rc.1" },
+    { "id": "verify", "command": "node scripts/verify.mjs --json", "exit": 0, "observed": "ok=true、dshVersion=0.3.0-rc.1；validate/sources(39 docs)/lock/patch 全 0；test tests=286 pass=286 fail=0；test:source 2/2；pack files=111" },
+    { "id": "smoke-profile", "command": "node scripts/smoke-profile.mjs", "exit": 0, "observed": "12 项断言全过：安装 / bundle 依赖 / dump-config / preset 装配 / 模式名 / tool-schedule disabled / 三簇未声明 / base-only 根行 / 卸载 / 回滚闭环" },
+    { "id": "release-evidence", "command": "node scripts/release-evidence.mjs", "exit": 0, "observed": "release-3.3.0.json：commit=d1b19f1、clean=true、verify.ok=true、yaml=2.9.1" },
+    { "id": "semver-probe", "command": "node -e 用运行时 semver 复核 engines.dsh 区间", "exit": 0, "observed": "见 semverProbe.dshRangeVerdicts" }
+  ],
+  "notVerified": [
+    "GUI 目视：侧栏项目看板、输入框入口面板、plugins.detail.badge 标签（未在真机打开）",
+    "真实会话中的技能自动路由与 slash 调用（需人新建会话）",
+    "project_board 写通道（move/patch/undo + ifRev）在 0.3.0-rc.1 的实测",
+    "工具 schema 与 token 实测",
+    "npm 发布（3.3.0 未发布；本轮不发布）"
+  ],
+  "registry": { "note": "本轮未查询 registry，也未发布" }
+}
