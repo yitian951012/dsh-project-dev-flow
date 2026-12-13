@@ -30,6 +30,15 @@
 
 - npm 发布：3.3.1 未发布（按主理人指示从本轮范围剔除）。
 
+### 发布记录（2026-12-13）
+
+| 项 | 值 |
+| :--- | :--- |
+| git tag | `v3.3.1` → commit `6ec6cae`（annotated tag `d0fc49f`），已 push |
+| GitHub release | [v3.3.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.3.1)，published、非 draft |
+| 附件 | `yitian951012-dsh-project-dev-flow-3.3.1.tgz`（`344265` bytes、`sha256 2338e5a4…`），下载回读逐字节一致 |
+| npm | **未发布**；tgz 与 `evidence/npm-publication-3.3.1.md` 已备好，由维护者手动上传并回读 |
+
 ## 3.3.0 — 2026-12-13
 
 **运行时适配版本：对齐 DSH `0.3.0-rc.1`（本机 `dsh --version` 回读）。零代码改动——`index.js`、`client/client.js`、`cordis.patch.yml`、`preset-budget.js` 一行未动；包名、preset id、5 个技能、六阶段判定口径均不变。**
