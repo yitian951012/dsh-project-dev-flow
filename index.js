@@ -195,6 +195,24 @@ export function readBoard(root) {
   return read
 }
 
+/**
+ * 宿主按「无损 JSON」校验工具返回值：对象里带 undefined、数组里带 NaN/Infinity 都会被拒收。
+ * 工具返回值一律过这里，避免某个可选字段缺省时整次调用失败（缺陷 D1）。
+ */
+export function losslessJson(value) {
+  if (Array.isArray(value)) return value.map((item) => losslessJson(item))
+  if (value && typeof value === 'object') {
+    const out = {}
+    for (const [key, item] of Object.entries(value)) {
+      if (item === undefined) continue
+      out[key] = losslessJson(item)
+    }
+    return out
+  }
+  if (typeof value === 'number' && !Number.isFinite(value)) return null
+  return value
+}
+
 export function summarizeBoard(board) {
   const items = board.items
   const open = items.filter((i) => (i.overlay?.lane ?? i.derived?.lane) !== 'done' && i.kind !== 'stage' && i.kind !== 'gate')
@@ -203,7 +221,7 @@ export function summarizeBoard(board) {
     const lane = it.overlay?.lane ?? it.derived?.lane ?? 'todo'
     lanes[lane] = (lanes[lane] ?? 0) + 1
   }
-  return {
+  return losslessJson({
     schemaVersion: board.schemaVersion,
     rev: board.rev ?? 0,
     sourceSha: board.source?.sha ?? '',
@@ -213,13 +231,13 @@ export function summarizeBoard(board) {
       id: it.id,
       kind: it.kind,
       title: it.title,
-      lane: it.overlay?.lane ?? it.derived?.lane,
-      note: it.overlay?.note,
-      status: it.derived?.status,
-      anchor: it.anchor
+      lane: it.overlay?.lane ?? it.derived?.lane ?? 'todo',
+      note: it.overlay?.note ?? null,
+      status: it.derived?.status ?? null,
+      anchor: it.anchor ?? null
     })),
     truncated: open.length > OPEN_LIMIT
-  }
+  })
 }
 
 /** 每个项目的轻量汇总：只读 board 头，按 (mtime, size) 缓存，避免 N 个项目反复读盘。 */
@@ -789,22 +807,29 @@ export function apply(ctx, config) {
 
         if (action === 'list') {
           const target = resolveBoardTarget(routes.catalog, args, true)
-          if (!target.ok) return { ok: false, code: target.code, message: target.message, hint: target.hint }
+          if (!target.ok) {
+            return losslessJson({
+              ok: false,
+              code: target.code,
+              message: target.message,
+              ...(target.hint ? { hint: target.hint } : {})
+            })
+          }
           const read = target.projectId ? readBoardFile(target.boardPath) : readBoard(target.root)
           if (!read.ok) {
-            return {
+            return losslessJson({
               ok: false,
               ...(target.projectId ? { projectId: target.projectId } : {}),
               ...read,
               notices: target.notices
-            }
+            })
           }
-          return {
+          return losslessJson({
             ok: true,
             ...(target.projectId ? { projectId: target.projectId } : {}),
             ...summarizeBoard(read.board),
             notices: target.notices
-          }
+          })
         }
 
         if (action === 'move' || action === 'patch' || action === 'undo' || action === 'import') {

@@ -1079,3 +1079,47 @@ test('3.1.0 不可用项目用 /projects notices 兜底，切项目不串旧提�
     app.dispose()
   }
 })
+
+/** 槽位计划夹具：plan[name] === 'throw' 时让该槽位注册抛错，用来验证槽位之间是否互相拖累。 */
+function mountWithSlotPlan(mod, plan = {}) {
+  const regs = []
+  const ctx = {
+    effect: (fn) => fn(),
+    get: () => undefined,
+    inject: (deps, cb) => {
+      const scope = {
+        layout: { panelInfo: { getSnapshot: () => ({ activePanelId: null }) }, selectPanel() {} }
+      }
+      if (Array.isArray(deps) && deps.includes('uiWorkspace')) scope.uiWorkspace = undefined
+      cb(scope)
+    },
+    slots: {
+      register: (opts, comp) => {
+        if (plan[opts.name] === 'throw') throw new Error(`slot not declared: ${opts.name}`)
+        regs.push({ opts, comp })
+        return () => {}
+      },
+      inject: (name, cb) => {
+        if (plan[name] === 'throw') return () => {}
+        const dispose = typeof cb === 'function' ? cb() : undefined
+        return () => { if (typeof dispose === 'function') dispose() }
+      }
+    }
+  }
+  mod.apply(ctx)
+  return regs
+}
+
+test('槽位注册隔离：main 抛错不拖累侧栏与详情标签（D3 回归）', () => {
+  const mod = loadClient(READY_STATE())
+  const regs = mountWithSlotPlan(mod, { main: 'throw' })
+  assert.ok(regs.find((r) => r.opts.name === 'sidebar.panellist'), 'main 失败时侧栏仍应注册')
+  assert.ok(regs.find((r) => r.opts.name === 'plugins.detail.badge'), 'main 失败时详情标签仍应注册')
+})
+
+test('槽位注册隔离：sidebar.panellist 抛错不拖累 main 与详情标签（D3 回归）', () => {
+  const mod = loadClient(READY_STATE())
+  const regs = mountWithSlotPlan(mod, { 'sidebar.panellist': 'throw' })
+  assert.ok(regs.find((r) => r.opts.name === 'main'), '侧栏失败时 main 仍应注册')
+  assert.ok(regs.find((r) => r.opts.name === 'plugins.detail.badge'), '侧栏失败时详情标签仍应注册')
+})

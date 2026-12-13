@@ -242,3 +242,25 @@ test('manifest 穿透、drift 漂移检测与 unbind 解绑路由', async () => 
   routes.projectsHandler({}, rAfter)
   assert.equal(JSON.parse(rAfter.body).projects.some((p) => p.id === boundId), false)
 })
+
+test('工具 execute：list 返回值无损 JSON（缺省 note/status 与无 hint 错误路径）', async () => {
+  let registered
+  const ctx = {
+    effect: (fn) => fn(),
+    tools: { register: (def) => { registered = def; return () => {} } },
+    inject: () => () => {}
+  }
+  apply(ctx)
+
+  // 1) 稀疏卡片：无 overlay、无 derived.status —— 旧实现会产出 note/status: undefined
+  const root = boardAt([{ id: 'S-1', kind: 'decision', title: '稀疏卡片', anchor: { doc: 'docs/02.md', line: 39, sha: 'abc123' } }])
+  const list = await registered.execute({ action: 'list', workspace: root })
+  assert.equal(list.ok, true)
+  assert.deepEqual(JSON.parse(JSON.stringify(list)), list, 'list 返回值不是无损 JSON')
+
+  // 2) 错误路径：相对路径错误不带 hint，不得留 undefined 键（宿主会整次拒收）
+  const rel = await registered.execute({ action: 'list', workspace: 'relative/path' })
+  assert.equal(rel.code, 'relative_root')
+  assert.equal(Object.hasOwn(rel, 'hint'), false, '缺省 hint 必须以省略表达，不能是 undefined')
+  assert.deepEqual(JSON.parse(JSON.stringify(rel)), rel, '错误返回值不是无损 JSON')
+})

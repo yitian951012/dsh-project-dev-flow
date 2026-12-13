@@ -2541,29 +2541,32 @@ window.__ModuleLoader__.load({
       })
 
       // 注册必须是 ctx.effect 拥有的资源：卸载/禁用时由宿主调用清理。
+      // 每个槽位单独挂载：宿主对未声明槽位仍可能抛错，一处失败不能连带丢掉看板与详情标签（D3）。
       ctx.effect(() => {
+        const disposers = []
+        const mountSlot = (register) => {
+          try {
+            const off = register()
+            if (typeof off === 'function') disposers.push(off)
+          } catch { /* 单个槽位不存在时只跳过该注册 */ }
+        }
         // owner 里带着 useWorkspaces 等标准 props：转发它们，面板才拿得到工作空间快照。
-        const offPanel = ctx.slots.register({ name: 'main', key: PANEL_KEY }, (owner) => h(BoardPanel, { ...(owner || {}), pickDirectory }))
-        const offRow = ctx.slots.register(
+        mountSlot(() => ctx.slots.register({ name: 'main', key: PANEL_KEY }, (owner) => h(BoardPanel, { ...(owner || {}), pickDirectory })))
+        mountSlot(() => ctx.slots.register(
           { name: 'sidebar.panellist', id: PANEL_KEY, order: 2, label: () => '项目看板' },
           (owner) => h(RowIcon, owner || {})
-        )
+        ))
         // 详情页标签：插槽不存在时只是少一处展示，不能让整块面板注册失败。
-        let offBadge = null
-        try {
-          offBadge = ctx.slots.register(
-            { name: 'plugins.detail.badge', id: 'project-dev-flow-facts', order: 10 },
-            (owner) => h(FactBadges, owner || {})
-          )
-        } catch { offBadge = null }
+        mountSlot(() => ctx.slots.register(
+          { name: 'plugins.detail.badge', id: 'project-dev-flow-facts', order: 10 },
+          (owner) => h(FactBadges, owner || {})
+        ))
 
         return () => {
           try {
             if (layout && layout.panelInfo.getSnapshot().activePanelId === PANEL_KEY) layout.selectPanel(null)
           } catch { /* 宿主无 layout 时忽略 */ }
-          if (typeof offBadge === 'function') offBadge()
-          if (typeof offRow === 'function') offRow()
-          if (typeof offPanel === 'function') offPanel()
+          for (const off of disposers.reverse()) { try { off?.() } catch { /* 卸载期忽略 */ } }
         }
       })
 
