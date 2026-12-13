@@ -16,13 +16,19 @@
 - 新增回归：`tests/tool-payload.test.mjs` 3 条（`summarizeBoard` 无损、`losslessJson` 归一、不改原对象）、`tests/board-host.test.mjs` +1 条（工具 `list` 返回无损 + 无 `hint` 错误路径）、`tests/client-panel.test.mjs` +2 条（`main` / `sidebar.panellist` 各自抛错不拖累其他槽位）。两处先在修复前跑出红灯（`does not provide an export named 'losslessJson'`、`slot not declared`），修复后转绿。
 - `node scripts/release-evidence.mjs` → exit 0：`commit=3a80783`、`clean=true`、`verify.ok=true`。
 
+### 重启后 live 验收（2026-12-13，DSH `0.3.0-rc.1`）
+
+主理人手动重启 DSH 后，用真实宿主复验（证据：`evidence/live-3.3.1-dsh-0.3.0-rc.1.*`）：
+
+- `project_board list`（项目「项目管理」）→ `ok=true`、`rev=5`、`total=150`、`open=36`、`note:null`，D1 的序列化缺陷在真实宿主消失。
+- 写通道在临时看板上全通：`move` rev 1→2、`patch` 2→3、`undo` 3→4（`undoneRev=3` 精确回滚）；`move → done` 返回 `403 forbidden_done`。
+- token（宿主 `estimateToolsTokens` 口径）：schema 1315 字符 → **333 tokens**；guidance 361 字符 → **91 tokens**；retirement 50 字符。与 3.2.0 记录逐字一致。
+- 技能目录：会话日志 `source.kind='skill-catalog'` 含 `project-dev-flow` / `project-docs` / `project-intake`；本轮经 `skill` 工具加载 `project-dev-flow` 成功。
+
 ### 未验证（不能由包内检查替代）
 
-- **本会话内的 live 工具仍是旧模块**：宿主未热重载 host 侧插件代码，`project_board` 的 `list` 在重启 DSH 前仍会复现旧错误；修复由单测与「真实工具注册路径」的 `execute` 用例证明，**live 观测需重启后重试**。
-- 真实会话中的技能自动路由与 `/project-*` 技能调用行（需人新建会话）。
-- `project_board` 写通道（move / patch / undo + `ifRev`）在 `0.3.0-rc.1` 的实测。
-- 工具 schema 与 guidance token 增量实测。
-- npm 发布：3.3.1 未发布。
+- **slash 显式调用的 runtime 证据**：`dsh-tool-skill/src/index.ts:202-243` 只认 `source.kind='user'` 的首行 `/<name>`；全量 7 个会话日志中 `skill-invocation` 事件为 0。需要一条真实用户消息（例如 `/project-acceptance 给出三条交付判定要点`）才能补上，agent 不能代发。
+- npm 发布：3.3.1 未发布（按主理人指示从本轮范围剔除）。
 
 ## 3.3.0 — 2026-12-13
 

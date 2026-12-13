@@ -1,0 +1,70 @@
+{
+  "generatedAt": "2026-12-13T04:50:00.000Z",
+  "package": "@yitian951012/dsh-project-dev-flow",
+  "version": "3.3.1",
+  "subject": "DSH 0.3.0-rc.1 重启后 live 验收（工具 / 写通道 / token / 技能目录）",
+  "codeCommit": "3a80783860c58ffa37cecdf32194150ddf2cebf9",
+  "commit": "bf349f1",
+  "runtime": {
+    "dsh": "0.3.0-rc.1",
+    "node": "24.22.3",
+    "gui": "http://127.0.0.1:56485 (restarted)"
+  },
+  "liveChecks": [
+    {
+      "id": "tool-list",
+      "call": "project_board { action: 'list', project: '项目管理' }",
+      "observed": "ok=true, rev=5, total=150, open=36, note=null（缺省字段已归一，宿主不再拒收）",
+      "result": "pass"
+    },
+    {
+      "id": "write-move",
+      "call": "project_board { action: 'move', workspace: <temp>, id: 'LIVE-1', lane: 'blocked', note: 'live 写通道验证', ifRev: 1 }",
+      "observed": "ok=true, rev=2, overlay={lane:'blocked',note:'live 写通道验证'}, journal op=move by=agent",
+      "result": "pass"
+    },
+    {
+      "id": "write-patch",
+      "call": "project_board { action: 'patch', ... ifRev: 2, note: 'live patch 覆盖备注' }",
+      "observed": "ok=true, rev=3, before/after 均入 journal",
+      "result": "pass"
+    },
+    {
+      "id": "write-undo",
+      "call": "project_board { action: 'undo', ... ifRev: 3 }",
+      "observed": "ok=true, rev=4, undoneRev=3, overlay 精确回到上一状态",
+      "result": "pass"
+    },
+    {
+      "id": "guard-forbidden-done",
+      "call": "project_board { action: 'move', ... lane: 'done', ifRev: 4 }",
+      "observed": "ok=false, status=403, code=forbidden_done",
+      "result": "pass"
+    }
+  ],
+  "tokenMeter": {
+    "tool": "project_board",
+    "formula": "ceil(JSON.stringify(tools).length / 4) + 4（宿主 dsh-token-meter/src/estimate.ts:12-13,101-103）",
+    "schemaShape": "{ name, description, parameters }",
+    "schemaChars": 1315,
+    "schemaTokens": 333,
+    "guidanceChars": 361,
+    "guidanceTokens": 91,
+    "retirementChars": 50,
+    "guidanceSection": "project-board",
+    "guidanceOrder": "TOOL_REPORT",
+    "note": "guidance 按 estimateSystemMessage 的字符密度（ceil(chars/4)）计；若宿主 envelope 另加字段，schemaTokens 只增不减。"
+  },
+  "skillRouting": {
+    "catalog": "本会话日志 source.kind='skill-catalog'，entries 含 project-dev-flow / project-docs / project-intake（customSkillDirs 在 rc.1 生效）",
+    "modelInvocation": "本会话第 1 轮通过 skill 工具加载 project-dev-flow（工具返回完整 SKILL.md）",
+    "slashGestureSource": "dsh-tool-skill/src/index.ts:202-243：只扫 source.kind='user' 的首行 /<name>，注入 source.kind='skill-invocation'",
+    "slashRuntimeEvents": 0,
+    "sessionsScanned": 7,
+    "note": "全量解压 7 个会话日志，未发现任何 skill-invocation 事件；slash 手势自安装以来从未被真实用户消息触发过。"
+  },
+  "notVerified": [
+    "slash 显式调用的 runtime 证据：需要一条 source.kind='user' 且首行为 /project-* 的消息（协议只认用户消息，外部文本不可伪造）",
+    "npm 发布：按主理人 2026-12-13 指示从本轮范围剔除"
+  ]
+}
