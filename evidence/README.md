@@ -50,5 +50,6 @@
 | `3.2.0` | `release-3.2.0.json\|md` | ok=true | `238db70` | 284 / 2；107 files | v24.22.3 / 2.9.1 | bundled | `latest = 3.2.0`；GitHub Release `v3.2.0`（技能目录自检 / 工具 guidance / 预设预算） |
 | `3.2.1` | `release-3.2.1.json\|md` | ok=true | `202b128` | 286 / 2；109 files | v24.22.3 / 2.9.1 | bundled | 仅 GitHub tag/release（npm 不发布）；插件详情页 badge |
 | `3.3.0` | `release-3.3.0.json\|md` | ok=true | `d1b19f1` | 286 / 2；111 files | v24.22.3 / 2.9.1 | bundled | DSH `0.3.0-rc.1` 适配（零代码改动，见 `compat-3.3.0-dsh-0.3.0-rc.1.*`）；未发布 |
+| `3.3.1` | `release-3.3.1.json\|md` | ok=true | `3a80783` | 292 / 2；116 files | v24.22.3 / 2.9.1 | bundled | 缺陷修复（工具无损 JSON / 槽位注册隔离 / 决策表排版）+6 条回归；未发布 |
 
 > `pack` 数是「生成证据那一刻的打包面」；证据文件入库后包体变大。发布包的指纹以 npm registry 为准：当前 `latest = 3.2.0`、`legacy = 2.1.2`（`2.1.1` / `2.1.2` 已于 2026-11-24 补发至 `legacy`）。

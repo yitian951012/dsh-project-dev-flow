@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 3.3.1 — 2026-12-13
+
+**缺陷修复版本：修掉 3.3.0 暴露的三处缺陷（工具返回值序列化、客户端槽位注册隔离、决策登记表排版）。运行时口径不变——`engines.dsh` 仍为 `>=0.2.3-alpha.3 <0.4.0-0`，已校验运行时仍为 `0.3.0-rc.1`；包名、preset id、5 个技能、工具 schema 均未变。**
+
+### 修复
+
+1. **D1 `project_board` 的 `list` 动作被宿主拒收（`value is not lossless JSON`）**：`summarizeBoard` 的 `open[]` 里 `note` / `status` / `lane` 在卡片缺 `overlay` / `derived` 时会产出 `undefined`，宿主按「无损 JSON」校验整次拒收。修法：三个字段显式兜底为 `null` / `'todo'`；新增 `losslessJson()` 边界归一（对象中 `undefined` 省略、数组中 `NaN` / `Infinity` 归一为 `null`），`list` 的成功与失败路径全部过它；错误路径的 `hint` 改为条件展开，不再留 `hint: undefined`。
+2. **D3 客户端槽位注册互相拖累**：`main` 与 `sidebar.panellist` 原先裸注册，宿主对未声明槽位抛错时会连带丢掉另一处（详情页 badge 原本已有 try/catch）。修法：三处槽位改为 `mountSlot()` 逐槽位挂载并各自收集 disposer，单个失败只跳过自己；卸载时统一逆序释放。
+3. **D2 `docs/02_入口_决策登记.md` 表被空行拆断**：DEC-014…DEC-019 每行之间夹了空行，GFM 把它们渲染成普通段落。修法：只删行间空行，恢复一张连续表；**19 条 DEC 的正文一字未改**。
+
+### 验证（本机，DSH `0.3.0-rc.1` / Node `24.22.3`）
+
+- `node scripts/verify.mjs --json` → exit 0：`ok=true`、`dshVersion=0.3.0-rc.1`；`tests=292 pass=292 fail=0`（3.3.0 为 286，新增 6 条回归）、`test:source 2/2`、pack 116 files、sources 39/39、lock / patch / validate 全 0。
+- 新增回归：`tests/tool-payload.test.mjs` 3 条（`summarizeBoard` 无损、`losslessJson` 归一、不改原对象）、`tests/board-host.test.mjs` +1 条（工具 `list` 返回无损 + 无 `hint` 错误路径）、`tests/client-panel.test.mjs` +2 条（`main` / `sidebar.panellist` 各自抛错不拖累其他槽位）。两处先在修复前跑出红灯（`does not provide an export named 'losslessJson'`、`slot not declared`），修复后转绿。
+- `node scripts/release-evidence.mjs` → exit 0：`commit=3a80783`、`clean=true`、`verify.ok=true`。
+
+### 未验证（不能由包内检查替代）
+
+- **本会话内的 live 工具仍是旧模块**：宿主未热重载 host 侧插件代码，`project_board` 的 `list` 在重启 DSH 前仍会复现旧错误；修复由单测与「真实工具注册路径」的 `execute` 用例证明，**live 观测需重启后重试**。
+- 真实会话中的技能自动路由与 `/project-*` 技能调用行（需人新建会话）。
+- `project_board` 写通道（move / patch / undo + `ifRev`）在 `0.3.0-rc.1` 的实测。
+- 工具 schema 与 guidance token 增量实测。
+- npm 发布：3.3.1 未发布。
+
 ## 3.3.0 — 2026-12-13
 
 **运行时适配版本：对齐 DSH `0.3.0-rc.1`（本机 `dsh --version` 回读）。零代码改动——`index.js`、`client/client.js`、`cordis.patch.yml`、`preset-budget.js` 一行未动；包名、preset id、5 个技能、六阶段判定口径均不变。**
