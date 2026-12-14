@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 3.3.2 — 2026-12-14
+
+**发布面校准：文档说的「最新稳定版」与包版本不一致——包已是 `3.3.1`，`README.md` 与 `detail/DETAIL.md` 却仍写 `latest = 3.2.0`，且未说明 `3.3.x` 尚未上传 npm。零代码改动：`index.js`、`client/`、`skills/`、`engines`、工具 schema 全部未变。**
+
+### 修复
+
+1. **`README.md` / `detail/DETAIL.md` 安装小节**：「从 npm 安装最新稳定版」改为「从 npm 安装已发布版本」——`latest` 是 registry 的客观状态，不是「最新代码」；`3.3.x` 只在 GitHub Release 上。
+2. **新增版本状态注记**：写明 npm `latest = 3.2.0`、`3.3.x` 已发 GitHub Release 但未上传 npm、需要新能力时用源码安装。原句「冒号 + 命令块」结构保持不变，注记下沉到小节末尾。
+3. **来源锁重生成**：`docs/02_入口_决策登记.md` 新增 DEC-020（插件优化版本序列 3.3.2 → 3.8.0，major 仅限四类破坏性变更），`sources.lock.json` 随之更新。
+
+### 验证（本机，DSH `0.3.0-rc.1` / Node `24.22.3`）
+
+- `node scripts/verify.mjs --json` → 见下方发布证据。
+- `node scripts/release-evidence.mjs` → `evidence/release-3.3.2.*`。
+
+### 未验证
+
+- npm 发布：3.3.2 未上传，由维护者手动执行（凭据见 `evidence/npm-publication-3.3.1.md` 的同类流程）。
+
 ## 3.3.1 — 2026-12-13
 
 **缺陷修复版本：修掉 3.3.0 暴露的三处缺陷（工具返回值序列化、客户端槽位注册隔离、决策登记表排版）。运行时口径不变——`engines.dsh` 仍为 `>=0.2.3-alpha.3 <0.4.0-0`，已校验运行时仍为 `0.3.0-rc.1`；包名、preset id、5 个技能、工具 schema 均未变。**

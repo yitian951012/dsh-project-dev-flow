@@ -31,10 +31,12 @@
 
 ### 安装方式
 
-- **通过 npm 安装最新稳定版（`latest = 3.2.0`）**：
+- **通过 npm 安装已发布版本（`latest = 3.2.0`）**：
   `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow`
 - **安装旧版或源码开发版**：在 Plugins 面板选择「本地目录安装」并指向本包目录，或通过 GitHub 安装：
   `dsh plugin --profile <profile> add github:yitian951012/dsh-project-dev-flow`
+
+> **版本状态**：npm `latest = 3.2.0`；`3.3.x` 已发 GitHub Release 但尚未上传 npm。
 
 ### 上手步骤
 

@@ -20,7 +20,7 @@
 
 ### 安装
 
-- **从 npm 安装最新稳定版（`latest = 3.2.0`，含看板写通道与输入框入口）**：
+- **从 npm 安装已发布版本（`latest = 3.2.0`，含看板写通道与输入框入口）**：
   ```bash
   dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow
   ```
@@ -29,6 +29,8 @@
   dsh plugin --profile <profile> add github:yitian951012/dsh-project-dev-flow
   ```
 
+> **版本状态**：npm `latest = 3.2.0`；`3.3.x` 已发布 GitHub Release 但尚未上传 npm，需要 `3.3` 的修复与新能力时请用上面的源码安装。
+>
 > **升级提示**：从 `2.x` 升级到 `3.0.x` 时，请先卸载旧版本再安装新版本；已经开启的旧会话会保留原来的模式，需要**新开一个会话**才会看到新工具和完整功能。
 
 ### 三步用起来
