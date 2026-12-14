@@ -1,5 +1,37 @@
 # CHANGELOG
 
+## 3.8.0 — 2026-12-14
+
+**项目章程版本：把「每项目只定义一次的长期原则」变成可批准、可失效的文件，并给 5 个技能补版本溯源。零代码改动——`index.js`、`client/` 未动。**
+
+对标依据：`github/spec-kit` 的 `/speckit-constitution`（每项目一次）与「每个生成的 skill 带版本溯源」（<https://github.com/github/spec-kit>，读取日期 2026-12-14）。
+
+### 新增
+
+1. **`templates/project-charter.md`**：五节结构——项目原则（3–5 条，每条必须写「按它否掉什么」）、不可动区域、批准与修订（只追加不覆盖）、失效判据（超复核期 / 范围变更 / 同一原则连续被违反两次）、与其它文档的分工。
+   - **边界自约束**：章程只写原则，不写命令与判据；测试用「不得出现 `{{command:*}}` / `{{evidence:*}}` 占位符」机器检查这一点。
+   - **落位建议**：`.dsh/project-charter.md`，与项目档案同目录、互不覆盖。
+2. **项目档案新增「项目章程」字段**（`templates/project-profile.md` 与字段语义表）：未建立时写「未建立」而非留空；章程是**可选**字段，缺失不阻塞任何阶段，存在但过期时引用前必须先复核。
+3. **总控技能新增「开场读章程」步骤**：读到就复述适用原则；已过期先提复核；无章程不阻塞。
+4. **5 个 `SKILL.md` 补 `version` 与 `review_after`**：与 methods/templates 的 frontmatter 口径一致，技能变更可被追溯。
+5. **`tests/charter.test.mjs`（5 条）**：五节齐全；章程不得承载命令与判据；档案字段与「未建立」写法；5 个技能都有 version/review_after；总控步骤写明读章程与不阻塞。
+
+### 明确不做
+
+6. **不把 `skills/` 纳入 `sources.lock.json`**（原计划 T-064）：`sources.lock` 锁的是 `docs/` 下的**源文档**，skills 是**产物**。把产物纳入会让「源」与「产物」混为一谈，还会产生第二份版本来源（frontmatter 与 lock 各一份）。技能的版本由 frontmatter `version` 表达，变更由 git 表达。
+
+### 验证（本机，DSH `0.3.0-rc.1` / Node `24.22.3`）
+
+- `node --test tests/charter.test.mjs` → 5/5。
+- `node scripts/validate-package.mjs` → exit 0，**0 个告警**（章程 frontmatter 的 `sources` 已改为真实源文档名，避免 `FM-SOURCES` 报错）。
+- **变异验证 ×2**：章程里插入 `{{command:test}}` → 用例变红；删掉技能的 `version` → 用例变红；从备份恢复后哈希一致、5/5 绿。
+- `node scripts/verify.mjs --json` → 见发布证据。
+
+### 未验证
+
+- 章程在真实项目中的「原则是否可裁决」只能由人判断，测试只保证结构。
+- npm 发布：3.8.0 未上传。
+
 ## 3.7.0 — 2026-12-14
 
 **技能触发质量版本：把 description 从「路由元信息 + 兜底语」改成「正向触发 + 反向边界」。零代码改动——`index.js`、`client/` 未动。**

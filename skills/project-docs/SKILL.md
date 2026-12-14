@@ -3,6 +3,8 @@ name: project-docs
 description: 项目文档治理：需要整理、审计、迁移或合并项目文档，或文档与代码开始漂移、索引出现断链时使用。
 whenToUse: 用户要求整理、审计、迁移、合并项目文档，或文档与代码开始漂移、索引出现断链时。
 disable-model-invocation: false
+version: 1.0.0
+review_after: 2027-06-01
 ---
 
 # 项目文档治理

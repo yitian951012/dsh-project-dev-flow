@@ -3,6 +3,8 @@ name: project-intake
 description: 需求受理与决策登记：收到新需求、变更请求、缺陷反馈或范围调整，需要判断是否受理、做多大、怎样算做完时使用。
 whenToUse: 收到新需求、变更请求、缺陷反馈或范围调整，需要判断是否受理、做多大、怎样算做完时。
 disable-model-invocation: false
+version: 1.0.0
+review_after: 2027-06-01
 ---
 
 # 需求受理

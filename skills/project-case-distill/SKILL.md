@@ -3,6 +3,8 @@ name: project-case-distill
 description: 复盘与案例提炼：阶段结束、出过事故、或要把一次真实经历提炼成可复用方法时使用。
 whenToUse: 阶段结束、出过事故、或需要把一次真实经历提炼成可复用方法时。
 disable-model-invocation: true
+version: 1.0.0
+review_after: 2027-06-01
 ---
 
 # 复盘与案例提炼
