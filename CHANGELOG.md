@@ -19,6 +19,8 @@
 ### 明确不做
 
 6. **不把 `skills/` 纳入 `sources.lock.json`**（原计划 T-064）：`sources.lock` 锁的是 `docs/` 下的**源文档**，skills 是**产物**。把产物纳入会让「源」与「产物」混为一谈，还会产生第二份版本来源（frontmatter 与 lock 各一份）。技能的版本由 frontmatter `version` 表达，变更由 git 表达。
+7. **不做独立 CLI**（主理人 2026-12-14 裁决，DEC-021）：`npm run doctor` / `verify` / `import-board` 已覆盖同等能力；只加一两个子命令的 `bin` 属于半死功能。README §3.1 的不做清单已补为第四条「不做独立 CLI」，并写明重启条件。
+8. **本版发布口径**（同 DEC-021）：npm 只上传 `3.8.0` 并推进 `latest`；GitHub 只为 `3.8.0` 建 annotated tag 与 Release，`3.3.2`–`3.7.0` 不单独建 tag，其变更说明并入本版 Release 正文。
 
 ### 验证（本机，DSH `0.3.0-rc.1` / Node `24.22.3`）
 
