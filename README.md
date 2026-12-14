@@ -121,6 +121,32 @@ node scripts/adapt-project.mjs --root <项目绝对路径> --write  # 写入映�
 
 ## 3. 使用边界
 
+### 3.1 不做清单（Boundary）
+
+本插件明确**不做**下面三件事。每条给出替代方案与「什么条件下会重启讨论」，避免读者按错误预期使用。
+
+| 不做 | 原因 | 替代方案 | 重启条件 |
+| :--- | :--- | :--- | :--- |
+| **不做门禁** | 不拦截工具调用、不阻断写盘、不做 CI 替身；门禁的权威在项目自身 | 目标项目的测试、CI 与人工确认 | 宿主开放可拦截工具调用的 policy hook |
+| **不做任务编排器** | 不派生子代理、不排队执行、不做多 Agent 调度面板 | 宿主的 workflow / 子代理工具 | 宿主开放编排 API |
+| **不做第二事实源** | 不改写 `docs/`，不把看板当真相；看板只是 `docs/` 的投影 | `project_board` 的 `import` 从 docs 重建 | 永不——这是性质约束，不是能力缺口 |
+
+> 与目标项目自己的「不做清单」分工：本表约束**插件本身**；目标项目的不做清单由该项目维护，插件只提供格式与归口规则（见 `methods/intake-and-decision.md`）。两处不双重记账。
+
+### 3.2 兼容性
+
+| 项 | 值 |
+| :--- | :--- |
+| `engines.dsh` | `>=0.2.3-alpha.3 <0.4.0-0` |
+| 已校验运行时 | `0.3.0-rc.1`（证据 `evidence/compat-3.3.0-dsh-0.3.0-rc.1.json`） |
+| 拒绝 | `0.2.3-alpha.2` 及更早（低于下界）；`0.4.0` 及其预发布（高于上界） |
+| 机器可读契约 | `compatibility.json`——宿主服务、工具 API、webServer、技能目录、客户端槽位与 inject |
+| 升级前必跑 | `node scripts/verify.mjs` 与 `node scripts/smoke-profile.mjs` |
+
+> 本插件依赖的宿主面（工具注册、`webServer` 路由、技能目录、四个客户端槽位）属宿主契约，DSH 升级可能改变。**升级 DSH 后请先跑上面两条命令**，红项按 `MIGRATION.md` 回滚；`package.json` 的 `engines.dsh` 是版本裁决的唯一权威，本表只是摘要。
+
+### 3.3 协作约定
+
 1. **项目自身规范优先**：如果目标项目已有自己的工程手册或同名技能，以项目自身的为准。
 2. **重大决策与签认归人**：范围变更、契约调整与最终验收签字只能由人决定，Agent 只负责整理和起草。
 3. **如实报告未验证项**：没有可用测试命令或未实际跑通的检查，会直接标注「未验证」，不会用猜想代替。
@@ -134,6 +160,7 @@ node scripts/adapt-project.mjs --root <项目绝对路径> --write  # 写入映�
 dsh-project-dev-flow/
 ├── index.js              # Host 端入口：注册 project_board 工具与看板接口
 ├── client/client.js      # Web 端入口：侧栏看板与输入框快捷面板
+├── compatibility.json    # 机器可读的宿主契约清单（CI 断言 + 升级前对照）
 ├── cordis.patch.yml      # 插件配置：声明 preset 与挂载包内技能
 ├── skills/               # 5 个技能及参考资料
 ├── methods/              # 5 份通用工程方法（按节读取以节省上下文）

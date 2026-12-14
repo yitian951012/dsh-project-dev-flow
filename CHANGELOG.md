@@ -1,5 +1,38 @@
 # CHANGELOG
 
+## 3.5.0 — 2026-12-14
+
+**契约与边界版本：把「本插件依赖宿主哪些面、明确不做什么、和同类项目什么关系」从隐性知识变成可核对文件。零代码改动——`index.js`、`client/` 未动。**
+
+对标依据：`throuth/dsh-plugins` 的兼容性声明、`PerryLink/dsh-decision-record` 的 Boundary 节、`sherwinvishesh/clara` 的 How it compares（<https://github.com/throuth/dsh-plugins>、<https://github.com/PerryLink/dsh-decision-record>、<https://github.com/sherwinvishesh/clara>，读取日期 2026-12-14）。
+
+### 新增
+
+1. **`compatibility.json`（机器可读契约清单）**：engines、已校验运行时与证据文件名、宿主服务（`tools` / `webServer`）、客户端服务（`layout` / `uiWorkspace` / `locale`）、工具注册与 guidance 键位、webServer 的 `auth` 缺省语义、技能目录装配方式、四个客户端槽位、按引擎拒绝的版本面、升级前必跑命令。
+2. **`tests/compatibility.test.mjs`（5 条漂移检测）**：engines 与 `package.json` 逐字一致；`verifiedRuntime` 落在区间内且覆盖两侧拒绝面；槽位与 `client.js` 实际注册一致；服务清单与 `index.js` 实际 inject 一致；不声明 OS 平台限制并写明理由。
+3. **README §3 拆成三节**：3.1 不做清单（三条，各带替代方案与重启条件）、3.2 兼容性（表格 + 「`engines.dsh` 是唯一权威」的说明）、3.3 协作约定（原四条保留）。
+4. **`evidence/comparison-2026-12-14.md`**：与 spec-kit / superpowers / clara / dsh-decision-record / throuth-dsh-plugins 的形态对照、逐项事实与出处、本插件差异化、引用规则（带读取日期，超 6 个月按过期处理）。
+
+### 明确不做（附源码依据）
+
+5. **不声明 `dsh.bundle.platforms`**：该字段是**操作系统平台名**列表，宿主类型原文为 `Supported Node Host platform names; omission allows every operating system.` 本插件不依赖任何 OS 专有能力，省略即允许全部平台；声明反而会误拒其他系统。此条经宿主 `dsh-package-manifest` 的 `src/types.ts` 核对后否决了「应当补 platforms」的专家建议。
+6. **不做三处兼容声明去重**：现有契约测试要求 `README.md` / `detail/DETAIL.md` / `MIGRATION.md` 三处都写明「已校验运行时」，用于防止单处漂移；去重会让该断言失去覆盖，属于改判据。本轮改为在 README 说明三者关系（README 是入口速查、MIGRATION 是升级细节、DETAIL 是插件页摘要、`engines.dsh` 是唯一权威），不改测试。
+
+### 被测试抓住的自身缺陷（如实披露）
+
+7. `compatibility.json` 初稿把 `workingDirectory` 与 `skills` 写成宿主服务，实际 `index.js` 只 inject `webServer` 并使用 `ctx.tools.register`，技能目录由插件自检、不经宿主 `skills` 服务。**该虚构契约由 `tests/compatibility.test.mjs` 当场抓红**（`index.js 未使用宿主服务 workingDirectory`），随后改为 `hostServices: ["tools","webServer"]` 并补 `clientServices`。
+
+### 验证（本机，DSH `0.3.0-rc.1` / Node `24.22.3`）
+
+- `node --test tests/compatibility.test.mjs` → 5/5。
+- `node scripts/validate-package.mjs` → exit 0，0 个告警。
+- `node scripts/verify.mjs --json` → 见发布证据。
+
+### 未验证
+
+- `compatibility.json` 的宿主字段（`platforms` 语义、`dsh.client.external` 基线）只做了类型定义核对，未构造反例包验证宿主的实际拒绝行为。
+- npm 发布：3.5.0 未上传。
+
 ## 3.4.1 — 2026-12-14
 
 **降级可见化：两处「静默失败」改成可读告警。行为不变，只是失败不再无声。**

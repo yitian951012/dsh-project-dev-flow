@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "package": "@yitian951012/dsh-project-dev-flow",
+  "note": "本文件是「本插件依赖宿主哪些契约」的机器可读清单，供 CI 断言与升级前人读。宿主不读本文件；版本门禁仍由 package.json 的 engines.dsh 在装配期裁决。",
+  "engines": {
+    "dsh": ">=0.2.3-alpha.3 <0.4.0-0",
+    "node": "^24.22.3 || >=26.13.1"
+  },
+  "verifiedRuntime": {
+    "dsh": "0.3.0-rc.1",
+    "node": "24.22.3",
+    "evidence": "evidence/compat-3.3.0-dsh-0.3.0-rc.1.json",
+    "liveEvidence": "evidence/live-3.3.1-dsh-0.3.0-rc.1.json"
+  },
+  "hostContracts": {
+    "hostServices": ["tools", "webServer"],
+    "clientServices": ["layout", "uiWorkspace", "locale"],
+    "tool": "ctx.tools.register({ name, description, guidance, parameters, output, execute })",
+    "guidance": "section: project-board；order: TOOL_REPORT（宿主 SECTION_ORDERS 键名）",
+    "webServer": "register({ kind: 'exact', path, handler })；auth 省略时宿主默认 'required'",
+    "skills": "skill-filesystem.customSkillDirs: string[]（cordis.patch.yml 的 !!js 表达式求值）；技能目录由插件自检，不经宿主 skills 服务",
+    "preset": "package.json 的 dsh.bundle.patch + 预设行 id: preset-project-dev-flow",
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"],
+      "slots": ["main", "sidebar.panellist", "plugins.detail.badge", "conversation.input.left"]
+    }
+  },
+  "rejected": [
+    "DSH 0.2.3-alpha.2 及更早：低于 engines.dsh 下界",
+    "DSH 0.4.0 及其预发布：高于上界 <0.4.0-0"
+  ],
+  "upgradeCheck": [
+    "node scripts/verify.mjs",
+    "node scripts/smoke-profile.mjs"
+  ],
+  "notDeclared": {
+    "dsh.bundle.platforms": "该字段是操作系统平台名列表（宿主 dsh-package-manifest 的 DshBundleManifest.platforms：Supported Node Host platform names; omission allows every operating system）。本插件不依赖任何 OS 专有能力，省略即允许全部平台；声明反而会误拒。",
+    "dsh.client.external": "当前只 require('react') 与 require('react-dom')，均在宿主客户端基线内；出现基线外依赖时再补。"
+  }
+}
