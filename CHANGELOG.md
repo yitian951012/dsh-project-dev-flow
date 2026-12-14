@@ -22,6 +22,15 @@
 7. **不做独立 CLI**（主理人 2026-12-14 裁决，DEC-021）：`npm run doctor` / `verify` / `import-board` 已覆盖同等能力；只加一两个子命令的 `bin` 属于半死功能。README §3.1 的不做清单已补为第四条「不做独立 CLI」，并写明重启条件。
 8. **本版发布口径**（同 DEC-021）：npm 只上传 `3.8.0` 并推进 `latest`；GitHub 只为 `3.8.0` 建 annotated tag 与 Release，`3.3.2`–`3.7.0` 不单独建 tag，其变更说明并入本版 Release 正文。
 
+### 发布记录（2026-12-14）
+
+| 项 | 值 |
+| :--- | :--- |
+| git tag | `v3.8.0`（annotated `1f5f056`）→ commit `1ec3cc3`，已 push |
+| GitHub release | [v3.8.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.8.0)，published、非 draft、非 prerelease |
+| 附件 | `yitian951012-dsh-project-dev-flow-3.8.0.tgz`（`374431` bytes、`sha256 543ed134…`），下载回读逐字节一致 |
+| npm | **未发布**；tgz 与 `sha512` 回读判据见 `evidence/npm-publication-3.8.0.md`，由维护者手动上传 |
+
 ### 验证（本机，DSH `0.3.0-rc.1` / Node `24.22.3`）
 
 - `node --test tests/charter.test.mjs` → 5/5。
