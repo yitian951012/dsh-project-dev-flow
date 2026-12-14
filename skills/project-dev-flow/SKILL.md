@@ -25,7 +25,7 @@ disable-model-invocation: false
 2. 只读检查，按 `../../templates/project-profile.md` 的字段表逐项填值（字段语义见 `references/project-profile.md`），每项记出处（文件+行位或命令输出）。
 3. 找不到出处的字段写「未验证」；禁止沿用其他项目或其他仓库的命令与门禁。
 4. 经用户确认后才写回项目文档；未确认时只作会话内「临时 profile」使用并显式标注。
-5. 按 `references/stage-routing.md` 判定当前阶段，并说出「现在在哪一段 / 下一动作 / 谁确认」。
+5. 按 `references/stage-routing.md` **先定深度档位（直达 / 标准 / 完整）再判阶段**：逐条对照该文件 §0 的三条进入条件并写下档位理由，然后说出「档位 / 现在在哪一段 / 下一动作 / 谁确认」。减流程不减证据——低档只省阶段，不省证据块。
 6. 阶段 2 设计定型：范围、契约、数据、判据变化先登记 {{doc:decision-log}} 再动代码；按节读 `node <技能base>/../../scripts/section.mjs design-and-invariants 2 3`。
 7. 阶段 3 实现：先写会失败的用例，再实现；跑 {{command:test}} 与 {{command:verify}}，记录 exit code 与 {{commit:head}}；按节读 `node <技能base>/../../scripts/section.mjs design-and-invariants 2 3`（契约→可失败断言）与 `node <技能base>/../../scripts/section.mjs evidence-and-acceptance 2 3`（证据与判级）。
 8. 阶段 4/5 与阶段 6 对应技能默认不可自动加载：提示用户单独一行发送 `/project-acceptance` 或 `/project-case-distill`（前后留空格或换行，否则不会注入）；用户未调用时，按节读 `node <技能base>/../../scripts/section.mjs evidence-and-acceptance 2 3`、`node <技能base>/../../scripts/section.mjs history-and-cases 2 3` 的判据自行执行，并标注「技能未加载」。文档治理类转 `project-docs`；阶段切换时只更新 {{doc:status}} 投影，不重写看板结论。
@@ -34,7 +34,7 @@ disable-model-invocation: false
 ## 输出
 
 - 项目 profile 字段表：值 + 出处 + 未验证标记。
-- 阶段判定：当前阶段 / 下一动作 / 需确认人。
+- 阶段判定：当前档位与理由 / 当前阶段 / 下一动作 / 需确认人。
 - 本次证据块与未执行项清单。
 - 需人工签认项单列，不由 agent 代签。
 
@@ -45,6 +45,7 @@ disable-model-invocation: false
 - 阶段判定已给出且用户确认下一动作 → 交给对应技能，本技能停止。
 - 关键字段（验证命令、判据归属、决策人）无法取得 → 停在「未验证」，只输出缺口清单，不给结论。
 - 触及决策、数据、凭据变更或需要跨阶段跳步 → 停在人工确认。
+- 定档证据不足（三条进入条件有一条说不清）→ 升到标准档，不硬停在直达档。
 
 ## 常见错误
 
