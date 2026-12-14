@@ -1,6 +1,6 @@
 # 发布证据：@yitian951012/dsh-project-dev-flow@3.8.0
 
-> 生成时间：2026-12-14T08:23:46.693Z · 结论：**包内验证全部通过**
+> 生成时间：2026-12-14T09:27:27.728Z · 结论：**包内验证全部通过**
 
 ## 基线与制品
 
@@ -11,7 +11,7 @@
 | engines.dsh | `>=0.2.3-alpha.3 <0.4.0-0` |
 | engines.node | `^24.22.3 || >=26.13.1` |
 | dsh.client | `web` |
-| commit | `1bdf6a9153a832b79005e306311e79cb5577397a` |
+| commit | `5e3776455372516330ba4f6eaf0dbec063bc81c6` |
 | 工作区干净 | 是 |
 | Node | `v24.22.3` |
 | npm | `11.19.1` |
@@ -21,13 +21,13 @@
 
 | 步骤 | 退出码 | 耗时 | 关键指标 |
 | :--- | :---: | :---: | :--- |
-| `validate` | 0 | 122ms | — |
-| `sources` | 0 | 87ms | docs=39 / entries=39 |
-| `lock` | 0 | 84ms | — |
-| `patch` | 0 | 102ms | — |
-| `test` | 0 | 6681ms | tests=328 / pass=328 |
-| `test:source` | 0 | 206ms | tests=2 / pass=2 |
-| `pack` | 0 | 580ms | files=144 |
+| `validate` | 0 | 138ms | — |
+| `sources` | 0 | 81ms | docs=39 / entries=39 |
+| `lock` | 0 | 71ms | — |
+| `patch` | 0 | 103ms | — |
+| `test` | 0 | 6676ms | tests=328 / pass=328 |
+| `test:source` | 0 | 218ms | tests=2 / pass=2 |
+| `pack` | 0 | 612ms | files=146 |
 
 ## 关键文件哈希
 
@@ -36,7 +36,7 @@
 | `package.json` | `5302d933f44d9c2d2b7a176f12124c270c5f599a69cd619bcff57d9943dcba7f` |
 | `package-lock.json` | `d4bbbd80d840cb22930cf8ed36ba4ff7decbae785aac775fb96551ee08e693ac` |
 | `cordis.patch.yml` | `9652611172e07f43e385db53d1da7faa2b62140431e4753a2bd6e35391d913bf` |
-| `sources.lock.json` | `632e157a70f92397e2125ad74e8f74eb78fdaa5e247b5f5bfb7bb7f9119a781a` |
+| `sources.lock.json` | `95482087006cd8785c45cad88182c46200191f8bb8cca1d247237e2fd8b0b48e` |
 | `client/client.js` | `122d449f8084de92b4d057dbb5607a84c7f180429d89c96326506ed096996f35` |
 | `schema/board.schema.json` | `68928face5a9dfff61b42524094193ac00914621fbeaa62392eea6e22c5354ce` |
 | `index.js` | `6cb69381c64232cf39b36e1459d838ce683107642ccddcf7e9355f7d622a8220` |

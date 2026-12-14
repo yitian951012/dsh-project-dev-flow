@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T08:23:46.693Z",
+  "generatedAt": "2026-12-14T09:27:27.728Z",
   "package": "@yitian951012/dsh-project-dev-flow",
   "version": "3.8.0",
   "engines": {
@@ -19,7 +19,7 @@
     "yaml": "2.9.1"
   },
   "git": {
-    "commit": "1bdf6a9153a832b79005e306311e79cb5577397a",
+    "commit": "5e3776455372516330ba4f6eaf0dbec063bc81c6",
     "clean": true,
     "note": null
   },
@@ -27,7 +27,7 @@
     "package.json": "5302d933f44d9c2d2b7a176f12124c270c5f599a69cd619bcff57d9943dcba7f",
     "package-lock.json": "d4bbbd80d840cb22930cf8ed36ba4ff7decbae785aac775fb96551ee08e693ac",
     "cordis.patch.yml": "9652611172e07f43e385db53d1da7faa2b62140431e4753a2bd6e35391d913bf",
-    "sources.lock.json": "632e157a70f92397e2125ad74e8f74eb78fdaa5e247b5f5bfb7bb7f9119a781a",
+    "sources.lock.json": "95482087006cd8785c45cad88182c46200191f8bb8cca1d247237e2fd8b0b48e",
     "client/client.js": "122d449f8084de92b4d057dbb5607a84c7f180429d89c96326506ed096996f35",
     "schema/board.schema.json": "68928face5a9dfff61b42524094193ac00914621fbeaa62392eea6e22c5354ce",
     "index.js": "6cb69381c64232cf39b36e1459d838ce683107642ccddcf7e9355f7d622a8220",
@@ -45,7 +45,7 @@
         "command": "node.exe scripts/validate-package.mjs",
         "exitCode": 0,
         "ok": true,
-        "durationMs": 122,
+        "durationMs": 138,
         "metrics": {},
         "stdoutTail": [
           "",
@@ -61,7 +61,7 @@
         "command": "node.exe scripts/check-sources.mjs --require-docs",
         "exitCode": 0,
         "ok": true,
-        "durationMs": 87,
+        "durationMs": 81,
         "metrics": {
           "docs": {
             "docs": 39,
@@ -79,7 +79,7 @@
         "command": "node.exe scripts/gen-sources-lock.mjs --check",
         "exitCode": 0,
         "ok": true,
-        "durationMs": 84,
+        "durationMs": 71,
         "metrics": {},
         "stdoutTail": [
           "✔ sources.lock.json 已一致：39 份文档（active 25 / historical 13 / archive 1）"
@@ -92,7 +92,7 @@
         "command": "node.exe scripts/check-patch-yaml.mjs --require-yaml",
         "exitCode": 0,
         "ok": true,
-        "durationMs": 102,
+        "durationMs": 103,
         "metrics": {},
         "stdoutTail": [
           "   建议: 预期行为：无需改；本工具按字符串处理该值。若要精确类型校验，把它换成静态值（编译期可判定的写法）",
@@ -108,7 +108,7 @@
         "command": "node.exe scripts/run-tests.mjs",
         "exitCode": 0,
         "ok": true,
-        "durationMs": 6681,
+        "durationMs": 6676,
         "metrics": {
           "tests": {
             "tests": 328,
@@ -124,7 +124,7 @@
           "ℹ cancelled 0",
           "ℹ skipped 0",
           "ℹ todo 0",
-          "ℹ duration_ms 6567.5262"
+          "ℹ duration_ms 6554.7165"
         ],
         "stderrTail": []
       },
@@ -134,7 +134,7 @@
         "command": "node.exe --test tests/source-integration.test.mjs",
         "exitCode": 0,
         "ok": true,
-        "durationMs": 206,
+        "durationMs": 218,
         "metrics": {
           "tests": {
             "tests": 2,
@@ -150,7 +150,7 @@
           "ℹ cancelled 0",
           "ℹ skipped 0",
           "ℹ todo 0",
-          "ℹ duration_ms 147.0401"
+          "ℹ duration_ms 154.0238"
         ],
         "stderrTail": []
       },
@@ -160,16 +160,16 @@
         "command": "npm pack --dry-run --json --ignore-scripts",
         "exitCode": 0,
         "ok": true,
-        "durationMs": 580,
+        "durationMs": 612,
         "metrics": {
           "pack": {
-            "files": 144,
-            "size": 373468,
+            "files": 146,
+            "size": 374327,
             "filename": "yitian951012-dsh-project-dev-flow-3.8.0.tgz"
           }
         },
         "stdoutTail": [
-          "    \"entryCount\": 144,",
+          "    \"entryCount\": 146,",
           "    \"bundled\": []",
           "  }",
           "]"
