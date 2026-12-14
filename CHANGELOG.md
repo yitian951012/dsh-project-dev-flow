@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## 3.7.0 — 2026-12-14
+
+**技能触发质量版本：把 description 从「路由元信息 + 兜底语」改成「正向触发 + 反向边界」。零代码改动——`index.js`、`client/` 未动。**
+
+对标依据：`obra/superpowers` 用 description 精确匹配任务触发（<https://github.com/obra/superpowers>，读取日期 2026-12-14）。
+
+### 变更
+
+1. **`project-dev-flow` 删兜底语、加反向触发**：`不确定该走哪个流程技能时` → `任务横跨两个以上阶段…已有明确判据的单一小改不走本技能`。原兜底语会压掉 `project-intake` / `project-docs` 的专用触发。
+2. **`project-acceptance` / `project-case-distill` 的 description 移除「仅显式调用」**：这两个技能声明 `disable-model-invocation: true`，本就不会进入模型可见目录；把路由元信息写进 description 是死信息。
+3. **`project-case-distill` 的 whenToUse 同步去掉「仅用户显式调用」**：与上一条同源，避免两处不一致。
+4. **新增 `tests/skill-trigger.test.mjs`（6 条）**：技能齐全且 name 与目录一致；description/whenToUse 不含路由元信息；总控含反向边界且无兜底语；description ≤120 字（与 `validate` 的 SKILL-DESC 同口径）；whenToUse 不得逐字复述 description；禁用模型调用的恰为验收与复盘两个技能。
+
+### 运行时证据（本轮新增，非静态断言）
+
+改完 frontmatter 后，宿主在**同一会话内重新发布了技能目录**，新的 `<available_skills>` 只剩 3 个技能：`project-dev-flow`（已是新文案）、`project-docs`、`project-intake`；**`project-acceptance` 与 `project-case-distill` 完全不在目录里**。这直接证明：
+
+- `description` 的改动立即生效，无需重装插件；
+- `disable-model-invocation: true` 的技能描述**不会**进入模型可见面，因此「仅显式调用」写在 description 里对触发没有任何作用。
+
+### 范围收敛（需主理人裁决）
+
+原计划 3.7.0 还包含 `op-registry.mjs` + 工具/HTTP/CLI 三面合一 + `bin: dsh-flow`（约 6 天，风险最高：动三面契约）。该部分**本轮未实施**，原因：需要主理人在「6 天全量注册表重构」与「2 天只补 doctor/check 子命令」之间裁决，未获答复前不动契约面。本版只交付零风险的技能触发部分。
+
+### 验证（本机，DSH `0.3.0-rc.1` / Node `24.22.3`）
+
+- `node --test tests/skill-trigger.test.mjs` → 6/6。
+- `node scripts/validate-package.mjs` → exit 0，**0 个告警**。
+- **变异验证 ×2**：恢复兜底语 → 用例变红；加回「仅显式调用」→ 用例变红；从备份恢复后哈希一致、6/6 绿。
+- `node scripts/verify.mjs --json` → 见发布证据。
+
+### 未验证
+
+- 触发准确率仍无基线日志：本轮只保证「描述里没有会误导模型的内容」与「静态断言锁住结构」，不宣称命中率提升。
+- npm 发布：3.7.0 未上传。
+
 ## 3.6.0 — 2026-12-14
 
 **可维护与最小权限版本：新增只读体检 `doctor`，并把 Web 写路由的四个宽松点收紧。零流程改动——技能与 preset 语义未变。**

@@ -1,7 +1,7 @@
 ---
 name: project-case-distill
-description: 复盘与案例提炼：阶段结束、出过事故、或要把一次真实经历提炼成可复用方法时使用（仅 /project-case-distill 显式调用）。
-whenToUse: 阶段结束、出过事故、或需要把一次真实经历提炼成可复用方法时；仅用户显式调用。
+description: 复盘与案例提炼：阶段结束、出过事故、或要把一次真实经历提炼成可复用方法时使用。
+whenToUse: 阶段结束、出过事故、或需要把一次真实经历提炼成可复用方法时。
 disable-model-invocation: true
 ---
 

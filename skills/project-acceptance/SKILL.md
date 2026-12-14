@@ -1,6 +1,6 @@
 ---
 name: project-acceptance
-description: 验收与交付：需要逐条判定是否通过、准备验收或交付交接、复核证据是否过期时使用（仅 /project-acceptance 显式调用）。
+description: 验收与交付：需要逐条判定是否通过、准备验收或交付交接、复核证据是否过期时使用。
 whenToUse: 需要判定某项是否通过、准备验收或交付交接、或需要复核已有证据是否过期时。
 disable-model-invocation: true
 ---
