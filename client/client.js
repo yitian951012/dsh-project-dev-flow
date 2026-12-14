@@ -10,6 +10,9 @@ window.__ModuleLoader__.load({
     const NS = 'project-dev-flow'
     const PACKAGE_NAME = '@yitian951012/dsh-project-dev-flow'
 
+    // 槽位注册体检：宿主改了槽位名时不能静默消失（3.4.1）。模块级——注册发生在首帧渲染之前。
+    const SLOT_HEALTH = { failed: [] }
+
     // 选择器身份必须稳定：每次渲染新建 (s)=>s 会击穿宿主快照缓存（useSyncExternalStore 契约）。
     const SELECT_SNAPSHOT = (snapshot) => snapshot
 
@@ -1793,6 +1796,15 @@ window.__ModuleLoader__.load({
                 }, page.importBusy === true ? '同步中…' : '同步文档')
               : null,
             h('button', { type: 'button', className: 'pbp-btn', onClick: refresh }, '刷新'))),
+        SLOT_HEALTH.failed.length > 0
+          ? h('div', {
+              className: 'pbp-drift',
+              role: 'status',
+              // 失败原因必须可读：只显示槽位名会让排障者还得去翻宿主日志。
+              title: SLOT_HEALTH.failed.map((item) => `${item.name}: ${item.message}`).join('\n')
+            },
+              h('span', { className: 'pbp-undotxt' }, `槽位未挂载：${SLOT_HEALTH.failed.map((item) => item.name).join('、')}（宿主可能改了槽位名，对应入口已跳过；悬停看原因）`))
+          : null,
         shownNotices.length > 0
           ? h('div', { className: 'pbp-notice', role: 'status' },
               h('span', null, `提示：${shownNotices.map(noticeText).filter(Boolean).join('；')}`),
@@ -2544,20 +2556,23 @@ window.__ModuleLoader__.load({
       // 每个槽位单独挂载：宿主对未声明槽位仍可能抛错，一处失败不能连带丢掉看板与详情标签（D3）。
       ctx.effect(() => {
         const disposers = []
-        const mountSlot = (register) => {
+        const mountSlot = (name, register) => {
           try {
             const off = register()
             if (typeof off === 'function') disposers.push(off)
-          } catch { /* 单个槽位不存在时只跳过该注册 */ }
+          } catch (error) {
+            // 不吞：记录失败槽位并由面板顶部提示，避免「入口莫名消失」无从排查。
+            SLOT_HEALTH.failed.push({ name, message: String((error && error.message) || error) })
+          }
         }
         // owner 里带着 useWorkspaces 等标准 props：转发它们，面板才拿得到工作空间快照。
-        mountSlot(() => ctx.slots.register({ name: 'main', key: PANEL_KEY }, (owner) => h(BoardPanel, { ...(owner || {}), pickDirectory })))
-        mountSlot(() => ctx.slots.register(
+        mountSlot('main', () => ctx.slots.register({ name: 'main', key: PANEL_KEY }, (owner) => h(BoardPanel, { ...(owner || {}), pickDirectory })))
+        mountSlot('sidebar.panellist', () => ctx.slots.register(
           { name: 'sidebar.panellist', id: PANEL_KEY, order: 2, label: () => '项目看板' },
           (owner) => h(RowIcon, owner || {})
         ))
         // 详情页标签：插槽不存在时只是少一处展示，不能让整块面板注册失败。
-        mountSlot(() => ctx.slots.register(
+        mountSlot('plugins.detail.badge', () => ctx.slots.register(
           { name: 'plugins.detail.badge', id: 'project-dev-flow-facts', order: 10 },
           (owner) => h(FactBadges, owner || {})
         ))

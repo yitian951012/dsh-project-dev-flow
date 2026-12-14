@@ -1123,3 +1123,26 @@ test('槽位注册隔离：sidebar.panellist 抛错不拖累 main 与详情标�
   assert.ok(regs.find((r) => r.opts.name === 'main'), '侧栏失败时 main 仍应注册')
   assert.ok(regs.find((r) => r.opts.name === 'plugins.detail.badge'), '侧栏失败时详情标签仍应注册')
 })
+
+test('槽位未挂载时面板顶部显示告警，不再静默消失（3.4.1）', () => {
+  const mod = loadClient(READY_STATE())
+  const regs = mountWithSlotPlan(mod, { 'sidebar.panellist': 'throw' })
+  const panel = regs.find((r) => r.opts.name === 'main')
+  assert.ok(panel, 'main 槽位没有注册')
+  const tree = panel.comp({ useWorkspaces: () => undefined })
+  const out = texts(tree).join(' ')
+  assert.match(out, /项目进度看板/)
+  assert.match(out, /槽位未挂载：sidebar\.panellist/, '失败槽位必须显式出现在面板上')
+  const alert = collect(tree, (el) => el.props?.className === 'pbp-drift' && typeof el.props?.title === 'string')[0]
+  assert.ok(alert, '告警节点必须带 title')
+  assert.match(alert.props.title, /sidebar\.panellist: slot not declared/, 'title 必须带失败原因，否则 message 是死数据')
+})
+
+test('槽位全部注册成功时不出现告警行（3.4.1 反向断言）', () => {
+  const mod = loadClient(READY_STATE())
+  const regs = mountWithSlotPlan(mod, {})
+  const panel = regs.find((r) => r.opts.name === 'main')
+  assert.ok(panel, 'main 槽位没有注册')
+  const out = texts(panel.comp({ useWorkspaces: () => undefined })).join(' ')
+  assert.equal(/槽位未挂载/.test(out), false, '全部成功时不得出现告警')
+})

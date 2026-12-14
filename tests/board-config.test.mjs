@@ -26,6 +26,16 @@ function fakeRes() {
   return { status: 0, body: '', writeHead(s) { this.status = s }, end(b) { this.body = b } }
 }
 
+test('normalizeProjects：注册表损坏时上浮 registry_unreadable，不静默空列表（3.4.1）', () => {
+  const out = normalizeProjects({ projects: [], registryError: '注册表无法解析：坏 JSON' })
+  assert.equal(out.errors.length, 1, '损坏原因必须出现在 errors 里')
+  assert.equal(out.errors[0].code, 'registry_unreadable')
+  assert.equal(out.errors[0].index, -1)
+  assert.match(out.errors[0].message, /坏 JSON/)
+  const clean = normalizeProjects({ projects: [] })
+  assert.deepEqual(clean.errors, [], '无 registryError 时不得凭空造错误')
+})
+
 test('normalizeProjects：id 可从目录名派生；相对路径与重复 id 变成可读错误', () => {
   const good = makeProject([])
   const base = good.split(/[\\/]/).pop()

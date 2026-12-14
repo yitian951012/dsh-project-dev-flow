@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## 3.4.1 — 2026-12-14
+
+**降级可见化：两处「静默失败」改成可读告警。行为不变，只是失败不再无声。**
+
+### 修复
+
+1. **客户端槽位注册**：`mountSlot` 原先 `catch` 后什么都不做——宿主改了槽位名，看板入口与详情标签会无声消失，用户只能看到「东西不见了」。现在记录失败槽位名与原因，面板顶部用 `pbp-drift` 行显示「槽位未挂载：…」，`title` 带具体错误原文，排障不必再翻宿主日志。
+2. **项目注册表读取**：`configNow` 原先把 `readRegistry().error` 丢掉，注册表损坏时项目列表静默变空。现在上浮为 `registryError`，`normalizeProjects` 产出 `registry_unreadable` 错误项，`/projects` 的 `errors` 不再为空。
+
+### 死数据消除
+
+- 告警里的 `message` 字段初始只写不读，属死数据；改为由 `title` 消费，并加断言锁住（`title 必须带失败原因，否则 message 是死数据`）。
+
+### 验证（本机，DSH `0.3.0-rc.1` / Node `24.22.3`）
+
+- `node --test tests/client-panel.test.mjs` → 28/28；`node --test tests/board-config.test.mjs` → 10/10；全量 → 304/304。
+- **变异验证**：M1 去掉「记录失败槽位」→「槽位未挂载」用例变红；M2 去掉「上浮 registry 错误」→「registry_unreadable」用例变红；两次均从备份恢复，文件哈希一致后全绿。
+
+### 未验证
+
+- main 槽位本身失败时面板不渲染，告警无处显示——这是宿主级限制，已在用例注释写明，不做伪解。
+- npm 发布：3.4.1 未上传。
+
 ## 3.4.0 — 2026-12-14
 
 **流程形态版本：把「一条 0→6 强制长链」改成「先定深度档位，再走阶段」，并补上验收缺的收敛环。零代码改动——`index.js`、`client/`、`engines`、工具 schema 均未变；5 个技能的 name 与 `disable-model-invocation` 未变。**

@@ -119,6 +119,10 @@ export function normalizeProjects(config) {
   const raw = Array.isArray(config?.projects) ? config.projects : []
   const errors = []
   const notices = []
+  // 注册表读坏时保留原因：否则项目静默消失，用户只看到空列表（3.4.1）。
+  if (typeof config?.registryError === 'string' && config.registryError) {
+    errors.push({ index: -1, code: 'registry_unreadable', message: config.registryError })
+  }
   const seen = new Set()
   const projects = []
 
@@ -414,7 +418,9 @@ export function createBoardRoutes(config, runtime = {}) {
     const reg = readRegistry(registryPath(runtime))
     return {
       ...base,
-      projects: mergeProjects(Array.isArray(base.projects) ? base.projects : [], reg.projects)
+      projects: mergeProjects(Array.isArray(base.projects) ? base.projects : [], reg.projects),
+      // 损坏原因必须上浮到 /projects 的 errors，不能被静默丢弃。
+      ...(reg.error ? { registryError: reg.error } : {})
     }
   }
   const catalog = createProjectCatalog(configNow)
