@@ -460,13 +460,12 @@ export function createBoardRoutes(config, runtime = {}) {
     })
   }
 
-  /** 装配自检：包根是否解析到本包、5 个技能目录是否齐全。只读，无副作用。 */
+  /** 装配自检：包根是否解析到本包、5 个技能目录是否齐全。只读，无副作用；不返回绝对路径。 */
   const healthHandler = (request, response) => {
     const skills = runtime.skills ?? inspectSkillsDir()
     sendJson(response, 200, {
       ok: skills.ok === true,
-      packageRoot: PACKAGE_ROOT,
-      skills: { dir: skills.dir, ok: skills.ok === true, found: skills.found, missing: skills.missing }
+      skills: { ok: skills.ok === true, found: skills.found, missing: skills.missing }
     })
   }
 
@@ -477,6 +476,11 @@ export function createBoardRoutes(config, runtime = {}) {
     if (!root) errors.push('项目根目录必填')
     else if (!isAbsolute(root)) errors.push('项目根目录必须是绝对路径')
     const absRoot = root && isAbsolute(root) ? resolve(root) : ''
+    // 拒绝磁盘根 / 文件系统根：绑定会铺底写盘，不能让它落到 C:\ 或 / 这种位置。
+    if (absRoot) {
+      const trimmed = absRoot.replace(/[\\/]+$/, '')
+      if (!trimmed || /^[A-Za-z]:$/.test(trimmed)) errors.push('项目根目录不能是磁盘根')
+    }
     let isDir = false
     if (absRoot) { try { isDir = statSync(absRoot).isDirectory() } catch { isDir = false } }
     if (absRoot && !isDir) errors.push(`路径不存在或不是目录：${absRoot}`)
@@ -528,29 +532,62 @@ export function createBoardRoutes(config, runtime = {}) {
     `        name: ${project.name}`
   ].join('\n')
 
+  /** 请求体上限：写路由只收 JSON 小对象，超过即 413，不读进内存再解析。 */
+  const MAX_BODY_BYTES = 64 * 1024
+
   const readBody = (request) => new Promise((resolveBody) => {
     if (request && typeof request.on !== 'function') {
       if (request.body && typeof request.body === 'object') resolveBody(request.body)
       else resolveBody(null)
       return
     }
+    const contentType = String(request?.headers?.['content-type'] ?? '')
+    if (!contentType.includes('application/json')) {
+      resolveBody({ __reject: 'bad_content_type' })
+      return
+    }
     let raw = ''
-    request.on('data', (chunk) => { raw += chunk })
+    let tooLarge = false
+    request.on('data', (chunk) => {
+      if (tooLarge) return
+      raw += chunk
+      if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) {
+        tooLarge = true
+        raw = ''
+      }
+    })
     request.on('end', () => {
+      if (tooLarge) { resolveBody({ __reject: 'body_too_large' }); return }
       try { resolveBody(JSON.parse(raw || '{}')) } catch { resolveBody(null) }
     })
   })
 
+  /** 统一处理请求体拒绝：413 与 400 分开，避免把「太大」说成「格式错」。 */
+  const rejectBody = (response, body) => {
+    const code = body && body.__reject
+    if (!code && body) return false
+    if (code === 'body_too_large') {
+      sendJson(response, 413, { ok: false, code, message: `请求体超过 ${MAX_BODY_BYTES} 字节` })
+      return true
+    }
+    if (code === 'bad_content_type') {
+      sendJson(response, 400, { ok: false, code, message: '写路由只接受 application/json' })
+      return true
+    }
+    sendJson(response, 400, { ok: false, code: 'bad_body', message: '请求体不是合法 JSON' })
+    return true
+  }
+
   const validateHandler = async (request, response) => {
     const body = await readBody(request)
-    if (!body) { sendJson(response, 400, { ok: false, code: 'bad_body', message: '请求体不是合法 JSON' }); return }
+    if (rejectBody(response, body)) return
     const result = validateBind(body)
     sendJson(response, result.ok ? 200 : 422, result)
   }
 
   const bindHandler = async (request, response) => {
     const body = await readBody(request)
-    if (!body) { sendJson(response, 400, { ok: false, code: 'bad_body', message: '请求体不是合法 JSON' }); return }
+    if (rejectBody(response, body)) return
     const result = validateBind(body)
     if (!result.ok) { sendJson(response, 422, result); return }
 
@@ -617,7 +654,7 @@ export function createBoardRoutes(config, runtime = {}) {
   /** 绑定后或刷新的“导入”：保留 overlay / journal，并在锁内增量更新 rev。 */
   const importHandler = async (request, response) => {
     const body = await readBody(request)
-    if (!body) { sendJson(response, 400, { ok: false, code: 'bad_body', message: '请求体不是合法 JSON' }); return }
+    if (rejectBody(response, body)) return
     const target = resolveBoardTarget(catalog, body, false)
     if (!target.ok) { sendJson(response, target.status, { ok: false, code: target.code, message: target.message }); return }
     if (refuseUnsafeManifest(target, response)) return
@@ -635,7 +672,7 @@ export function createBoardRoutes(config, runtime = {}) {
   /** 统一包装写路由：解析 body → 解析项目目标 → 调 BoardStore → 清缓存回传。 */
   const writeRoute = (handler) => async (request, response) => {
     const body = await readBody(request)
-    if (!body) { sendJson(response, 400, { ok: false, code: 'bad_body', message: '请求体不是合法 JSON' }); return }
+    if (rejectBody(response, body)) return
     const target = resolveBoardTarget(catalog, body, false)
     if (!target.ok) { sendJson(response, target.status, { ok: false, code: target.code, message: target.message }); return }
     if (refuseUnsafeManifest(target, response)) return
@@ -681,7 +718,7 @@ export function createBoardRoutes(config, runtime = {}) {
   /** 从注册表解绑项目：只从 projects.json 移除，不动目标项目文件。 */
   const unbindHandler = async (request, response) => {
     const body = await readBody(request)
-    if (!body) { sendJson(response, 400, { ok: false, code: 'bad_body', message: '请求体不是合法 JSON' }); return }
+    if (rejectBody(response, body)) return
     const targetId = typeof body.project === 'string' ? body.project.trim() : ''
     const rawRoot = typeof body.root === 'string' ? body.root.trim() : ''
     if (!targetId && !rawRoot) {
@@ -921,7 +958,8 @@ export function apply(ctx, config) {
       const disposers = []
       const mount = (path, handler) => {
         try {
-          const off = hostCtx.webServer.register({ kind: 'exact', path, handler })
+          // auth 显式声明：不依赖宿主默认值，避免宿主改默认时静默放宽。
+          const off = hostCtx.webServer.register({ kind: 'exact', path, handler, auth: 'required' })
           if (typeof off === 'function') disposers.push(off)
         } catch { /* 单个路由失败不影响其他 */ }
       }

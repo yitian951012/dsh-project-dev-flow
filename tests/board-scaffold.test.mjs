@@ -19,7 +19,9 @@ const expectFiles = [
 /** 给路由提供一个隔离的 profile 目录，注册表就落在它下面。 */
 const runtimeIn = (dir) => ({ ctx: { get: (name) => (name === 'profileContext' ? { dir } : undefined) } })
 
+/** 模拟真实写请求：浏览器/客户端都会带 application/json，夹具不能漏（3.6.0 起写路由强校验）。 */
 const request = (body) => ({
+  headers: { 'content-type': 'application/json' },
   on(event, cb) {
     if (event === 'data') cb(JSON.stringify(body))
     if (event === 'end') setImmediate(cb)

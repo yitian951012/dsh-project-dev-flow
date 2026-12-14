@@ -55,8 +55,9 @@ test('J1：health 路由用真实包根自检，5 个技能目录齐全', () => 
   assert.equal(res.status, 200)
   const payload = JSON.parse(res.body)
   assert.equal(payload.ok, true, `自检失败：缺少 ${payload.skills.missing.join('、')}`)
-  assert.equal(payload.packageRoot, ROOT)
-  assert.equal(payload.skills.dir, join(ROOT, 'skills'))
+  // 3.6.0 起 health 不再返回绝对路径：用「5 个技能全命中且无缺失」间接证明包根解析正确。
+  assert.equal(Object.hasOwn(payload, 'packageRoot'), false, 'health 不得返回绝对包根')
+  assert.equal(Object.hasOwn(payload.skills, 'dir'), false, 'health 不得返回绝对技能目录')
   assert.deepEqual([...payload.skills.found].sort(), [...SKILLS].sort())
   assert.deepEqual(payload.skills.missing, [])
 

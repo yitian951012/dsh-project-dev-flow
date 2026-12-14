@@ -1,5 +1,53 @@
 # CHANGELOG
 
+## 3.6.0 — 2026-12-14
+
+**可维护与最小权限版本：新增只读体检 `doctor`，并把 Web 写路由的四个宽松点收紧。零流程改动——技能与 preset 语义未变。**
+
+对标依据：`sherwinvishesh/clara` 的 `doctor` 与最小权限模型（<https://github.com/sherwinvishesh/clara>，读取日期 2026-12-14）。
+
+### 新增
+
+1. **`scripts/doctor.mjs`（只读体检）**：
+   - **包级 5 项**：`package.json` 可解析且 `files` 齐全、`compatibility.json` 与 `package.json` 的 name/engines 一致、5 个 `SKILL.md` 齐全、`cordis.patch.yml` 含 `customSkillDirs` 与 preset 行、`sources.lock.json` 结构合法。
+   - **项目级 2 项**（`--root`）：`board.json` 可解析并给出 rev/items/overlay 统计、`manifest.json` 可解析（缺失只算告警，不算缺陷）。
+   - **退出码分级**：0 = 无失败项（允许告警）、1 = 有失败项、2 = 用法错误；`--json` 输出机器可读结构。
+   - **只读承诺**：不写文件、不加锁、不修复；用例用前后 sha256 比对锁住。docs 漂移明确划给 `check:sources`，不重复实现判据。
+   - **无第三方依赖**：不解析 YAML（那是 `check:patch` 的职责），避免用户环境没有 devDependency 时体检直接崩。
+   - `package.json` 新增 `npm run doctor`。
+
+2. **`tests/doctor.test.mjs`（6 条）**：包级全绿、坏 board 报错不抛异常、board 统计正确、缺 SKILL.md 点名、只读哈希不变、`--root` 不存在时报 root 失败。
+
+### 安全加固（Web 面）
+
+3. **显式 `auth: 'required'`**：10 条路由不再依赖宿主默认值——宿主若改默认，本插件不会静默放宽。
+4. **请求体体积上限 64KB + `application/json` 预检**：超限返回 **413**（不是笼统的 400），非 JSON 返回 `bad_content_type`；413 与 400 分开，避免把「太大」说成「格式错」。
+5. **`health` 脱敏**：移除 `packageRoot` 与 `skills.dir` 两个绝对路径，只保留 `ok` / `found` / `missing`。
+6. **绑定拒绝磁盘根**：`--root` 铺底会真实写盘，`C:\` 或 `/` 这类根目录直接判为非法，防止误把基础台账写进系统根。
+
+### 验证（本机，DSH `0.3.0-rc.1` / Node `24.22.3`）
+
+- `node scripts/doctor.mjs` → exit 0；`--root <项目>` → board `rev=5`、`items=150`、`overlay=0`，manifest 缺失只报警告。
+- `node --test tests/security.test.mjs` → 4/4；`tests/doctor.test.mjs` → 6/6。
+- **变异验证 ×3**：把 `bad_content_type` / `body_too_large` 分支判定改成永不命中、把 health 改回带 `packageRoot` → 三条用例分别精确变红；从备份恢复后哈希一致、4/4 绿。
+- `node scripts/verify.mjs --json` → 见发布证据。
+
+### 测试同步（因实现行为变更，必须说明理由）
+
+- `tests/board-scaffold.test.mjs` 的 `request()` 夹具走流式路径却没带 `content-type`；真实客户端（`client/client.js:92`）与浏览器都会带 `application/json`，夹具漏了这个必带头，补上后与真实请求一致。**这是修夹具，不是放宽判据**：新增强校验由 `tests/security.test.mjs` 的 `bad_content_type` 用例独立锁住。
+- `tests/preset-budget.test.mjs` 的 J1 原断言 `payload.packageRoot === ROOT` 与 `payload.skills.dir`，这两个字段在 3.6.0 被脱敏删除。改为「5 个技能全命中且 `missing` 为空」间接证明包根解析正确，并**新增**两条反向断言（两个字段都不得存在）。
+
+### 事故记录（如实披露）
+
+- 首次变异脚本把「拒绝分支」整个短路，导致 `readBody` 不再提前返回、用例挂起并转入后台；**恢复步骤因此未执行**。已终止任务、从备份恢复并核对哈希，随后改为「只改分支判定、不改控制流」的变异方式，并给两条异步用例加 5 秒超时。
+- 编辑 `package.json` 时误删 `test:source` 脚本，已立即恢复并补上 `doctor`。
+
+### 未验证
+
+- Electron 桌面端的真实 401/403/413 路径未做端到端实测（用例走的是路由层假 request/response）。
+- doctor 的 `--fix` 未实现：本轮只做只读体检，修复动作按计划留到后续版本并需显式确认。
+- npm 发布：3.6.0 未上传。
+
 ## 3.5.0 — 2026-12-14
 
 **契约与边界版本：把「本插件依赖宿主哪些面、明确不做什么、和同类项目什么关系」从隐性知识变成可核对文件。零代码改动——`index.js`、`client/` 未动。**
