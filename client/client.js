@@ -1992,6 +1992,8 @@ window.__ModuleLoader__.load({
         'status.unknown': '正在读取…',
         'new.row': '新建流程会话',
         'new.row.keep': '在当前空白会话启用流程',
+        'new.row.already': '当前已是空白流程会话',
+        'new.note.already': '可直接在下方插入阶段技能或开始输入；本会话开始对话后，再回来新建另一个流程会话。',
         'new.note.keep': '当前草稿会保留：这个空白会话原地切换 preset，不会把草稿再写一遍。',
         'new.note.copy': '当前输入会复制到新会话，附件留在原会话；只预置，不发送。',
         'new.confirm': '新建并预置当前草稿？',
@@ -2027,6 +2029,8 @@ window.__ModuleLoader__.load({
         'status.unknown': 'Reading…',
         'new.row': 'New flow session',
         'new.row.keep': 'Enable the flow in this blank session',
+        'new.row.already': 'Already a blank flow session',
+        'new.note.already': 'Insert a stage skill or start typing below. Once this conversation starts, come back here to create another flow session.',
         'new.note.keep': 'The current draft stays here: this blank session switches preset in place, so nothing is written twice.',
         'new.note.copy': 'The current input is copied into the new session and attachments stay here; seed only, never send.',
         'new.confirm': 'Create it and seed the current draft?',
@@ -2089,7 +2093,8 @@ window.__ModuleLoader__.load({
       '.pdflow-newbt{display:flex;align-items:center;gap:6px;width:100%;padding:6px 9px;text-align:left;',
       'border:1px dashed var(--dsw-alias-border-l2);border-radius:8px;background:transparent;',
       'color:inherit;font:inherit;font-size:12px;cursor:pointer}',
-      '.pdflow-newbt:hover{background:var(--dsw-alias-bg-layer-2)}',
+      '.pdflow-newbt:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}',
+      '.pdflow-newbt:disabled{opacity:.72;cursor:default}',
       '.pdflow-note{margin-top:5px;font-size:10.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
       '.pdflow-note[data-warn=true]{color:var(--dsw-alias-state-error-primary)}',
       '.pdflow-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0 0}',
@@ -2469,6 +2474,9 @@ window.__ModuleLoader__.load({
 
       const statusKey = presetKnown !== true ? 'status.unknown' : (bound ? 'status.on' : 'status.off')
       const stageDisabled = bound !== true
+      // 已经是空白流程会话时，不应再提供“启用流程”或重复 startSession；先让用户开始对话，再回来新建另一个。
+      const alreadyInFlowBlank = isBlank === true && bound === true
+      const keepBlankSession = isBlank === true && bound !== true
 
       const stageRows = COMPOSER_STAGES.map((stage) => h('button', {
         key: stage.id,
@@ -2510,17 +2518,25 @@ window.__ModuleLoader__.load({
           }, '✕')),
         h('div', { className: 'pdflow-body' },
           h('div', { className: 'pdflow-sec' },
-            h('button', {
-              type: 'button',
-              className: 'pdflow-newbt',
-              'aria-expanded': confirmOpen ? 'true' : 'false',
-              onPointerDown: keepPointerFocus,
-              onClick: () => setConfirmOpen(confirmOpen !== true)
-            }, t(isBlank === true ? 'new.row.keep' : 'new.row')),
-            h('div', { className: 'pdflow-note' }, t(isBlank === true ? 'new.note.keep' : 'new.note.copy')),
-            confirmOpen === true
+            alreadyInFlowBlank
+              ? h('button', {
+                  type: 'button',
+                  className: 'pdflow-newbt',
+                  disabled: true,
+                  'data-current': 'true'
+                }, t('new.row.already'))
+              : h('button', {
+                  type: 'button',
+                  className: 'pdflow-newbt',
+                  'aria-expanded': confirmOpen ? 'true' : 'false',
+                  onPointerDown: keepPointerFocus,
+                  onClick: () => setConfirmOpen(confirmOpen !== true)
+                }, t(keepBlankSession ? 'new.row.keep' : 'new.row')),
+            h('div', { className: 'pdflow-note' },
+              t(alreadyInFlowBlank ? 'new.note.already' : (keepBlankSession ? 'new.note.keep' : 'new.note.copy'))),
+            confirmOpen === true && !alreadyInFlowBlank
               ? h('div', { className: 'pdflow-confirm' },
-                  h('span', { className: 'pdflow-confirm-q' }, t(isBlank === true ? 'new.confirm.keep' : 'new.confirm')),
+                  h('span', { className: 'pdflow-confirm-q' }, t(keepBlankSession ? 'new.confirm.keep' : 'new.confirm')),
                   h('button', {
                     type: 'button',
                     className: 'pdflow-btn',
@@ -2533,7 +2549,7 @@ window.__ModuleLoader__.load({
                     'data-primary': 'true',
                     onPointerDown: keepPointerFocus,
                     onClick: createSession
-                  }, t(isBlank === true ? 'new.create.keep' : 'new.create')))
+                  }, t(keepBlankSession ? 'new.create.keep' : 'new.create')))
               : null),
           h('div', { className: 'pdflow-sec' },
             h('div', { className: 'pdflow-sechead' }, t('stages.title')),

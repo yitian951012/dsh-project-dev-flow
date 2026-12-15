@@ -526,17 +526,31 @@ test('插入手势：草稿已以 / 开头时不插入并在 footer 报错', () 
   }
 })
 
-test('新建会话：blank 会话草稿非空时 options 只含 agentPreset', () => {
+test('真机回归：已是空白流程会话时不再误显“启用流程”或重复 startSession', () => {
   const draft = '把本次需求落成流程'
   const harness = createHarness({ draft, blank: true, preset: PRESET })
   const tree = openPanel(harness)
+  const row = byClass(tree, 'pdflow-newbt')
+  assert.equal(textOf(row), harness.dict.zh['new.row.already'])
+  assert.equal(row.props.disabled, true, '已经启用流程的空白会话不得再显示可点击的“启用流程”')
+  assert.match(textOf(tree), /本会话开始对话后/)
+  assert.equal(row.props.onClick, undefined, '已启用流程的空白会话行不绑定任何新建/切换处理')
+  assert.equal(harness.calls.startSession.length, 0, '已启用流程的空白会话不得触发重复 startSession')
+  assert.equal(byClass(harness.tree(), 'pdflow-panel') !== null, true, '面板保持打开，草稿不被改写')
+  assertNeverSubmits(harness)
+})
+
+test('新建会话：普通空白会话可原地启用流程，仅传 agentPreset', () => {
+  const draft = '把本次需求落成流程'
+  const harness = createHarness({ draft, blank: true, preset: null })
+  const tree = openPanel(harness)
   assert.equal(textOf(byClass(tree, 'pdflow-newbt')), harness.dict.zh['new.row.keep'],
-    'blank 会话必须提供“原地启用”入口')
+    '未启用流程的空白会话必须提供“原地启用”入口')
   confirmCreate(harness)
   assert.equal(harness.calls.startSession.length, 1)
   const [call] = harness.calls.startSession
   assert.equal(call.workspaceId, undefined, 'rc.2 省略 workspaceId，由宿主继承当前/最近工作区')
-  assert.deepEqual(Object.keys(call.options), ['agentPreset'], 'blank 会话不得把草稿再写一遍')
+  assert.deepEqual(Object.keys(call.options), ['agentPreset'], '空白会话不得把草稿再写一遍')
   assert.equal(call.options.agentPreset, PRESET)
   assert.equal(byClass(harness.tree(), 'pdflow-panel'), null, 'rc.2 startSession 返回 void 时应乐观收起面板（异步失败由宿主 notice 呈现）')
   assertNeverSubmits(harness)
