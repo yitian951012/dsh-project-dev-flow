@@ -25,7 +25,7 @@
 
 ### 验证与未验证
 
-- 本机 DSH `0.3.0-rc.2` / Node `24.22.3`：`npm run verify`、`npm run smoke:profile`、隔离 profile 烟测结果与测试计数见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.json`。
+- 本机 DSH `0.3.0-rc.2` / Node `24.22.3`：`node scripts/verify.mjs --json` exit 0（七步全过；单元 **351/351**、作者侧 2/2、pack 150 files/399960 bytes）；隔离 profile 烟测 exit 0（12 项）；`npm run doctor -- --root <workspace>` exit 0（只读）。完整命令、计数与未验证边界见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.json` / `.md`；主体提交 `ad98280`。
 - **未验证**：rc.2 桌面 GUI 真人/真实浏览器目视与焦点验收、真实模型会话技能自动路由与 slash 成功率、npm 发布与远端推送。本候选不宣称“100% 完成”，发布与最终签认归人。
 
 ## 3.8.0 — 2026-12-14

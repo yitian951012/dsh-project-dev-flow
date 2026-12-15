@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "kind": "compatibility-and-hardening",
+  "package": "@yitian951012/dsh-project-dev-flow",
+  "version": "3.9.0",
+  "status": "candidate-unreleased",
+  "verifiedAt": "2026-12-15T12:39:42+08:00",
+  "subjectCommit": "ad982803aa5532c2d8426524b0da48f2de838488",
+  "runtime": {
+    "dsh": "0.3.0-rc.2",
+    "node": "v24.22.3",
+    "npm": "11.19.1"
+  },
+  "verification": {
+    "verify": {
+      "command": "node scripts/verify.mjs --json",
+      "exitCode": 0,
+      "ok": true,
+      "steps": [
+        { "id": "validate", "exitCode": 0 },
+        { "id": "sources", "exitCode": 0, "docs": 39, "entries": 39 },
+        { "id": "lock", "exitCode": 0 },
+        { "id": "patch", "exitCode": 0 },
+        { "id": "test", "exitCode": 0, "tests": 351, "pass": 351, "fail": 0 },
+        { "id": "test:source", "exitCode": 0, "tests": 2, "pass": 2, "fail": 0 },
+        { "id": "pack", "exitCode": 0, "files": 150, "size": 399960 }
+      ]
+    },
+    "tests": {
+      "command": "node scripts/run-tests.mjs",
+      "exitCode": 0,
+      "tests": 351,
+      "suites": 38,
+      "pass": 351,
+      "fail": 0,
+      "newRegressionTests": {
+        "tests/hardening.test.mjs": 18,
+        "rc2ClientAndComposerAdditions": 5
+      }
+    },
+    "smokeProfile": {
+      "command": "node scripts/smoke-profile.mjs",
+      "exitCode": 0,
+      "assertionsPassed": 12,
+      "method": "disposable copy of the committed package; inherited DSH_PROFILE / DSH_PROFILE_DIR removed; isolated temporary DSH_HOME",
+      "covered": [
+        "dsh plugin add installs bundle",
+        "profile records dependency and bundles",
+        "dump-config succeeds",
+        "preset-project-dev-flow is assembled",
+        "mode label is visible",
+        "tool-schedule remains disabled",
+        "three forbidden tool clusters are not declared by this package",
+        "base-only probe profile provides root rows",
+        "bundle uninstall succeeds and preset disappears"
+      ]
+    },
+    "rc2ContractChecks": [
+      "tools.register, guidance/TOOL_REPORT, webServer.register auth:'required' and customSkillDirs verified against installed rc.2 package sources",
+      "ctx.slots.inject callback lifecycle: deferred declaration, collapse/dispose, redeclare/remount and plugin uninstall",
+      "uiWorkspace.startSession returns void; optimistic close on void, footer warning on synchronous throw",
+      "read-only input phases include adjudicating, submitting and sending",
+      "root fallback maps viewed session (retainedBy.mainView>0) through workspace.sessionIds instead of nonexistent activeWorkspaceId",
+      "profileContext is read from the main apply context and works without webServer injection"
+    ]
+  },
+  "hardening": {
+    "agentUndoDone": "forbidden_done (403), file bytes and rev unchanged",
+    "importCas": "required ifRev on tool/HTTP/UI/store; first import ifRev=0; stale conflict 409; derived inside lock",
+    "idempotency": "same opId with different request fingerprint returns idempotency_conflict 409",
+    "lock": "directory lock with owner PID, heartbeat and reclaim gate; live holder not stolen past staleMs; five contenders serialized after dead-lock recovery",
+    "pathContainment": "lexical + canonical realpath containment for docs/board/manifest/scaffold; Windows junction escape rejected for read and write",
+    "registry": "read-modify-write serialized across in-process queue and directory lock; concurrent binds both persisted; corrupt registry fails before scaffolding",
+    "payload": "Buffer-based UTF-8 decoding across split chunks; exact application/json MIME essence",
+    "schemas": "board v1 strict runtime validation; manifest structural validation; importer output contract-checked; failed write leaves no history snapshot",
+    "cli": "import-board.mjs delegates to importIntoBoard, preserves write-predecessor history after success, refuses to overwrite corrupt board"
+  },
+  "publication": {
+    "npmDistTagsObserved": { "latest": "3.3.1", "legacy": "2.1.2" },
+    "npmViewCommand": "npm view @yitian951012/dsh-project-dev-flow dist-tags version --json",
+    "threeEightZero": "GitHub tag/Release + tgz only; not on npm",
+    "threeNineZero": "candidate only; no npm publish, no tag, no remote push in this round"
+  },
+  "notVerified": [
+    "rc.2 desktop GUI visual, pointer, focus and portal behavior with a real user/browser",
+    "real model session skill auto-routing and slash invocation success rate",
+    "tool schema/token measurement and real-model task success rate",
+    "npm publishing, GitHub Release/tag creation, and remote push for 3.9.0",
+    "compatibility of every prerelease/future version admitted by the engines range"
+  ],
+  "evidenceBoundary": "Metrics are for subjectCommit ad98280 on a clean tree before the two evidence documents and CHANGELOG backfill were added; the evidence follow-up commit changes only documentation/evidence, so pack file count/size at final HEAD can differ slightly."
+}
