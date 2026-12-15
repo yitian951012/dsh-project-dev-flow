@@ -22,11 +22,13 @@
 11. 版本 `3.8.0 → 3.9.0`；`compatibility.json` 的 `verifiedRuntime` 推进为 `0.3.0-rc.2`（Node `24.22.3`），`engines.dsh` 保持 `>=0.2.3-alpha.3 <0.4.0-0` 并在 README / DETAIL / MIGRATION 明确“区间准入 ≠ 全区间实测”。rc.1 历史证据不改。
 12. README / DETAIL / MIGRATION 修正 npm 状态（`latest=3.3.1`、`legacy=2.1.2`、3.8.0 仅 GitHub、3.9.0 未发布）、CLI 运行目录（插件包根 + `--root` 目标项目）、模板数量（11 Markdown + 1 JSON）、rollback 精确版本、删除含 overlay 的 board 的危险说法；MIGRATION 增补当前 3.3.1/3.8.0 → 3.9.0 路径。
 13. DEC-022 写回工作区决策登记并重新生成来源锁；工作区历史遗留业务文档不作大规模改写（是否归档由人另决）。
+14. **Computer Use 真机发现并修复**（`e97e3dd`）：新建出的空白流程会话已选中 `project-dev-flow`、顶部也显示「本会话已启用」，但快捷面板仍渲染可点击的「在当前空白会话启用流程」。修复后该状态显示禁用行「当前已是空白流程会话」并说明发送后可再新建，不再重复调用 `startSession`；普通空白会话原地启用路径保留，补回归测试并在真实窗口热更新后复测通过。
 
 ### 验证与未验证
 
-- 本机 DSH `0.3.0-rc.2` / Node `24.22.3`：`node scripts/verify.mjs --json` exit 0（七步全过；单元 **351/351**、作者侧 2/2、pack 150 files/399960 bytes）；隔离 profile 烟测 exit 0（12 项）；`npm run doctor -- --root <workspace>` exit 0（只读）。完整命令、计数与未验证边界见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.json` / `.md`；主体提交 `ad98280`。
-- **未验证**：rc.2 桌面 GUI 真人/真实浏览器目视与焦点验收、真实模型会话技能自动路由与 slash 成功率、npm 发布与远端推送。本候选不宣称“100% 完成”，发布与最终签认归人。
+- 本机 DSH `0.3.0-rc.2` / Node `24.22.3`：在干净提交 `5a9f657` 上 `node scripts/verify.mjs --json` exit 0（七步全过；单元 **352/352**、作者侧 2/2、pack 189 files/4053920 bytes 含 37 个真机证据文件）；隔离 profile 烟测 exit 0（12 项）；`npm run doctor -- --root <workspace>` exit 0（只读）。
+- **Computer Use 真机功能验收完成**：真实运行中的 rc.2 桌面窗口内验证插件详情 v3.9.0 徽标、侧栏看板与抽屉/搜索、临时项目绑定→铺底→首导、move/patch/undo、no-op/drift/sync、解绑、输入框入口、草稿插入/拒绝重复/Ctrl+Z 清空、新建流程会话、模式选择器；共 35 张窗口原始截图 + 2 张放大裁切，详见 `evidence/live-3.9.0-dsh-0.3.0-rc.2.md`。测试只写一次性临时项目并已清理，原工作区 `board.json` 保持 rev5/overlay0。
+- **仍未验证**：逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试、真实模型会话技能自动路由与 slash 成功率、工具 token 实测、npm 发布与远端推送。本候选不宣称“100% 完成”，发布与最终签认归人。
 
 ## 3.8.0 — 2026-12-14
 

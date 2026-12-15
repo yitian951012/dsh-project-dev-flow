@@ -1,7 +1,7 @@
 # 兼容与加固验证记录：3.9.0 / DSH 0.3.0-rc.2
 
-> 状态：**候选版，未发布**。主体提交：`ad982803aa5532c2d8426524b0da48f2de838488`（`feat(3.9.0): harden board invariants and adapt DSH rc.2`）。
-> 机器可读副本：[compat-3.9.0-dsh-0.3.0-rc.2.json](compat-3.9.0-dsh-0.3.0-rc.2.json)。本文件为后续证据/变更日志补录提交，不改变主体代码。
+> 状态：**候选版，未发布；真机功能验收完成**。代码提交：`ad982803aa5532c2d8426524b0da48f2de838488`（主体加固与 rc.2 适配）+ `e97e3dd`（真机发现并修复的空白流程会话文案/状态）；最终验证的干净提交：`5a9f657491d1f310ebb16e5028f50f0e11fb0ae8`。
+> 机器可读副本：[compat-3.9.0-dsh-0.3.0-rc.2.json](compat-3.9.0-dsh-0.3.0-rc.2.json)。Computer Use 真机逐项记录与截图：[live-3.9.0-dsh-0.3.0-rc.2.md](live-3.9.0-dsh-0.3.0-rc.2.md)。本文件为后续证据/变更日志补录提交，不改变验证过的代码。
 
 ## 1. 实测环境（2026-12-15，Asia/Shanghai）
 
@@ -18,12 +18,13 @@
 | 命令 | exit | 实测结果 |
 | :--- | ---: | :--- |
 | `node scripts/verify.mjs --json` | **0** | `ok:true`；`dshVersion:"0.3.0-rc.2"`；validate / sources / lock / patch / test / test:source / pack 七步全 0 |
-| `node scripts/run-tests.mjs` | **0** | **351 tests / 38 suites；pass 351、fail 0、cancelled/skipped/todo 0**（基线 328 + 18 条 hardening + 5 条 rc.2 客户端/输入阶段回归） |
+| `node scripts/run-tests.mjs` | **0** | **352 tests / 38 suites；pass 352、fail 0、cancelled/skipped/todo 0**（基线 328 + 18 条 hardening + 6 条 rc.2/真机回归增量；其中真机发现的已启用空白会话误显问题由 `e97e3dd` 修复并补用例） |
 | `node scripts/verify.mjs` 的 `test:source` | **0** | 作者侧集成 2/2 通过 |
-| `node scripts/verify.mjs` 的 `pack` | **0** | 主体提交时 dry-run 150 files / `399960` bytes；补录证据文档后文件数/字节约有增加，不把该数当发布归档 |
+| `node scripts/verify.mjs` 的 `pack` | **0** | `5a9f657`（含 37 个真机证据文件）时 dry-run 189 files / `4053920` bytes；随后只改文档/证据状态，不把该数当发布归档 |
 | 隔离 profile `node scripts/smoke-profile.mjs` | **0** | 在主体提交的一次性副本上、清除继承的 `DSH_PROFILE` / `DSH_PROFILE_DIR`、临时 `DSH_HOME` 中 12 项全过：安装 bundle、profile 记录依赖、dump-config、preset 装配、模式名、tool-schedule disabled、三簇未由本包声明且 base-only 根行存在、卸载、preset 消失 |
 | `npm run doctor -- --root <工作区>` | **0** | 包级 5 项通过（compatibility 显示已校验 rc.2）；工作区 board `rev=5, items=150, overlay=0`；manifest 缺失仅为告警；只读不改文件 |
 | `npm view @yitian951012/dsh-project-dev-flow dist-tags version --json` | **0** | `latest=3.3.1`、`legacy=2.1.2`、`version=3.3.1` |
+| **Computer Use 真机 GUI**（运行中的 DSH rc.2 桌面窗口） | 功能验收通过 | 详情页 v3.9.0/事实源徽标；侧栏看板与搜索/抽屉；临时项目真实绑定→铺底→导入、move/patch/undo、no-op/drift/sync、解绑；输入框入口、阶段插入不发送/拒绝重复/Ctrl+Z 清空；新建流程会话、模式选择器；发现并修复已启用空白流程会话的误导文案并在热更新后真机复测通过。35 张窗口原始截图 + 2 张放大裁切，详见 [live-3.9.0-dsh-0.3.0-rc.2.md](live-3.9.0-dsh-0.3.0-rc.2.md) |
 
 > 烟测刻意使用一次性副本：`dsh plugin add` 会建目录联接，脚本已有 lstat 防误删逻辑，但沿用历史事故后的隔离做法，避免任何清理风险触及工作仓库。烟测证明真实 rc.2 的安装/装配/卸载；**不证明** GUI 像素/焦点、真实模型路由或 npm 发布。
 
@@ -61,7 +62,8 @@
 
 ## 5. 未验证与发布边界（必须保留）
 
-- **未做**：rc.2 桌面真实 GUI 的目视、真实浏览器点击/焦点/像素/portal 测量；真实模型会话的技能自动路由与 slash 调用成功率；工具 token 实测；真实模型任务成功率。
+- **已做真机功能验收**：通过 Computer Use 对真实运行中的 rc.2 桌面应用完成上述 26 项功能路径（含键盘输入、Escape、Ctrl+Z、真实会话/空白流程会话切换与模式选择器），并修复复测 1 项真机发现的 UX 问题。证据见 [live 记录](live-3.9.0-dsh-0.3.0-rc.2.md)。
+- **仍未做**：逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试；真实模型会话的技能自动路由与 slash 调用成功率；工具 token 实测；真实模型任务成功率。真机功能验收不等同于这些专项验收，也不替代人的最终签认。
 - **未发布**：3.9.0 未 npm publish、未建 tag/Release、未 push。npm `latest` 仍为 `3.3.1`，3.8.0 仍仅 GitHub；最终发布、远端推送与人工签认由维护者执行。
 - **区间声明**：`engines.dsh` 保持 `>=0.2.3-alpha.3 <0.4.0-0`（DEC-018/019/022），实测仅当前 rc.2（以及历史 rc.1 的旧证据）；不对区间内每个未来版本作兼容保证。
 - **工作区数据**：未改写任何项目 `docs/` 台账或 `board.json`；只追加 DEC-022、更新总览指针并重生成源锁。工作区看板仍有历史漂移与遗留业务语料，归档与否由人另决。

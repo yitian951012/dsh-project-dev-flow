@@ -136,7 +136,8 @@ node scripts/scaffold-docs.mjs --root <目标项目绝对路径> --write
 | 拒绝 | `0.2.3-alpha.2` 及更早（低于下界）；`0.4.0` 及其预发布（高于上界） |
 | 机器可读契约 | `compatibility.json`——工具、webServer、锁/CAS、技能目录、四个客户端槽位与 rc.2 客户端假设 |
 | 升级前必跑 | 维护者侧 `node scripts/verify.mjs` 与 `node scripts/smoke-profile.mjs`（需本包 devDependencies） |
-| 仍未验证 | rc.2 桌面 GUI 的真实视觉/焦点/点击验收、真实模型技能路由成功率、npm 发布 |
+| 真机功能验收 | **已通过 Computer Use**：真实 rc.2 桌面窗口内验证详情徽标、侧栏看板、临时项目绑定→铺底→导入、move/patch/undo、drift/sync、解绑、输入框入口、草稿插入/撤销、新建流程会话与模式选择器；35 张原图 + 2 张放大裁切见 `evidence/live-3.9.0-dsh-0.3.0-rc.2.md` |
+| 仍未验证 | 逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试、真实模型技能路由成功率、工具 token、npm 发布 |
 
 **rc.2 客户端契约**：四个槽位统一走 `ctx.slots.inject(name, () => ctx.slots.register(...))`，随槽位声明/折叠自动挂载与释放；`startSession` 按 `void` 处理；工作区回退不读取不存在的 `activeWorkspaceId`；`profileContext` 从主上下文读取，webServer 只是可选传输层。详细源码依据与未验证边界见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.md`。
 

@@ -49,7 +49,7 @@ node scripts/smoke-profile.mjs
 node scripts/doctor.mjs --root <目标项目绝对路径>
 ```
 
-真机还需人工目视：模式选择器出现「项目开发流程」、侧栏「项目看板」、输入框快捷面板、详情页标签、rc.2 下新建会话与导入/移动/撤销。当前 3.9.0 证据覆盖包校验、自动化契约与隔离装配；真实 GUI 目视与真实模型路由仍属待验收项，见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.md`。
+真机功能路径已通过 Computer Use 在运行中的 rc.2 桌面窗口验收：详情页标签、侧栏看板与搜索/抽屉、临时项目绑定→铺底→导入、move/patch/undo、no-op/drift/sync、解绑、输入框入口、阶段命令插入/拒绝重复/Ctrl+Z 清空、新建流程会话与模式选择器。测试只用一次性临时项目并已清理，记录见 `evidence/live-3.9.0-dsh-0.3.0-rc.2.md`。逐像素视觉回归、完整无障碍、真实模型技能路由与发布仍属待验证/人工签认项，见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.md`。
 
 ---
 

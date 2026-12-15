@@ -4,8 +4,13 @@
   "package": "@yitian951012/dsh-project-dev-flow",
   "version": "3.9.0",
   "status": "candidate-unreleased",
-  "verifiedAt": "2026-12-15T12:39:42+08:00",
-  "subjectCommit": "ad982803aa5532c2d8426524b0da48f2de838488",
+  "verifiedAt": "2026-12-15T12:56:00+08:00",
+  "subjectCommit": "5a9f657491d1f310ebb16e5028f50f0e11fb0ae8",
+  "implementationCommits": [
+    "ad982803aa5532c2d8426524b0da48f2de838488",
+    "e97e3dd"
+  ],
+  "liveEvidence": "evidence/live-3.9.0-dsh-0.3.0-rc.2.md",
   "runtime": {
     "dsh": "0.3.0-rc.2",
     "node": "v24.22.3",
@@ -21,21 +26,21 @@
         { "id": "sources", "exitCode": 0, "docs": 39, "entries": 39 },
         { "id": "lock", "exitCode": 0 },
         { "id": "patch", "exitCode": 0 },
-        { "id": "test", "exitCode": 0, "tests": 351, "pass": 351, "fail": 0 },
+        { "id": "test", "exitCode": 0, "tests": 352, "pass": 352, "fail": 0 },
         { "id": "test:source", "exitCode": 0, "tests": 2, "pass": 2, "fail": 0 },
-        { "id": "pack", "exitCode": 0, "files": 150, "size": 399960 }
+        { "id": "pack", "exitCode": 0, "files": 189, "size": 4053920 }
       ]
     },
     "tests": {
       "command": "node scripts/run-tests.mjs",
       "exitCode": 0,
-      "tests": 351,
+      "tests": 352,
       "suites": 38,
-      "pass": 351,
+      "pass": 352,
       "fail": 0,
       "newRegressionTests": {
         "tests/hardening.test.mjs": 18,
-        "rc2ClientAndComposerAdditions": 5
+        "rc2ClientAndComposerAdditions": 6
       }
     },
     "smokeProfile": {
@@ -62,7 +67,25 @@
       "read-only input phases include adjudicating, submitting and sending",
       "root fallback maps viewed session (retainedBy.mainView>0) through workspace.sessionIds instead of nonexistent activeWorkspaceId",
       "profileContext is read from the main apply context and works without webServer injection"
-    ]
+    ],
+    "liveGui": {
+      "method": "Computer Use getCapabilities/getApp/getScreenshot/window click/typeText/pressKey/paste/scroll on the running DeepSeek Harness desktop app",
+      "evidence": "evidence/live-3.9.0-dsh-0.3.0-rc.2.md",
+      "screenshots": { "windowOriginalsJpg": 35, "enlargedDerivedCropsPng": 2 },
+      "verifiedFlows": [
+        "plugin detail shows v3.9.0 and fact-source badges",
+        "sidebar 项目看板 opens from More; read-only original workspace rev5/150 items; unmapped drawer 36; MCP search filters and clears",
+        "bind modal -> validate preview -> bind + scaffold + first import in disposable temp project (16 items, rev1)",
+        "real move BE-01 to blocked rev2; patch note rev3/rev4; undo restores previous note rev5; history snapshots persisted",
+        "sync no-op keeps rev5 and overlay; external docs edit triggers drift; sync imports 17 items rev6 preserving overlay and stage mapping",
+        "unbind temp project returns to original board and leaves original files untouched",
+        "composer flow entry appears and opens anchored panel with enabled status, five stages, manual-only tags",
+        "click stage inserts /project-intake draft without sending; second insert refused; Ctrl+Z after focusing editor clears draft",
+        "new flow session created through real rc.2 startSession(void): blank welcome page shows 项目管理 + 项目开发流程",
+        "mode selector lists presets with 项目开发流程 checked",
+        "live-discovered UX issue fixed in e97e3dd and retested in same blank session: disabled row now says 当前已是空白流程会话"
+      ]
+    }
   },
   "hardening": {
     "agentUndoDone": "forbidden_done (403), file bytes and rev unchanged",
@@ -82,11 +105,11 @@
     "threeNineZero": "candidate only; no npm publish, no tag, no remote push in this round"
   },
   "notVerified": [
-    "rc.2 desktop GUI visual, pointer, focus and portal behavior with a real user/browser",
+    "per-pixel visual regression, full WCAG/accessibility audit, and system-level drag gesture stress testing",
     "real model session skill auto-routing and slash invocation success rate",
     "tool schema/token measurement and real-model task success rate",
     "npm publishing, GitHub Release/tag creation, and remote push for 3.9.0",
     "compatibility of every prerelease/future version admitted by the engines range"
   ],
-  "evidenceBoundary": "Metrics are for subjectCommit ad98280 on a clean tree before the two evidence documents and CHANGELOG backfill were added; the evidence follow-up commit changes only documentation/evidence, so pack file count/size at final HEAD can differ slightly."
+  "evidenceBoundary": "Metrics are for subjectCommit 5a9f657 (including the live-discovered client fix e97e3dd and screenshot set) on a clean tree before this evidence reconciliation and CHANGELOG/live-report status update; the final docs/evidence commit changes only documentation, so pack size at final HEAD can differ slightly."
 }

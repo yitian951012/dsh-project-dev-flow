@@ -1,61 +1,82 @@
-# 真机验收记录：3.9.0 / DSH 0.3.0-rc.2（Computer Use，进行中）
+# 真机验收记录：3.9.0 / DSH 0.3.0-rc.2（Computer Use）
 
-> 状态：**部分完成**。桌面端通过 `cua.getCapabilities()` + `getApp` + 真实窗口截图/鼠标键盘操作验收；尚未完成输入框快捷面板、模式选择器/新建流程会话。2026-12-15 测试中途 Windows 桌面被锁定（`SESSION_LOCKED` / `sessionLocked:true`），按 CUA 安全契约停止所有 GUI 输入，待解锁后继续。
-> 截图相对目录：`evidence/live-3.9.0-dsh-0.3.0-rc.2/`（24 张，来自真实 DSH 窗口截图，原样复制）。
+> 状态：**真机功能验收完成**（2026-12-15）。通过 `cua.getCapabilities()` + `getApp` + 真实桌面窗口截图、点击、输入、键盘操作，对正在运行的 DeepSeek Harness DSH `0.3.0-rc.2` 桌面应用完成插件验收；未使用 mock/Playwright 替代。
+> 测试中途 Windows 桌面曾锁定（`sessionLocked:true`），按 CUA 安全契约停止输入；解锁后从真实窗口现状继续并完成剩余项。
+> 截图目录：`evidence/live-3.9.0-dsh-0.3.0-rc.2/`，共 **37 个文件**：35 张真实窗口原始截图（jpg） + `27b`/`35b` 两张由原始截图放大的对照裁切（png）。
 
-## 1. 环境与对象
+## 1. 环境、对象与隔离
 
-- 桌面应用：DeepSeek Harness，窗口标题为当前真实会话；`dsh --version` = `0.3.0-rc.2`；Node `24.22.3`。
-- 插件：本仓库通过 profile 的 `link:` 依赖直接加载，插件详情页显示 **v3.9.0**（当前工作树候选版，无 npm 发布）。
-- 测试隔离：写操作只在 `%TEMP%` 下一次性临时项目 `dsh-flow-cua-live-<随机>` 进行；绑定前 profile 注册表文件不存在，测试后用界面解绑并确认注册表 `projects=[]`，删除本次创建的空注册表文件与临时项目目录。原工作区 `board.json` 未写入，测试前后均为 `rev=5, items=150, overlay=0`。
+- 桌面应用：DeepSeek Harness；窗口标题为当前真实会话；`dsh --version` = `0.3.0-rc.2`；Node `24.22.3`。
+- 插件：本仓库通过 profile 的 `link:` 依赖直接加载；插件详情页显示 **v3.9.0**（本工作树候选版，无 npm 发布）。客户端源码修改后实机面板即时反映新文案（热更新生效）。
+- 写测试隔离：写操作只在 `%TEMP%` 下一次性临时项目 `dsh-flow-cua-live-<随机>` 进行；绑定前 profile 注册表文件不存在。测试后经 UI 解绑，确认注册表为空并删除本次创建的空注册表文件与临时目录；原工作区 `board.json` 未写入，测试前后均 `rev=5, items=150, overlay=0`。
+- 会话隔离：输入框测试在真实当前会话内只插入草稿并用编辑器撤销清空，未发送任何测试消息；新建流程会话的临时空白会话在切回原会话后不再出现在工作区列表（未产生持续会话数据），原会话草稿恢复为占位空态。
 
 ## 2. 已通过的真机验收项
 
 | # | 验收项 | 实际操作 | 观察结果 | 截图 |
 | ---: | :--- | :--- | :--- | :--- |
-| 1 | 插件详情版本与徽标 | 插件页滚动到「项目开发流程」并点开 | 标题显示 `项目开发流程 v3.9.0`；概览行出现「事实源：board.json · docs/ 只读投影」；正文是本轮新版 DETAIL | `01-plugins-page.jpg`、`02-plugins-scrolled.jpg`、`03-plugin-detail.jpg` |
-| 2 | 侧栏「项目看板」入口 | 展开左侧「更多」 | 真实出现「项目看板」菜单项；点击后主区域切为「项目进度看板 · 按流程节点」 | `05-more-menu.jpg`、`06-board-panel.jpg` |
-| 3 | 原工作区只读展示 | 打开面板，不执行同步/写入 | 显示 `项目管理 · rev 5 · 150 条记录 · 阶段 8 / 门禁 2`；原有 docs 漂移正确提示「检测到文档目录已有新改动，当前看板可能已过期」；分组 BE 40/40、CONN 30/30、FE 34/34 | `06-board-panel.jpg`、`07-board-before-changes.jpg` |
-| 4 | 未映射抽屉 | 点「未映射 (36)」 | 抽屉展开，显示 36 张未映射卡片、列明 ID/类型/标题，「已调整 (0)」「已完成 (104)」计数正常 | `08-board-unmapped-drawer.jpg` |
-| 5 | 搜索过滤 | 搜索框键入 `MCP`，再 Ctrl+A+Backspace 清空 | 过滤后「已完成 (1)」「未映射 (2)」并出现「清除筛选」；仅保留匹配卡片；清空恢复 36/104/0 | `09-board-search-mcp.jpg` |
-| 6 | 项目选择器 | 点顶栏项目下拉 | 显示已绑定项目 `项目管理`、`计算器` 及「＋ 绑定项目…」；本次未改动手写项目 | `10-project-picker.jpg` |
-| 7 | 绑定弹窗文案与勾选 | 点「绑定项目…」 | 新文案明确：默认只读接入，只有勾选自动创建且缺文档目录时才铺底；默认勾选；写入位置为 profile `projects.json` | `11-bind-modal.jpg` |
-| 8 | 填表与校验 | 根目录填临时项目路径、显示名「CUA临时验收项目」、docs 留空，点「仅校验」 | 返回：路径存在且可读、识别 0 条、尚未派生条目、文档目录缺失将创建 5 份基础台账、校验通过可绑定导入 | `12-bind-filled.jpg`、`13-bind-validated.jpg` |
-| 9 | 真实绑定 → 铺底 → 首次导入 | 点「绑定并导入」 | 界面提示已绑定并已导入 16 条看板记录；面板显示 `CUA临时验收项目 · rev 1 · 16 条记录 · 阶段 6 / 门禁 2`；文件核对 5 份 docs + manifest + board 存在，board `rev=1, items=16, overlays=0, journal=1` | `14-bind-import-success.jpg` |
-| 10 | 卡片展开写控件 | 点「实现」行 `BE-01` 的「调整」 | 展开显示 待办/阻塞/待裁决/标记完成、备注输入、「保存备注」 | `15-card-adjust-open.jpg` |
-| 11 | 真实 move | 点 `BE-01` 的「阻塞」 | 界面 rev 变 `2`；顶部出现 6 秒撤销条「已将 BE-01 移至『阻塞』」；`已调整 (1)`；卡片出现在阻塞列并带「已调整」标记；文件 `overlay.lane=blocked`、`derived.lane=todo`、journal `move by=user to=blocked`，生成 `.board.history/board.1.json` | `16-moved-BE01-to-blocked.jpg` |
-| 12 | 真实 patch | 展开阻塞列 `BE-01`，输入「CUA真机验收备注」，点「保存备注」；随后改为「…-二次修改」 | 第一次 rev `3`、撤销条「已更新 BE-01 的备注」、卡片显示备注；第二次 rev `4`、卡片显示二次修改；文件 overlay 同时保留 lane 与 note | `17-blocked-card-adjust-open.jpg`、`18-patch-note-saved.jpg`、`19-patch-before-undo.jpg` |
-| 13 | 真实 undo | 第二次 patch 后立即点撤销条 | rev `5`；顶部提示「已撤销刚才的看板调整」；卡片备注恢复为「CUA真机验收备注」，阻塞列/已调整保留；文件 journal `rev=5, op=undo, undoneRev=4`，历史快照 `board.1..4` | `20-undo-restored.jpg` |
-| 14 | 无变更同步 no-op | 点顶栏「同步文档」 | 提示「文档已最新，无需重新导入」；rev 保持 5，人工阻塞与备注保留 | `21-sync-noop.jpg` |
-| 15 | 真实 drift 检测 | 仅修改临时项目 WBS 文档，追加 `FE-03`，点「刷新」 | 面板出现「检测到文档目录已有新改动，当前看板可能已过期」及「立即同步文档」，rev 暂为 5 | `22-drift-detected.jpg` |
-| 16 | 真实 drift 同步 | 点「立即同步文档」 | 提示「已同步 17 条看板记录」；rev `6`、17 条；FE 分组 0/3；drift 消失；`BE-01` 仍是阻塞并保留备注；文件 journal `rev=6, op=import, by=user`，历史快照新增 `board.5.json`，`FE-03` 派生为 `missing/todo/STAGE-3` | `23-sync-after-drift.jpg` |
-| 17 | 真实解绑与清理 | 项目下拉点临时项目右侧「移除」 | 提示「已移除绑定『CUA临时验收项目』（本地项目文件未改动）」；面板回到原项目且原看板仍 rev5；随后确认注册表为空并清理空文件/临时目录；未触碰原项目文档 | `24-picker-three-projects.jpg`、`25-unbound-temp-project.jpg` |
+| 1 | 插件详情版本与徽标 | 插件页滚动到「项目开发流程」并点开 | 标题显示 `项目开发流程 v3.9.0`；概览行出现「事实源：board.json · docs/ 只读投影」；正文是新版 DETAIL | `01`、`02`、`03` |
+| 2 | 侧栏「项目看板」入口 | 展开左侧「更多」 | 真实出现「项目看板」菜单项；点击后主区域切为「项目进度看板 · 按流程节点」 | `05`、`06`、`07` |
+| 3 | 原工作区只读展示 | 打开面板，不执行同步/写入 | 显示 `项目管理 · rev 5 · 150 条记录 · 阶段 8 / 门禁 2`；已有 docs 漂移正确提示；分组 BE 40/40、CONN 30/30、FE 34/34 | `06`、`07` |
+| 4 | 未映射抽屉 | 点「未映射 (36)」 | 抽屉展开，显示 36 张未映射卡与 ID/类型/标题；计数正常 | `08` |
+| 5 | 搜索过滤 | 搜索框键入 `MCP`，Ctrl+A+Backspace 清空 | 过滤后「已完成 (1)」「未映射 (2)」且出现「清除筛选」；仅保留匹配卡；清空恢复 36/104/0 | `09` |
+| 6 | 项目选择器 | 点顶栏项目下拉 | 显示已绑定项目 `项目管理`、`计算器` 及「＋ 绑定项目…」 | `10` |
+| 7 | 绑定弹窗文案与勾选 | 点「绑定项目…」 | 新文案明确默认只读、仅勾选自动创建且缺目录才铺底；默认勾选；写入位置为 profile `projects.json` | `11` |
+| 8 | 填表与校验 | 根目录填临时路径、显示名「CUA临时验收项目」、docs 留空，点「仅校验」 | 返回路径存在可读、识别 0 条、缺文档目录将创建 5 份基础台账、校验通过可绑定导入 | `12`、`13` |
+| 9 | 真实绑定 → 铺底 → 首次导入 | 点「绑定并导入」 | 提示已绑定并导入 16 条；面板 `CUA临时验收项目 · rev 1 · 16 条记录 · 阶段 6 / 门禁 2`；文件核对 5 docs + manifest + board 存在，`rev=1, items=16, overlays=0, journal=1` | `14` |
+| 10 | 卡片展开写控件 | 点「实现」行 `BE-01` 的「调整」 | 展开待办/阻塞/待裁决/标记完成、备注输入、保存备注 | `15` |
+| 11 | 真实 move | 点 `BE-01` 的「阻塞」 | rev→`2`；顶部 6 秒撤销条；`已调整 (1)`；卡片进入阻塞列；文件 overlay.lane=blocked、derived 仍 todo、journal move by user，生成 `board.1.json` | `16` |
+| 12 | 真实 patch | 保存备注「CUA真机验收备注」，再改为「…-二次修改」 | 第一次 rev→`3`、撤销条「已更新 BE-01 的备注」；第二次 rev→`4`、卡片显示二次修改；overlay 同时保留 lane 与 note | `17`、`18`、`19` |
+| 13 | 真实 undo | 第二次 patch 后立即点撤销条 | rev→`5`；提示「已撤销刚才的看板调整」；备注恢复第一次内容，lane=blocked 保留；journal `undo undoneRev=4`，历史 `board.1..4` | `20` |
+| 14 | 无变更同步 no-op | 点「同步文档」 | 提示「文档已最新，无需重新导入」；rev 保持 5，人工阻塞与备注保留 | `21` |
+| 15 | 真实 drift 检测 | 修改临时项目 WBS 文档追加 `FE-03`，点刷新 | 出现「检测到文档目录已有新改动，当前看板可能已过期」与「立即同步文档」，rev 暂为 5 | `22` |
+| 16 | 真实 drift 同步 | 点「立即同步文档」 | 提示「已同步 17 条看板记录」；rev→`6`、17 条；FE 分组 0/3；drift 消失；`BE-01` 仍阻塞且保留备注；`FE-03` 派生 missing/todo/STAGE-3；新增 `board.5.json` | `23` |
+| 17 | 真实解绑与清理 | 项目下拉点临时项目「移除」 | 提示「已移除绑定『CUA临时验收项目』（本地项目文件未改动）」；面板回到原项目仍 rev5；注册表/projects 临时目录已清理 | `24`、`25` |
+| 18 | 输入框左侧流程入口 | 返回真实当前会话，点输入框工具行流程图标（完全权限与专家之间） | 面板在输入框上方非模态打开：标题「项目开发流程」、绿色「本会话已启用」、「新建流程会话」、5 个阶段技能、验收/案例蒸馏带「仅手动」、footer 默认「阶段技能只插入技能调用行，不自动发送」 | `26`、`27`、`27b` |
+| 19 | 插入阶段技能不发送 | 点「需求受理」 | 草稿首行出现 `/project-intake`；footer 绿字「已插入 /project-intake（未发送）· Ctrl/⌘+Z 撤销」；没有新消息、没有 submit | `28` |
+| 20 | 已有命令时拒绝重复插入 | 草稿以 `/` 开头时再点「设计定型」 | footer 红字「输入框已有技能调用行，请先清空」；草稿仍只有 `/project-intake`，未追加第二条 | `29` |
+| 21 | 真实编辑器撤销 | 聚焦输入框可见区域（浮动面板之外）按 Ctrl+Z | 面板关闭、草稿清空恢复占位「发消息或创建任务，/ 调用指令，@ 文件或对话」；没有发送消息 | `30` |
+| 22 | 新建流程会话（rc.2 startSession void） | 重新打开面板点「新建流程会话」→ 出现确认「新建并预置当前草稿?」→ 点「新建」 | 出现新的空白「新会话」，回到「探索未至之境」欢迎页；输入区上方两个下拉为「项目管理」「项目开发流程」；右侧无旧对话；没有错误提示、没有重复草稿 | `31`、`32` |
+| 23 | 模式选择器 | 点输入区上方「项目开发流程 ▾」 | 下拉列出标准模式、聊天模式、PTC 模式、极简模式、创造模式、项目开发流程、Antigravity 子代理；**项目开发流程**右侧显示 ✓ 选中与说明 | `33` |
+| 24 | 真机发现问题（修复前） | 在新建的空白流程会话点流程图标 | 顶部「本会话已启用」正确，但新建区仍显示可点击「在当前空白会话启用流程」并暗示可再次启用，属于**已启用空白会话的误导状态**；见 §4 修复与复测 | `34`（修复前）、`35`/`35b`（修复后） |
+| 25 | 键盘 Escape 关闭面板 | 在真实会话与空白流程会话打开面板后按 Escape | 面板收起，无草稿/消息副作用 | 操作观察（无额外截图） |
+| 26 | 返回原会话与清理 | 点左侧原会话标题 | 回到真实原会话；临时空白「新会话」不再出现在工作区列表；输入框为空占位；原工作区看板仍 rev5/overlay0 | `36` |
 
-## 3. 文件侧交叉核对（PowerShell 只读命令，主体提交 d0b5fbd 后的执行环境）
+## 3. 文件侧交叉核对（PowerShell 只读命令）
 
-绑定后临时板状态变化：
+临时项目在真实 UI 写入下的状态变化：
 
 ```text
 rev=1 items=16 overlays=0 journal=1
-rev=2 overlay={"lane":"blocked"}                       journal: move by=user to=blocked
+rev=2 overlay={"lane":"blocked"}                        journal: move by=user to=blocked
 rev=3 overlay={"lane":"blocked","note":"CUA真机验收备注"}
 rev=4 overlay={"lane":"blocked","note":"CUA真机验收备注-二次修改"}
-rev=5 overlay={"lane":"blocked","note":"CUA真机验收备注"}  journal: undo undoneRev=4
-rev=6 items=17 overlay 保持 blocked + 备注；FE-03 title=CUA真机新增用例 status=missing lane=todo stage=STAGE-3
+rev=5 overlay={"lane":"blocked","note":"CUA真机验收备注"} journal: undo undoneRev=4
+rev=6 items=17 overlay 保持 blocked+备注；FE-03 title=CUA真机新增用例 status=missing lane=todo stage=STAGE-3
 history: board.1.json .. board.5.json
-tmp/lock residue: 无（仅 .board.history、board.json、manifest.json）
+residue: 仅 .board.history、board.json、manifest.json；无 .board.lock/临时文件
 ```
 
-清理后核对：profile 注册表文件 removed / 不存在；临时项目目录 `exists=False`；原工作区 `rev=5, items=150, overlays=0`。
+清理后核对：profile 注册表文件不存在；临时项目目录 `exists=False`；原工作区 `rev=5, items=150, overlays=0`。
 
-## 4. 未完成 / 待解锁继续
+## 4. 真机发现并修复的问题
 
-以下项目因桌面锁定尚未执行，不能计为通过：
+**问题（已复现）**：在 `startSession` 成功新建的空白流程会话中，宿主已选中 `project-dev-flow`（面板顶部绿字「本会话已启用」），但插件仍按「blank 未绑定」分支渲染可点击的「在当前空白会话启用流程」。此时再点会把同一个已绑定的 preset 再交给 `startSession`，语义重复且文案自相矛盾。
 
-- 输入框左侧流程入口是否出现、快捷面板打开/状态文案/键盘关闭；
-- 点击阶段技能只插入命令到草稿、不发送，撤销/清理草稿；
-- 模式选择器中的「项目开发流程」以及新建/原地启用流程会话的真机表现；
-- 若真机发现问题，修复 → 自动化复测 → 真机复测；
-- 最终 `compat-3.9.0-dsh-0.3.0-rc.2.json/.md` 与 CHANGELOG 的本节真机状态更新、最终提交。
+**修复（提交 `e97e3dd`，`fix(client): clarify already-enabled blank flow session`）**：
+- 区分 `alreadyInFlowBlank = isBlank && bound` 与 `keepBlankSession = isBlank && !bound`；
+- 已启用的空白流程会话：新建区渲染为禁用状态行「当前已是空白流程会话」，说明「可直接在下方插入阶段技能或开始输入；本会话开始对话后，再回来新建另一个流程会话。」不绑定点击处理，不再调用 `startSession`；
+- 普通空白会话仍保留「在当前空白会话启用流程」→ 确认「启用」→ 只传 `agentPreset` 的原路径；
+- 中英文文案键同步新增；新增真机回归用例替换旧的 blank+bound 行为断言，并保留普通 blank 原地启用覆盖。
 
-> 当前桌面 `cua.getCapabilities().sessionLocked === true`。CUA 安全契约要求停止 UI 输入并等待用户解锁；解锁后从当前真实 DSH 窗口状态继续，不复放锁定期间的输入。
+**复测证据**：
+- 自动化：`node --test tests/composer-entry.test.mjs tests/client-panel.test.mjs` exit 0，**50/50**；全量 `node scripts/run-tests.mjs` exit 0，**352/352**（38 suites，fail 0）。
+- 真机：客户端源文件更新后真实窗口即时生效；同一空白流程会话重新打开面板，显示禁用行「当前已是空白流程会话」与新说明，顶部仍「本会话已启用」，五个阶段技能、人工标签与 footer 正常。截图 `35`、`35b`。
+
+## 5. 最终验证与边界
+
+- 代码提交：`e97e3dd`（修复）；包含完整截图的证据提交：`5a9f657`。
+- 在该干净提交上执行：
+  - `node scripts/verify.mjs --json` → **exit 0**，七步全过；单元 **352/352**、作者侧 2/2、pack **189 files / 4053920 bytes**（含 36+ 证据截图时点）；validate/sources/lock/patch 全 0。
+  - 隔离一次性副本 `node scripts/smoke-profile.mjs`（清除继承 profile 环境）→ **exit 0**，12 项全过。
+- **未覆盖/不外推**：本次用 Computer Use 做真实桌面功能验收，覆盖点击、草稿、撤销、模式选择、绑定/导入/写入/同步/解绑；未做逐像素视觉回归、完整 WCAG 无障碍审计、拖拽手势的系统级压力测试、真实模型自动技能路由成功率与工具 token 实测。插件候选仍为 3.9.0，未发布 npm / 未建 tag / 未 push，发布与最终签认仍归人。

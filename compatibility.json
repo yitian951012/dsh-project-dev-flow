@@ -10,17 +10,18 @@
     "dsh": "0.3.0-rc.2",
     "node": "24.22.3",
     "evidence": "evidence/compat-3.9.0-dsh-0.3.0-rc.2.json",
-    "scope": "包校验 + 全量自动化测试 + 隔离 profile 装配/卸载烟测；真实 GUI 与模型路由见 evidence 中 notVerified"
+    "scope": "包校验 + 全量自动化测试 + 隔离 profile 装配/卸载烟测 + Computer Use 真机 GUI 功能验收；逐像素视觉、完整无障碍与真实模型路由仍未验证"
   },
   "verificationScope": {
     "verified": [
       "npm run verify（validate / sources / lock / patch / tests / test:source / pack）",
       "npm run smoke:profile（隔离 profile 在真实 rc.2 CLI 上安装、dump-config、卸载）",
-      "rc.2 契约回归：slots.inject 声明生命周期、startSession 返回 void、useSessions→Workspace 回退、adjudicating、profileContext"
+      "rc.2 契约回归：slots.inject 声明生命周期、startSession 返回 void、useSessions→Workspace 回退、adjudicating、profileContext",
+      "Computer Use 真机 GUI 功能验收（evidence/live-3.9.0-dsh-0.3.0-rc.2.md）：插件详情徽标、侧栏看板、未映射抽屉/搜索、绑定→铺底→导入、move/patch/undo、no-op/drift/sync、解绑、输入框入口、草稿插入/拒绝/撤销、新建流程会话、模式选择器、已启用空白会话修复复测"
     ],
     "notVerified": [
-      "rc.2 桌面 GUI 的真人与真实浏览器目视/焦点/像素验收",
-      "真实模型会话中的技能自动路由与 slash 调用成功率",
+      "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
+      "真实模型会话中的技能自动路由与 slash 调用成功率、工具 token 实测",
       "npm 3.8.0 / 3.9.0 发布（截至 2026-12-15 npm latest 仍为 3.3.1）"
     ]
   },
