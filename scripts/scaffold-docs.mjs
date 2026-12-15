@@ -8,9 +8,10 @@
  * 用法：node scripts/scaffold-docs.mjs --root <绝对路径> [--docs docs] [--name 项目名] [--write]
  * 不带 --write 只打印将要创建什么（dry-run）；退出码 0 成功（含全部已存在），2 参数错误。
  */
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
-import { isAbsolute, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { inspectPathContainment } from './path-guard.mjs'
 
 const STATUS = `# 项目状态看板（脚手架）
 
@@ -79,48 +80,74 @@ const FILES = [
   { name: '17_功能_下一步工作清单.md', body: NEXT }
 ]
 
+function guardError(code, message) {
+  const error = new Error(message)
+  error.code = code
+  return error
+}
+
 export function scaffoldDocs(root, options = {}) {
-  const docsDir = options.docs ? resolve(root, options.docs) : resolve(root, 'docs')
+  const absRoot = resolve(root)
+  const docsDir = options.docs ? resolve(absRoot, options.docs) : resolve(absRoot, 'docs')
+  if (!inspectPathContainment(absRoot, docsDir).inside) {
+    throw guardError('docs_path_outside_root', '文档目录越出项目根目录（含 junction / symlink 真实落点），已拒绝铺底')
+  }
+  if (existsSync(docsDir) && !statSync(docsDir).isDirectory()) {
+    throw guardError('docs_path_not_directory', `文档路径不是目录：${docsDir}`)
+  }
+  const manifestPath = join(absRoot, '.dsh', 'project-board', 'manifest.json')
+  if (!inspectPathContainment(absRoot, manifestPath).inside) {
+    throw guardError('manifest_path_outside_root', '清单路径越出项目根目录（含 junction / symlink 真实落点），已拒绝写入')
+  }
   const plan = FILES.map((f) => ({ ...f, path: join(docsDir, f.name), exists: existsSync(join(docsDir, f.name)) }))
   const created = []
   const skipped = []
+  const createdPaths = []
+  let manifestCreated = false
   if (options.write !== false) {
-    mkdirSync(docsDir, { recursive: true })
-    for (const item of plan) {
-      if (item.exists) { skipped.push(item.name); continue }
-      writeFileSync(item.path, item.body)
-      created.push(item.name)
-    }
-    // 脚手架铺底且尚未建 manifest.json 时，写入与模板前缀对应的默认 stageMap，避免新项目矩阵全 0 张卡。
-    const manifestPath = join(resolve(root), '.dsh', 'project-board', 'manifest.json')
-    if (options.writeManifest !== false && !existsSync(manifestPath)) {
-      const docsRel = docsDir.startsWith(resolve(root))
-        ? docsDir.slice(resolve(root).length).replace(/^[\\/]/, '').split('\\').join('/') || 'docs'
-        : 'docs'
-      mkdirSync(join(resolve(root), '.dsh', 'project-board'), { recursive: true })
-      writeFileSync(manifestPath, `${JSON.stringify({
-        schemaVersion: 1,
-        docsRoot: docsRel,
-        boardPath: '.dsh/project-board/board.json',
-        tables: [
-          { role: 'status', file: '01_入口_项目状态看板.md' },
-          { role: 'wbs', file: '31_验收_WBS拆解明细.md' },
-          { role: 'decisions', file: '04_入口_待裁决台账.md' },
-          { role: 'issues', file: '15_功能_剩余问题.md' },
-          { role: 'next', file: '17_功能_下一步工作清单.md' }
-        ],
-        stageMap: {
-          A: 'STAGE-2',
-          B: 'STAGE-2',
-          FE: 'STAGE-3',
-          BE: 'STAGE-3',
-          CONN: 'STAGE-3',
-          P: 'STAGE-4'
-        }
-      }, null, 2)}\n`)
+    try {
+      mkdirSync(docsDir, { recursive: true })
+      for (const item of plan) {
+        if (item.exists) { skipped.push(item.name); continue }
+        writeFileSync(item.path, item.body, { flag: 'wx' })
+        created.push(item.name)
+        createdPaths.push(item.path)
+      }
+      // 脚手架铺底且尚未建 manifest.json 时，写入与模板前缀对应的默认 stageMap，避免新项目矩阵全 0 张卡。
+      if (options.writeManifest !== false && !existsSync(manifestPath)) {
+        const docsRel = relative(absRoot, docsDir).split('\\').join('/') || 'docs'
+        mkdirSync(join(absRoot, '.dsh', 'project-board'), { recursive: true })
+        writeFileSync(manifestPath, `${JSON.stringify({
+          schemaVersion: 1,
+          docsRoot: docsRel,
+          boardPath: '.dsh/project-board/board.json',
+          tables: [
+            { role: 'status', file: '01_入口_项目状态看板.md' },
+            { role: 'wbs', file: '31_验收_WBS拆解明细.md' },
+            { role: 'decisions', file: '04_入口_待裁决台账.md' },
+            { role: 'issues', file: '15_功能_剩余问题.md' },
+            { role: 'next', file: '17_功能_下一步工作清单.md' }
+          ],
+          stageMap: {
+            A: 'STAGE-2',
+            B: 'STAGE-2',
+            FE: 'STAGE-3',
+            BE: 'STAGE-3',
+            CONN: 'STAGE-3',
+            P: 'STAGE-4'
+          }
+        }, null, 2)}\n`, { flag: 'wx' })
+        createdPaths.push(manifestPath)
+        manifestCreated = true
+      }
+    } catch (error) {
+      for (const file of createdPaths.reverse()) {
+        try { unlinkSync(file) } catch { /* 忽略 */ }
+      }
+      throw error
     }
   }
-  return { docsDir, plan, created, skipped }
+  return { docsDir, plan, created, skipped, createdPaths, manifestPath, manifestCreated }
 }
 
 function parseArgs(argv) {
@@ -145,7 +172,13 @@ function main(argv) {
     return 0
   }
   if (!isAbsolute(args.root)) { console.error('--root 必须是绝对路径'); return 2 }
-  const result = scaffoldDocs(resolve(args.root), { docs: args.docs, write: args.write })
+  let result
+  try {
+    result = scaffoldDocs(resolve(args.root), { docs: args.docs, write: args.write })
+  } catch (error) {
+    console.error(`✘ ${error?.message ?? error}`)
+    return 1
+  }
   const tag = args.write ? '' : '（dry-run）'
   console.log(`文档目录：${result.docsDir}${tag}`)
   for (const item of result.plan) {

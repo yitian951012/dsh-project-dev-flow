@@ -22,18 +22,26 @@ test('compatibility.json：verifiedRuntime 落在 engines 区间内', async () =
   assert.equal(engineSatisfies(compat.engines.dsh, '0.4.0-alpha.1'), false, '清单必须覆盖上界拒绝面')
 })
 
-test('compatibility.json：客户端槽位与 client.js 实际注册一致', async () => {
+test('compatibility.json：四个槽位都经 slots.inject 声明感知注册，rc.2 客户端假设已对齐', async () => {
   const compat = JSON.parse(await read('compatibility.json'))
   const client = await read('client/client.js')
+  assert.deepEqual([...compat.hostContracts.client.slots].sort(), [
+    'conversation.input.left', 'main', 'plugins.detail.badge', 'sidebar.panellist'
+  ])
   for (const slot of compat.hostContracts.client.slots) {
     assert.ok(client.includes(slot), `client.js 未出现槽位 ${slot}，清单与实现漂移`)
   }
-  // 三个直接注册的槽位必须走 slots.register({ name })；输入框入口经 COMPOSER_SLOT + slots.inject 注册。
   for (const slot of ['main', 'sidebar.panellist', 'plugins.detail.badge']) {
     assert.ok(client.includes(`name: '${slot}'`), `槽位 ${slot} 未以 slots.register({ name }) 形式注册`)
   }
   assert.match(client, /COMPOSER_SLOT = 'conversation\.input\.left'/)
-  assert.match(client, /slots\.inject\(COMPOSER_SLOT/)
+  assert.match(client, /ctx\.slots\.inject\(name, \(\) =>/)
+  assert.match(client, /ctx\.slots\.inject\(COMPOSER_SLOT/)
+  assert.match(client, /COMPOSER_CLOSE_PHASES = \['adjudicating', 'submitting', 'sending'\]/)
+  assert.match(client, /startSession\(undefined, options\)/)
+  assert.match(client, /retainedBy && row\.retainedBy\.mainView/)
+  assert.match(compat.hostContracts.client.startSession, /void/)
+  assert.ok(compat.hostContracts.client.clientServices.includes('slots'))
 })
 
 test('compatibility.json：宿主与客户端服务清单与实现一致', async () => {
@@ -42,8 +50,10 @@ test('compatibility.json：宿主与客户端服务清单与实现一致', async
   const client = await read('client/client.js')
   assert.deepEqual(compat.hostContracts.hostServices, ['tools', 'webServer'], '宿主服务清单必须与 index.js 实际 inject 一致')
   assert.ok(idx.includes("ctx.inject(['webServer']"), 'index.js 未 inject webServer')
+  assert.match(idx, /export function apply\(ctx, config\) \{\s*\/\/[^\n]*\n\s*const runtime = \{ ctx \}/, '主上下文必须从一开始传入 runtime，不能只在 webServer 回调里赋值')
   assert.match(idx, /ctx\.tools\.register\(/, 'index.js 未注册工具')
-  for (const asyncService of compat.hostContracts.clientServices) {
+  assert.match(compat.hostContracts.optionalHostServices[0], /profileContext/)
+  for (const asyncService of compat.hostContracts.client.clientServices) {
     assert.ok(client.includes(`'${asyncService}'`), `client.js 未使用客户端服务 ${asyncService}`)
   }
 })

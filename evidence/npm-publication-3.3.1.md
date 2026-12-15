@@ -1,7 +1,9 @@
 # npm 手动发布：`@yitian951012/dsh-project-dev-flow@3.3.1`
 
-> 状态：**未发布**（npm registry 仍为 `latest = 3.2.0`）。
+> 状态（原文，2026-12-13 预备时点）：**未发布**（registry 当时为 `latest = 3.2.0`）。
 > GitHub Release 已发布并附 tgz；npm 由维护者手动上传，本文件是上传与回读校验的唯一凭据。
+>
+> **日期补记（2026-12-15 回读，不改写上方历史记录）**：registry 现已有 `3.3.1` 且 `latest = 3.3.1`、`legacy = 2.1.2`。实际回读 `gitHead = aec4ff0…`、`fileCount = 121`、integrity 与本文件 §1 预备的 `6ec6cae`/120 files 不同；本文件不能作为线上 3.3.1 与本地旧 tgz 字节相同的证明。3.8.0 仍未上传 npm（E404）。
 
 ## 1. 制品指纹
 

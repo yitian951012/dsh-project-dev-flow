@@ -39,6 +39,8 @@ test('doctor：board 正常时报统计信息', () => {
   const root = makeProject({
     schemaVersion: 1,
     rev: 7,
+    project: { root: 'fixture' },
+    source: { sha: 'src', docs: [] },
     items: [
       { id: 'A-1', kind: 'wbs', title: 't', anchor: { doc: 'd', line: 1, sha: 'x' }, derived: { status: 'missing', lane: 'todo' } },
       { id: 'A-2', kind: 'wbs', title: 't2', anchor: { doc: 'd', line: 2, sha: 'x' }, derived: { status: 'done', lane: 'done' }, overlay: { lane: 'done' } }
@@ -64,7 +66,7 @@ test('doctor：缺 SKILL.md 时报 fail 并点名缺哪个技能', () => {
 
 test('doctor：只读——体检前后 board.json 与注册表字节不变', () => {
   const root = makeProject({
-    schemaVersion: 1, rev: 3, items: [], groups: []
+    schemaVersion: 1, rev: 3, project: { root: 'fixture' }, source: { sha: 'src', docs: [] }, items: [], groups: []
   })
   const board = join(root, '.dsh', 'project-board', 'board.json')
   const before = sha(board)

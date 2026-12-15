@@ -86,7 +86,7 @@ describe('profile：模板 / 字段表 / 机器可读示例同构', () => {
   });
 });
 
-describe('运行时适配：DSH 0.3.0-rc.1 口径（DEC-018）', () => {
+describe('运行时适配：DSH 0.3.0-rc.2 口径（DEC-018 / DEC-022）', () => {
   async function engines() {
     return JSON.parse(await read('package.json')).engines ?? {};
   }
@@ -100,23 +100,24 @@ describe('运行时适配：DSH 0.3.0-rc.1 口径（DEC-018）', () => {
     assert.equal(engineSatisfies(node, '26.12.0'), false, `engines.node=${node} 错误地接受了 26.13.1 以下的 26.12.0`);
   });
 
-  it('engines.dsh 按区间判定：接受 0.2.3-alpha.4、0.3.0-alpha.1 与 0.3.0-rc.1，拒绝旧地板与未验证的 0.4.0-alpha.1（DEC-018）', async () => {
+  it('engines.dsh 按区间判定：接受 0.2.3-alpha.4、0.3.0-alpha.1、0.3.0-rc.1 与 0.3.0-rc.2，拒绝旧地板与未验证的 0.4.0-alpha.1（DEC-018 / DEC-022）', async () => {
     const dsh = String((await engines()).dsh ?? '').trim().split(/\s+/).join(' ');
     assert.equal(engineSatisfies(dsh, '0.2.3-alpha.4'), true, `engines.dsh=${dsh} 未覆盖已验证过的 0.2.3-alpha.4`);
     assert.equal(engineSatisfies(dsh, '0.2.3-alpha.2'), false, `engines.dsh=${dsh} 错误地接受了旧地板以下的 0.2.3-alpha.2`);
     assert.equal(engineSatisfies(dsh, '0.2.2-rc.5'), false, `engines.dsh=${dsh} 错误地接受了 2.x 时代的 0.2.2-rc.5`);
     assert.equal(engineSatisfies(dsh, '0.3.0-alpha.1'), true, `engines.dsh=${dsh} 未覆盖曾校验过的 0.3.0-alpha.1（DEC-018）`);
-    assert.equal(engineSatisfies(dsh, '0.3.0-rc.1'), true, `engines.dsh=${dsh} 未覆盖已校验运行时 0.3.0-rc.1`);
+    assert.equal(engineSatisfies(dsh, '0.3.0-rc.1'), true, `engines.dsh=${dsh} 未覆盖历史校验运行时 0.3.0-rc.1`);
+    assert.equal(engineSatisfies(dsh, '0.3.0-rc.2'), true, `engines.dsh=${dsh} 未覆盖当前校验运行时 0.3.0-rc.2（DEC-022）`);
     assert.equal(engineSatisfies(dsh, '0.3.0'), true, `engines.dsh=${dsh} 未覆盖 0.3.0 正式线（DEC-018 打开 0.3 全线）`);
-    // DEC-018 取代 DEC-017 的「<0.3.0-0 上限」一项：0.3 线已实测（0.3.0-rc.1），上限推进到 <0.4.0-0；
+    // DEC-018 取代 DEC-017 的「<0.3.0-0 上限」一项：上限推进到 <0.4.0-0；
     // 旧写法 <0.4.0 在 includePrerelease 下会放行未验证的 0.4.0-alpha.x，仍必须用 <0.4.0-0。
     assert.equal(engineSatisfies(dsh, '0.4.0-alpha.1'), false, 'engines.dsh 应使用 <0.4.0-0 上限（DEC-018）');
   });
 
-  it('三处兼容声明以「已校验运行时」口径写明 0.3.0-rc.1，并保留 Node 地板 24.22.3', async () => {
+  it('三处兼容声明以「已校验运行时」口径写明 0.3.0-rc.2，并保留 Node 地板 24.22.3', async () => {
     for (const rel of ['README.md', 'detail/DETAIL.md', 'MIGRATION.md']) {
       const text = await read(rel);
-      assert.match(text, /已校验运行时[^。\n]{0,24}0\.3\.0-rc\.1/, `${rel} 未以「已校验运行时 … 0.3.0-rc.1」口径写明已校验版本`);
+      assert.match(text, /已校验运行时[^。\n]{0,24}0\.3\.0-rc\.2/, `${rel} 未以「已校验运行时 … 0.3.0-rc.2」口径写明已校验版本`);
       assert.equal(/已校验运行时[^。\n]{0,24}0\.2\.3-alpha\.4/.test(text), false, `${rel} 仍把 0.2.3-alpha.4 写成现行已校验运行时`);
       assert.match(text, /24\.22\.3/, `${rel} 未写明 Node 地板 24.22.3`);
       assert.equal(/本包在 `0\.2\.2-rc\.5` 上完成校验/.test(text), false, `${rel} 仍称在 0.2.2-rc.5 上校验`);

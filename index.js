@@ -1,9 +1,10 @@
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, statSync, unlinkSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildBoard, resolveProjectPaths } from './scripts/import-board.mjs'
 import { scaffoldDocs } from './scripts/scaffold-docs.mjs'
-import { mergeProjects, readRegistry, registryPath, uniqueProjectId, writeRegistry } from './scripts/project-registry.mjs'
+import { mergeProjects, readRegistry, registryPath, uniqueProjectId, updateRegistry } from './scripts/project-registry.mjs'
+import { inspectPathContainment } from './scripts/path-guard.mjs'
 import { importIntoBoard, moveItem, patchItem, readBoardStrict, undoBoard } from './scripts/board-store.mjs'
 
 /**
@@ -88,9 +89,12 @@ function resolveBinding(root, options = {}) {
   }
   // 清单路径越界比 docs 启发更严重：优先暴露安全类 notice。
   if (paths.notice?.code === 'manifest_path_outside_root') notice = paths.notice
-  // 最终 board 真的在 root 外（例如显式 projects[].board 越界）：给专用 notice，写路由一律拒绝。
+  // 最终 board 真的在 root 外（例如显式 projects[].board 越界）：给专用 notice，读写都拒绝。
   if (paths.boardOutsideRoot && !notice) {
-    notice = { code: 'board_path_outside_root', message: '解析出的 board 路径越出项目根目录，写入已拒绝' }
+    notice = { code: 'board_path_outside_root', message: '解析出的 board 路径越出项目根目录，读写已拒绝' }
+  }
+  if (paths.docsOutsideRoot && !notice) {
+    notice = { code: 'docs_path_outside_root', message: '解析出的 docs 路径越出项目根目录，已拒绝读取与绑定' }
   }
 
   return {
@@ -99,8 +103,10 @@ function resolveBinding(root, options = {}) {
     docsSource,
     notice,
     manifestState: paths.manifestState,
+    manifestError: paths.manifestError,
     manifestPathsSafe: paths.manifestPathsSafe,
-    boardOutsideRoot: paths.boardOutsideRoot
+    boardOutsideRoot: paths.boardOutsideRoot,
+    docsOutsideRoot: paths.docsOutsideRoot
   }
 }
 
@@ -109,7 +115,11 @@ function bindingNotices(binding, id = null) {
   const out = []
   if (binding?.notice) out.push({ code: binding.notice.code, message: binding.notice.message, id })
   if (binding?.manifestState === 'invalid') {
-    out.push({ code: 'manifest_invalid', message: '项目清单损坏或 schemaVersion 不等于 1，未能穿透 manifest.json', id })
+    out.push({
+      code: 'manifest_invalid',
+      message: `项目清单无效：${binding.manifestError || '结构不合法或 schemaVersion 不等于 1'}；已回退默认路径，导入将被拒绝`,
+      id
+    })
   }
   return out
 }
@@ -155,8 +165,9 @@ export function normalizeProjects(config) {
       root: absRoot,
       docs: binding.docs,
       board: binding.board,
-      // 内部标记：最终 board 解析到 root 外时写路由必须拒绝写（不进入 /projects 响应）。
-      boardOutsideRoot: binding.boardOutsideRoot === true
+      // 内部标记：真实路径越界时拒绝读写/铺底（不进入 /projects 响应）。
+      boardOutsideRoot: binding.boardOutsideRoot === true,
+      docsOutsideRoot: binding.docsOutsideRoot === true
     })
   }
 
@@ -191,6 +202,9 @@ export function readBoard(root) {
     return { ok: false, code: 'missing_root', message: 'workspace 必须是工作区根目录的绝对路径' }
   }
   const paths = resolveProjectPaths(resolve(root))
+  if (paths.boardOutsideRoot) {
+    return { ok: false, status: 422, code: 'manifest_path_outside_root', message: OUTSIDE_BOARD_MESSAGE, file: paths.board }
+  }
   const read = readBoardFile(paths.board)
   if (read.ok) return read
   if (read.code === 'no_board') {
@@ -218,7 +232,7 @@ export function losslessJson(value) {
 }
 
 export function summarizeBoard(board) {
-  const items = board.items
+  const items = (Array.isArray(board?.items) ? board.items : []).filter((i) => i && typeof i === 'object')
   const open = items.filter((i) => (i.overlay?.lane ?? i.derived?.lane) !== 'done' && i.kind !== 'stage' && i.kind !== 'gate')
   const lanes = {}
   for (const it of items) {
@@ -226,11 +240,11 @@ export function summarizeBoard(board) {
     lanes[lane] = (lanes[lane] ?? 0) + 1
   }
   return losslessJson({
-    schemaVersion: board.schemaVersion,
-    rev: board.rev ?? 0,
-    sourceSha: board.source?.sha ?? '',
+    schemaVersion: board?.schemaVersion,
+    rev: board?.rev ?? 0,
+    sourceSha: board?.source?.sha ?? '',
     counts: { total: items.length, lanes },
-    groups: board.groups ?? [],
+    groups: Array.isArray(board?.groups) ? board.groups : [],
     open: open.slice(0, OPEN_LIMIT).map((it) => ({
       id: it.id,
       kind: it.kind,
@@ -252,6 +266,17 @@ export function createProjectCatalog(config) {
   const snapshot = () => normalizeProjects(configOf())
 
   const summaryOf = (project) => {
+    if (project.boardOutsideRoot) {
+      return {
+        id: project.id,
+        name: project.name,
+        root: project.root,
+        available: false,
+        code: 'manifest_path_outside_root',
+        message: OUTSIDE_BOARD_MESSAGE,
+        hint: '请修正项目清单或绑定里的 board 路径，使真实落点位于项目根内'
+      }
+    }
     let stamp = '0:0'
     try {
       const st = statSync(project.board)
@@ -333,6 +358,7 @@ function resolveBoardTarget(catalog, input, allowDefault = false) {
       docs: project.docs,
       boardPath: project.board,
       boardOutsideRoot: project.boardOutsideRoot === true,
+      docsOutsideRoot: project.docsOutsideRoot === true,
       notices: catalog.normalized.notices.filter((n) => n.id === project.id)
     }
   }
@@ -348,6 +374,7 @@ function resolveBoardTarget(catalog, input, allowDefault = false) {
       docs: binding.docs,
       boardPath: binding.board,
       boardOutsideRoot: binding.boardOutsideRoot === true,
+      docsOutsideRoot: binding.docsOutsideRoot === true,
       notices: bindingNotices(binding)
     }
   }
@@ -361,6 +388,7 @@ function resolveBoardTarget(catalog, input, allowDefault = false) {
       docs: first.docs,
       boardPath: first.board,
       boardOutsideRoot: first.boardOutsideRoot === true,
+      docsOutsideRoot: first.docsOutsideRoot === true,
       notices: catalog.normalized.notices.filter((n) => n.id === first.id)
     }
   }
@@ -372,7 +400,14 @@ function computeBoardDrift(root, docs, board) {
   if (!root || !board) return null
   try {
     const built = buildBoard(root, { docs })
-    if (!built?.body) return { checked: false, hasDrift: false }
+    if (!built?.body) {
+      return {
+        checked: false,
+        hasDrift: false,
+        ...(built?.errorCode ? { code: built.errorCode } : {}),
+        ...(built?.error ? { error: built.error } : {})
+      }
+    }
     const currentSha = built.body.source?.sha ?? ''
     const sourceSha = board.source?.sha ?? ''
     return {
@@ -381,8 +416,8 @@ function computeBoardDrift(root, docs, board) {
       sourceSha,
       currentSha
     }
-  } catch {
-    return { checked: false, hasDrift: false }
+  } catch (error) {
+    return { checked: false, hasDrift: false, code: 'drift_check_failed', error: String(error?.message ?? error) }
   }
 }
 
@@ -395,10 +430,7 @@ function orphanBoardFile(root, currentPath) {
   const current = resolve(currentPath)
   const paths = resolveProjectPaths(root)
   const defaultBoard = resolve(root, DEFAULT_BOARD_REL)
-  const inside = (target) => {
-    const rel = relative(root, target)
-    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
-  }
+  const inside = (target) => inspectPathContainment(root, target).inside
   const candidates = []
   if (paths.manifestBoard && paths.manifestBoard !== current && inside(paths.manifestBoard)) candidates.push(paths.manifestBoard)
   if (defaultBoard !== current && !candidates.includes(defaultBoard)) candidates.push(defaultBoard)
@@ -438,6 +470,10 @@ export function createBoardRoutes(config, runtime = {}) {
     const target = resolveBoardTarget(catalog, projectId ? { project: projectId } : { root }, false)
     if (!target.ok) {
       sendJson(response, target.status, { ok: false, code: target.code, message: target.message })
+      return
+    }
+    if (target.boardOutsideRoot === true || (!target.projectId && readBoard(target.root).code === 'manifest_path_outside_root')) {
+      sendJson(response, 422, { ok: false, code: 'manifest_path_outside_root', message: OUTSIDE_BOARD_MESSAGE, notices: target.notices })
       return
     }
 
@@ -490,10 +526,20 @@ export function createBoardRoutes(config, runtime = {}) {
     const binding = absRoot ? resolveBinding(absRoot, { docs: explicitDocs ? input.docs : undefined }) : null
     const docs = binding ? binding.docs : ''
     const docsSource = binding ? binding.docsSource : 'default'
-    const docsOk = isDir && docs !== '' && existsSync(docs)
+    let docsExists = false
+    let docsIsDir = false
+    if (isDir && docs !== '' && existsSync(docs)) {
+      docsExists = true
+      try { docsIsDir = statSync(docs).isDirectory() } catch { docsIsDir = false }
+    }
+    const docsOk = docsIsDir === true
     const scaffold = input?.scaffold !== false
+    const outsideCode = binding?.docsOutsideRoot === true ? 'docs_path_outside_root' : null
+    if (outsideCode) errors.push('文档目录越出项目根目录（含 junction / symlink 真实落点），已拒绝绑定与铺底')
+    if (isDir && docs !== '' && !outsideCode && docsExists && !docsIsDir) errors.push(`文档路径不是目录：${docs}`)
     // 允许铺底稿时，“目录不存在”不是错误而是待创建：UI 会显示将创建几份文档。
-    if (isDir && !docsOk && !scaffold) errors.push(`文档目录不存在：${docs}`)
+    if (isDir && docs !== '' && !outsideCode && !docsExists && !scaffold) errors.push(`文档目录不存在：${docs}`)
+    if (binding?.boardOutsideRoot === true && !outsideCode) errors.push('看板路径越出项目根目录（含 junction / symlink 真实落点）')
 
     const existing = catalog.normalized.projects
     if (absRoot && existing.some((p) => resolve(p.root) === absRoot)) errors.push('该路径已绑定')
@@ -503,21 +549,24 @@ export function createBoardRoutes(config, runtime = {}) {
     if (id && existing.some((p) => p.id === id)) errors.push(`项目 id 冲突：${id}`)
 
     let preview = null
-    if (docsOk) {
+    if (docsOk && binding && !binding.boardOutsideRoot) {
       const built = buildBoard(absRoot, { docs })
       preview = built.body
         ? { items: built.body.items.length, roles: built.docs.map((d) => d.role), skippedTables: built.skipped.length }
-        : { items: 0, error: built.error }
+        : { items: 0, error: built.error, code: built.errorCode ?? null }
     }
 
     return {
       ok: errors.length === 0,
+      ...(outsideCode ? { code: outsideCode } : {}),
       errors,
-      docsMissing: isDir && !docsOk,
+      docsMissing: isDir && docs !== '' && !outsideCode && !docsExists,
       scaffold,
       explicitDocs,
       docsSource,
-      project: errors.length === 0 ? { id, name, root: absRoot, docs, board: binding.board } : null,
+      project: errors.length === 0
+        ? { id, name, root: absRoot, docs, board: binding.board }
+        : null,
       preview
     }
   }
@@ -536,30 +585,49 @@ export function createBoardRoutes(config, runtime = {}) {
   const MAX_BODY_BYTES = 64 * 1024
 
   const readBody = (request) => new Promise((resolveBody) => {
+    const isPlain = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
     if (request && typeof request.on !== 'function') {
-      if (request.body && typeof request.body === 'object') resolveBody(request.body)
+      if (isPlain(request.body)) resolveBody(request.body)
       else resolveBody(null)
       return
     }
     const contentType = String(request?.headers?.['content-type'] ?? '')
-    if (!contentType.includes('application/json')) {
+    const essence = contentType.split(';', 1)[0].trim().toLowerCase()
+    if (essence !== 'application/json') {
       resolveBody({ __reject: 'bad_content_type' })
       return
     }
-    let raw = ''
+    const chunks = []
+    let total = 0
     let tooLarge = false
+    let settled = false
+    const settle = (value) => {
+      if (settled) return
+      settled = true
+      resolveBody(value)
+    }
     request.on('data', (chunk) => {
-      if (tooLarge) return
-      raw += chunk
-      if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) {
+      if (tooLarge || settled) return
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      total += buffer.length
+      if (total > MAX_BODY_BYTES) {
         tooLarge = true
-        raw = ''
+        chunks.length = 0
+        return
       }
+      chunks.push(buffer)
     })
     request.on('end', () => {
-      if (tooLarge) { resolveBody({ __reject: 'body_too_large' }); return }
-      try { resolveBody(JSON.parse(raw || '{}')) } catch { resolveBody(null) }
+      if (tooLarge) { settle({ __reject: 'body_too_large' }); return }
+      try {
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+        settle(isPlain(parsed) ? parsed : null)
+      } catch {
+        settle(null)
+      }
     })
+    request.on('error', () => settle(null))
+    request.on('aborted', () => settle(null))
   })
 
   /** 统一处理请求体拒绝：413 与 400 分开，避免把「太大」说成「格式错」。 */
@@ -591,52 +659,80 @@ export function createBoardRoutes(config, runtime = {}) {
     const result = validateBind(body)
     if (!result.ok) { sendJson(response, 422, result); return }
 
-    // 缺文档目录且允许铺底：先建 5 份基础台账（不覆盖已有），再按真实文件重算预览。
-    let scaffolded = []
-    if (result.docsMissing) {
-      const made = scaffoldDocs(result.project.root, { docs: result.project.docs, write: true })
-      scaffolded = made.created
-      // 不要在这里回填 docs：否则“用户没填 docs”会被重校验误判成显式，又把默认值写死。
-      const again = validateBind({ ...body, scaffold: false })
-      if (!again.ok) { sendJson(response, 422, { ok: false, errors: again.errors, scaffolded }); return }
-      result.preview = again.preview
-      // 铺底可能改变 docs 来源（例如清单目录刚被创建）：以重校验结论为准再落盘。
-      result.docsSource = again.docsSource
-    }
-
     const snippet = snippetFor(result.project)
     const file = registryPath(runtime)
-    const reg = readRegistry(file)
-    if (reg.error) {
-      sendJson(response, 500, { ok: false, code: 'registry_corrupt', message: reg.error, snippet })
+    // 整个「重查重复 → 必要时铺底 → 注册」在注册表锁内完成；损坏注册表在铺底前就失败。
+    const outcome = await updateRegistry(file, async (registryProjects) => {
+      const merged = mergeProjects(Array.isArray(base.projects) ? base.projects : [], registryProjects)
+      if (merged.some((p) => resolve(p.root) === resolve(result.project.root))) {
+        return { ok: false, status: 409, code: 'already_bound', message: '该路径已在注册表中', snippet }
+      }
+      let preview = result.preview
+      let docsSource = result.docsSource
+      let created = []
+      let createdPaths = []
+      if (result.docsMissing) {
+        let made
+        try {
+          made = scaffoldDocs(result.project.root, { docs: result.project.docs, write: true })
+        } catch (error) {
+          return {
+            ok: false,
+            status: error?.code === 'docs_path_outside_root' || error?.code === 'manifest_path_outside_root' ? 422 : 500,
+            code: error?.code || 'scaffold_failed',
+            message: String(error?.message ?? error),
+            snippet
+          }
+        }
+        created = made.created
+        createdPaths = made.createdPaths
+        const built = buildBoard(result.project.root, { docs: result.project.docs })
+        if (!built.body) {
+          for (const filePath of createdPaths.reverse()) { try { unlinkSync(filePath) } catch { /* 忽略 */ } }
+          return { ok: false, status: 422, code: built.errorCode || 'scaffold_failed', message: built.error || '铺底后仍无法派生看板', snippet }
+        }
+        preview = { items: built.body.items.length, roles: built.docs.map((d) => d.role), skippedTables: built.skipped.length }
+        // 不要在这里回填 docs：否则“用户没填 docs”会被误判成显式，又把默认值写死。
+      }
+      const entry = {
+        id: uniqueProjectId(merged, result.project.id),
+        name: result.project.name,
+        root: result.project.root
+      }
+      // 只有“显式来源”才落盘；manifest / 默认来源留给解析链读清单，避免把快照写死成第二源头。
+      if (docsSource === 'explicit') entry.docs = result.project.docs
+      return {
+        ok: true,
+        write: true,
+        projects: [...registryProjects, entry],
+        entry,
+        preview,
+        docsSource,
+        created,
+        onPersistError: async () => {
+          for (const filePath of [...createdPaths].reverse()) { try { unlinkSync(filePath) } catch { /* 忽略 */ } }
+        }
+      }
+    })
+    if (!outcome || outcome.ok !== true) {
+      sendJson(response, outcome?.status ?? 500, {
+        ok: false,
+        code: outcome?.code ?? 'persist_failed',
+        message: outcome?.message ?? '绑定失败',
+        snippet: outcome?.snippet ?? snippet
+      })
       return
     }
-    const merged = mergeProjects(Array.isArray(base.projects) ? base.projects : [], reg.projects)
-    if (merged.some((p) => resolve(p.root) === result.project.root)) {
-      sendJson(response, 409, { ok: false, code: 'already_bound', message: '该路径已在注册表中', snippet })
-      return
-    }
-    const entry = {
-      id: uniqueProjectId(merged, result.project.id),
-      name: result.project.name,
-      root: result.project.root
-    }
-    // 只有“显式来源”才落盘；manifest / 默认来源留给解析链读清单，避免把快照写死成第二源头。
-    if (result.docsSource === 'explicit') entry.docs = result.project.docs
-    try {
-      await writeRegistry(file, [...reg.projects, entry])
-    } catch (error) {
-      sendJson(response, 500, { ok: false, code: 'persist_failed', message: String(error?.message ?? error), snippet })
-      return
-    }
-    const after = catalog.projects().projects.find((p) => p.root === result.project.root)
+    const after = catalog.projects().projects.find((p) => resolve(p.root) === resolve(result.project.root))
+    const boardRead = readBoardFile(result.project.board)
     sendJson(response, 200, {
       ok: true,
       via: 'registry',
       registryPath: file,
-      project: { ...result.project, id: after ? after.id : entry.id },
-      preview: result.preview,
-      scaffolded
+      project: { ...result.project, id: after ? after.id : outcome.entry.id },
+      preview: outcome.preview,
+      scaffolded: outcome.created ?? [],
+      boardRev: boardRead.ok ? boardRead.board.rev : 0
     })
   }
 
@@ -662,6 +758,7 @@ export function createBoardRoutes(config, runtime = {}) {
       root: target.root,
       docs: target.docs,
       boardPath: target.boardPath,
+      ifRev: body.ifRev,
       actor: 'user',
       opId: body.opId
     })
@@ -732,24 +829,23 @@ export function createBoardRoutes(config, runtime = {}) {
       return
     }
     const file = registryPath(runtime)
-    const reg = readRegistry(file)
-    if (reg.error) {
-      sendJson(response, 500, { ok: false, code: 'registry_corrupt', message: reg.error })
-      return
-    }
-    const next = reg.projects.filter((entry) => {
-      if (targetId && entry.id === targetId) return false
-      if (absRoot && typeof entry.root === 'string' && resolve(entry.root) === absRoot) return false
-      return true
+    const outcome = await updateRegistry(file, (projects) => {
+      const next = projects.filter((entry) => {
+        if (targetId && entry.id === targetId) return false
+        if (absRoot && typeof entry.root === 'string' && resolve(entry.root) === absRoot) return false
+        return true
+      })
+      if (next.length === projects.length) {
+        return { ok: false, status: 404, code: 'unknown_project', message: `注册表中未找到该项目：${targetId || rawRoot}` }
+      }
+      return { ok: true, write: true, projects: next }
     })
-    if (next.length === reg.projects.length) {
-      sendJson(response, 404, { ok: false, code: 'unknown_project', message: `注册表中未找到该项目：${targetId || rawRoot}` })
-      return
-    }
-    try {
-      await writeRegistry(file, next)
-    } catch (error) {
-      sendJson(response, 500, { ok: false, code: 'persist_failed', message: String(error?.message ?? error) })
+    if (!outcome || outcome.ok !== true) {
+      sendJson(response, outcome?.status ?? 500, {
+        ok: false,
+        code: outcome?.code ?? 'persist_failed',
+        message: outcome?.message ?? '解绑失败'
+      })
       return
     }
     if (target) catalog.cache.delete(target.board)
@@ -780,7 +876,8 @@ export function boardRouteHandler(request, response) {
 }
 
 export function apply(ctx, config) {
-  const runtime = {}
+  // 主上下文从一开始就可供注册表解析 profileContext；webServer 只是可选传输层。
+  const runtime = { ctx }
   runtime.skills = inspectSkillsDir()
   if (!runtime.skills.ok) {
     // 装配期必须可见：技能缺失时 preset 照样装得上，用户只会在会话里发现技能用不了。
@@ -814,7 +911,7 @@ export function apply(ctx, config) {
           action: {
             type: 'string',
             enum: ['list', 'projects', 'move', 'patch', 'undo', 'import'],
-            description: 'projects 列出项目；list 读取摘要；move/patch/undo 修改 overlay（需传 ifRev）；import 从 docs 同步（保留 overlay）'
+            description: 'projects 列出项目；list 读取摘要；move/patch/undo 修改 overlay、import 从 docs 同步（四者均需传 ifRev，首次导入传 0）'
           },
           project: { type: 'string', description: '项目 id（在插件配置 projects[].id 或注册表里定义）' },
           workspace: { type: 'string', description: '项目根目录绝对路径（未配置项目时可直接指定）' },
@@ -829,7 +926,7 @@ export function apply(ctx, config) {
           },
           note: { type: 'string', description: '卡片 overlay 备注（传空字符串可清空）' },
           order: { type: 'number', description: '卡片 overlay 排序权重' },
-          ifRev: { type: 'integer', description: 'CAS 期望版本号（move/patch/undo 必填，防止覆盖并发修改）' },
+          ifRev: { type: 'integer', description: 'CAS 期望版本号（move/patch/undo/import 必填；首次导入传 0）' },
           targetRev: { type: 'integer', description: 'undo 可选：要求撤销指定 rev 的最近操作' },
           opId: { type: 'string', description: '可选幂等请求 id' }
         }
@@ -856,6 +953,15 @@ export function apply(ctx, config) {
               code: target.code,
               message: target.message,
               ...(target.hint ? { hint: target.hint } : {})
+            })
+          }
+          if (target.boardOutsideRoot === true) {
+            return losslessJson({
+              ok: false,
+              ...(target.projectId ? { projectId: target.projectId } : {}),
+              code: 'manifest_path_outside_root',
+              message: OUTSIDE_BOARD_MESSAGE,
+              notices: target.notices
             })
           }
           const read = target.projectId ? readBoardFile(target.boardPath) : readBoard(target.root)
@@ -928,6 +1034,7 @@ export function apply(ctx, config) {
               root: target.root,
               docs: target.docs,
               boardPath: target.boardPath,
+              ifRev: args.ifRev,
               actor: 'agent',
               opId: args.opId
             })
@@ -953,7 +1060,6 @@ export function apply(ctx, config) {
   })
 
   ctx.inject(['webServer'], (hostCtx) => {
-    runtime.ctx = hostCtx
     hostCtx.effect(() => {
       const disposers = []
       const mount = (path, handler) => {

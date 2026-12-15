@@ -11,10 +11,11 @@
  *   node scripts/import-board.mjs [--root <工作区根>] [--out <board.json>] [--check]
  * 退出码：0 成功/一致；1 --check 发现漂移；2 参数错误。
  */
-import { readFileSync, readdirSync, existsSync, mkdirSync, statSync, writeFileSync, renameSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { inspectPathContainment, isPathInside } from './path-guard.mjs'
 
 const FILE_ROLES = [
   { role: 'status', re: /_入口_项目状态看板\.md/ },
@@ -90,10 +91,10 @@ export function tableRole(header) {
   const h = header.map(deBold)
   const has = (k) => h.includes(k)
   if (has('阶段') && has('状态') && has('名称')) return 'stage'
-  if (h[0] === 'ID' && has('验收标准（可失败）') && has('状态')) return 'wbs'
-  if (h[0] === '#' && has('项') && (has('为什么需要人') || has('可能的复核方向'))) return 'decision'
+  if (has('ID') && has('验收标准（可失败）') && has('状态')) return 'wbs'
+  if (has('#') && has('项') && (has('为什么需要人') || has('可能的复核方向'))) return 'decision'
   if (has('ID') && has('严重度')) return 'issue'
-  if (h[0] === '#' && has('事项') && (has('工作量') || has('说明'))) return 'next'
+  if (has('#') && has('事项') && (has('工作量') || has('说明'))) return 'next'
   return null
 }
 
@@ -114,7 +115,44 @@ const DEFAULT_BOARD_REL = join('.dsh', 'project-board', 'board.json')
  */
 const manifestCache = new Map()
 
-/** 读清单并区分 missing / invalid（区分是 B1 的关键：静默回退默认正是双源入口）。 */
+const MANIFEST_ROLES = new Set(['status', 'wbs', 'decisions', 'issues', 'next'])
+const MANIFEST_KEYS = new Set(['schemaVersion', 'projectId', 'docsRoot', 'boardPath', 'tables', 'stageMap'])
+const plainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
+/** 清单结构校验：解析成功不等于结构合法；错类型不能拖到 buildBoard 才炸。 */
+export function validateManifest(value) {
+  if (!plainObject(value)) return { ok: false, error: '项目清单必须是 JSON 对象' }
+  if (value.schemaVersion !== 1) return { ok: false, error: '项目清单 schemaVersion 必须为 1' }
+  for (const key of Object.keys(value)) {
+    if (!MANIFEST_KEYS.has(key)) return { ok: false, error: `项目清单含未知字段：${key}` }
+  }
+  if (value.projectId !== undefined && typeof value.projectId !== 'string') return { ok: false, error: 'projectId 必须是字符串' }
+  for (const key of ['docsRoot', 'boardPath']) {
+    if (value[key] !== undefined && (typeof value[key] !== 'string' || !value[key].trim())) {
+      return { ok: false, error: `${key} 必须是非空字符串` }
+    }
+  }
+  if (value.tables !== undefined) {
+    if (!Array.isArray(value.tables) || value.tables.length === 0) return { ok: false, error: 'tables 必须是非空数组' }
+    for (let i = 0; i < value.tables.length; i += 1) {
+      const entry = value.tables[i]
+      if (!plainObject(entry) || !MANIFEST_ROLES.has(entry.role) || typeof entry.file !== 'string' || !entry.file.trim()) {
+        return { ok: false, error: `tables[${i}] 必须包含合法 role 与非空 file 字符串` }
+      }
+    }
+  }
+  if (value.stageMap !== undefined) {
+    if (!plainObject(value.stageMap)) return { ok: false, error: 'stageMap 必须是对象' }
+    for (const [key, mapped] of Object.entries(value.stageMap)) {
+      if (!key.trim() || typeof mapped !== 'string' || !mapped.trim()) {
+        return { ok: false, error: `stageMap.${key} 必须映射到非空节点 id` }
+      }
+    }
+  }
+  return { ok: true, error: null }
+}
+
+/** 读清单并区分 missing / ok / invalid；invalid 带上可读原因，绝不静默变成健康。 */
 function inspectManifest(root) {
   const absRoot = resolve(root)
   const file = join(absRoot, MANIFEST_REL)
@@ -126,15 +164,16 @@ function inspectManifest(root) {
   const hit = manifestCache.get(absRoot)
   if (hit && hit.stamp === stamp) return hit.value
 
-  let value = { state: 'missing', manifest: null }
+  let value = { state: 'missing', manifest: null, error: null }
   if (stamp !== 'missing') {
     try {
       const parsed = JSON.parse(readFileSync(file, 'utf8'))
-      value = parsed?.schemaVersion === 1
-        ? { state: 'ok', manifest: parsed }
-        : { state: 'invalid', manifest: null }
-    } catch {
-      value = { state: 'invalid', manifest: null }
+      const checked = validateManifest(parsed)
+      value = checked.ok
+        ? { state: 'ok', manifest: parsed, error: null }
+        : { state: 'invalid', manifest: null, error: checked.error }
+    } catch (error) {
+      value = { state: 'invalid', manifest: null, error: `清单不是合法 JSON：${String(error?.message ?? error)}` }
     }
   }
   manifestCache.set(absRoot, { stamp, value })
@@ -146,21 +185,12 @@ export function loadManifest(root) {
   return inspectManifest(root).manifest
 }
 
-/** 目标路径允许等于 root 本身（docsRoot "."），但不得越出 root。 */
-function isWithinRoot(root, target) {
-  const rel = relative(root, target)
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
-}
-
-/**
- * 清单里声明的路径：相对路径基于 root，绝对路径原样 resolve。
- * 只以“解析结果是否仍在 root 内”判定越界（绝对但在 root 内是合法的）。
- */
+/** 清单里声明的路径：相对路径基于 root，绝对路径原样 resolve；包含关系按真实路径判定。 */
 function declaredPathOf(raw, root) {
   if (typeof raw !== 'string' || !raw.trim()) return { path: null, unsafe: false }
   const value = raw.trim()
   const abs = isAbsolute(value) ? resolve(value) : resolve(root, value)
-  return { path: abs, unsafe: !isWithinRoot(root, abs) }
+  return { path: abs, unsafe: !isPathInside(root, abs) }
 }
 
 /**
@@ -174,9 +204,17 @@ function declaredPathOf(raw, root) {
  */
 export function resolveProjectPaths(root, options = {}) {
   const absRoot = resolve(root)
-  const inspected = options.manifest !== undefined
-    ? { state: options.manifest ? 'ok' : 'missing', manifest: options.manifest ?? null }
-    : inspectManifest(absRoot)
+  let inspected
+  if (options.manifest === undefined) {
+    inspected = inspectManifest(absRoot)
+  } else if (options.manifest === null) {
+    inspected = { state: 'missing', manifest: null, error: null }
+  } else {
+    const checked = validateManifest(options.manifest)
+    inspected = checked.ok
+      ? { state: 'ok', manifest: options.manifest, error: null }
+      : { state: 'invalid', manifest: null, error: checked.error }
+  }
   const manifest = inspected.manifest
 
   const docsArg = options.docs === undefined || options.docs === null ? '' : String(options.docs).trim()
@@ -234,8 +272,14 @@ export function resolveProjectPaths(root, options = {}) {
     docsSource = 'default'
   }
 
-  // 显式 board 优先；否则清单声明的 boardPath（即使越界也保留，写入由 boardOutsideRoot 拒绝）；最后默认。
+  // 显式 board 优先；否则清单声明的 boardPath（即使越界也保留，由 boardOutsideRoot 同时拒绝读写）；最后默认。
   const board = boardArg ? resolve(absRoot, boardArg) : (manifestBoard ?? defaultBoard)
+  const boardOutsideRoot = !inspectPathContainment(absRoot, board).inside
+  const docsOutsideRoot = !inspectPathContainment(absRoot, docs).inside
+
+  if (docsArg && docsOutsideRoot && notice?.code !== 'manifest_path_outside_root') {
+    notice = { code: 'docs_path_outside_root', message: '显式 docs 路径越出项目根目录，已拒绝读取、铺底与绑定' }
+  }
 
   return {
     root: absRoot,
@@ -244,14 +288,15 @@ export function resolveProjectPaths(root, options = {}) {
     docsRel: posix(relative(absRoot, docs)) || '.',
     boardRel: posix(relative(absRoot, board)) || '.',
     manifestState: inspected.state,
+    manifestError: inspected.error ?? null,
     docsSource,
     notice,
     manifestDocs,
     manifestBoard,
     manifestDocsSafe,
     manifestPathsSafe,
-    boardOutsideRoot: !isWithinRoot(absRoot, board),
-    docsOutsideRoot: !isWithinRoot(absRoot, docs)
+    boardOutsideRoot,
+    docsOutsideRoot
   }
 }
 
@@ -265,45 +310,97 @@ export function headerMatchesRole(role, header) {
   const h = header.map(deBold)
   const has = (k) => h.includes(k)
   if (role === 'status') return has('阶段') && has('状态') && has('名称')
-  if (role === 'wbs') return h[0] === 'ID' && has('验收标准（可失败）') && has('状态')
-  if (role === 'decisions') return h[0] === '#' && has('项')
+  if (role === 'wbs') return has('ID') && has('验收标准（可失败）') && has('状态')
+  if (role === 'decisions') return has('#') && has('项')
   if (role === 'issues') return has('ID') && has('严重度')
-  if (role === 'next') return h[0] === '#' && has('事项')
+  if (role === 'next') return has('#') && has('事项')
   return false
 }
 
 export function buildBoard(root, options = {}) {
-  const manifest = options.manifest === undefined ? loadManifest(root) : options.manifest
-  // docs 走同一解析规则（显式 > manifest > 默认），不再在派生入口复制第三份判断。
-  const docsDir = resolveProjectPaths(root, { docs: options.docs, manifest }).docs
-
+  const absRoot = resolve(root)
   const items = []
   const groups = new Map()
   const docs = []
   const skipped = []
   const warnings = []
 
+  let inspected
+  if (options.manifest === undefined) inspected = inspectManifest(absRoot)
+  else if (options.manifest === null) inspected = { state: 'missing', manifest: null, error: null }
+  else {
+    const checked = validateManifest(options.manifest)
+    inspected = checked.ok
+      ? { state: 'ok', manifest: options.manifest, error: null }
+      : { state: 'invalid', manifest: null, error: checked.error }
+  }
+  if (inspected.state === 'invalid') {
+    return {
+      body: null, skipped, warnings, docs,
+      error: `项目清单无效：${inspected.error || '结构不合法'}`,
+      errorCode: 'manifest_invalid'
+    }
+  }
+  const manifest = inspected.manifest
+  const paths = resolveProjectPaths(absRoot, { docs: options.docs, manifest })
+  const docsDir = paths.docs
+  if (paths.docsOutsideRoot) {
+    return { body: null, skipped, warnings, docs, error: 'docs 路径越出项目根目录，拒绝读取', errorCode: 'docs_path_outside_root' }
+  }
   if (!existsSync(docsDir)) {
-    return { body: null, skipped, warnings, docs, error: `docs 目录不存在：${docsDir}` }
+    return { body: null, skipped, warnings, docs, error: `docs 目录不存在：${docsDir}`, errorCode: 'no_docs' }
+  }
+  try {
+    if (!statSync(docsDir).isDirectory()) {
+      return { body: null, skipped, warnings, docs, error: `docs 路径不是目录：${docsDir}`, errorCode: 'no_docs' }
+    }
+  } catch (error) {
+    return { body: null, skipped, warnings, docs, error: `无法读取 docs 目录：${String(error?.message ?? error)}`, errorCode: 'no_docs' }
   }
 
-  const files = manifest?.tables
-    ? [...new Set(manifest.tables.map((t) => t.file).filter(Boolean))].map((f) => f.split(/[\\/]/).pop())
-    : readdirSync(docsDir).filter((f) => f.endsWith('.md')).sort()
+  const files = []
   const forcedRoles = new Map()
   if (manifest?.tables) {
     for (const t of manifest.tables) {
-      if (!t?.file || !t?.role) continue
-      forcedRoles.set(String(t.file).split(/[\\/]/).pop(), t.role)
+      const rawFile = t.file.trim()
+      const candidate = resolve(docsDir, rawFile)
+      const safe = !isAbsolute(rawFile)
+        && inspectPathContainment(docsDir, candidate).inside
+        && inspectPathContainment(absRoot, candidate).inside
+      if (!safe) {
+        warnings.push(`清单列出的文件路径越出文档目录：${t.file}`)
+        continue
+      }
+      const relKey = posix(relative(docsDir, candidate))
+      if (!forcedRoles.has(relKey)) {
+        forcedRoles.set(relKey, t.role)
+        files.push(relKey)
+      }
     }
+  } else {
+    for (const entry of readdirSync(docsDir, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith('.md')) files.push(entry.name)
+    }
+    files.sort()
   }
 
   for (const f of files) {
-    const abs = join(docsDir, f)
+    const abs = resolve(docsDir, f)
+    if (!inspectPathContainment(docsDir, abs).inside || !inspectPathContainment(absRoot, abs).inside) {
+      warnings.push(`跳过越出文档目录的文件：${f}`)
+      continue
+    }
     if (!existsSync(abs)) { warnings.push(`清单列出的文件不存在：${f}`); continue }
-    const text = readFileSync(abs, 'utf8')
+    let fileStat
+    try { fileStat = statSync(abs) } catch { warnings.push(`清单列出的文件不存在：${f}`); continue }
+    if (!fileStat.isFile()) { warnings.push(`清单列出的路径不是文件：${f}`); continue }
+    let text
+    try { text = readFileSync(abs, 'utf8') } catch (error) {
+      warnings.push(`无法读取文件：${f}（${String(error?.message ?? error)}）`)
+      continue
+    }
     const docSha = sha(text)
-    const docPath = posix(relative(root, abs))
+    const docPath = posix(relative(absRoot, abs))
     docs.push({ role: forcedRoles.get(f) ?? roleOf(f) ?? 'unmapped', path: docPath, sha: docSha })
 
     for (const t of tables(text)) {
@@ -315,23 +412,37 @@ export function buildBoard(root, options = {}) {
         if (t.rows.length >= 2) skipped.push({ file: f, line: t.line, forced: forced ?? null })
         continue
       }
+      const headers = t.header.map(deBold)
+      const columns = new Map()
+      headers.forEach((name, index) => { if (!columns.has(name)) columns.set(name, index) })
       for (const row of t.rows) {
         const c = row.cells.map(deBold)
         if (struck(row.cells[0]) || struck(row.cells[1])) continue
+        const cell = (name) => {
+          const index = columns.get(name)
+          return index === undefined ? '' : (c[index] ?? '')
+        }
 
         let id = null; let kind = tr; let title = ''; let status = 'unknown'; let lane = null; const extra = {}
 
         if (tr === 'stage') {
-          const gate = row.cells[0].match(/门禁\s*(\d+)/)
-          const n = (row.cells[0].match(/(\d+)/) || [])[1]
+          const stageCell = cell('阶段')
+          const gate = stageCell.match(/门禁\s*(\d+)/)
+          const n = (stageCell.match(/(\d+)/) || [])[1]
+          if (!gate && !n) { warnings.push(`${docPath}:${row.line} 阶段无稳定编号`); continue }
           kind = gate ? 'gate' : 'stage'
           id = gate ? `GATE-${gate[1]}` : `STAGE-${n}`
-          title = c[1]; status = statusOf(row.cells[2])
-          extra.note = c[4] || ''
+          title = cell('名称'); status = statusOf(cell('状态'))
+          extra.note = cell('关键说明') || cell('说明') || ''
         } else if (tr === 'wbs') {
-          const line = (/^(FE|BE|CONN)/.exec(c[0]) || [])[1] || c[1]
-          id = c[0]; title = c[2]; status = statusOf(row.cells[5])
-          extra.area = c[1]; extra.criteria = c[3]; extra.evidence = c[4]
+          id = cell('ID')
+          title = cell('功能点') || cell('验收标准（可失败）') || id
+          status = statusOf(cell('状态'))
+          const area = cell('区域')
+          const line = (/^(FE|BE|CONN)/.exec(id) || [])[1] || area || '未分组'
+          extra.area = area
+          extra.criteria = cell('验收标准（可失败）')
+          extra.evidence = cell('证据')
           if (!groups.has(line)) groups.set(line, { id: line, total: 0, done: 0, partial: 0, missing: 0 })
           const g = groups.get(line)
           g.total += 1
@@ -339,24 +450,33 @@ export function buildBoard(root, options = {}) {
           else if (status === 'partial') g.partial += 1
           else if (status === 'missing') g.missing += 1
         } else if (tr === 'decision') {
-          const human = t.header.map(deBold).includes('为什么需要人')
-          id = c[0]; kind = human ? 'decision' : 'task'; title = c[1]
-          extra.why = c[2]; extra.related = c[3] || ''
+          const human = headers.includes('为什么需要人')
+          id = cell('#'); kind = human ? 'decision' : 'task'; title = cell('项')
+          extra.why = human ? cell('为什么需要人') : cell('可能的复核方向')
+          extra.related = cell('关联')
         } else if (tr === 'issue') {
-          id = c[0]; title = c[1]; extra.severity = row.cells[3]; extra.evidence = c[4] || ''
+          id = cell('ID')
+          title = cell('限制') || cell('问题') || cell('标题') || cell('项') || id
+          status = cell('状态') ? statusOf(cell('状态')) : 'unknown'
+          extra.severity = cell('严重度')
+          extra.evidence = cell('证据 / 现状') || cell('证据') || cell('现状')
         } else if (tr === 'next') {
-          id = c[0]; title = c[1]; status = statusOf(row.cells[2] || row.cells[3] || '')
-          extra.cost = t.header.map(deBold).includes('工作量') ? c[2] : ''
+          id = cell('#'); title = cell('事项')
+          const workload = cell('工作量')
+          status = statusOf(cell('状态') || workload || cell('说明') || '')
+          extra.cost = workload
         }
 
         if (!id) { warnings.push(`${docPath}:${row.line} 无稳定 ID`); continue }
-        if (!title) title = c[1] || id
+        if (!title) title = id
         if (!lane) lane = LANE_BY[`${kind}:${status}`] || 'todo'
-        // 阶段归属只认清单：前缀（FE/A/B/P）或完整 id 命中才写，没命中就不写——不猜。
-        const stage = manifest?.stageMap
-          ? (manifest.stageMap[id] ?? manifest.stageMap[String(id).split('-')[0]] ?? undefined)
-          : undefined
-        if (stage) extra.stage = String(stage)
+        // 阶段归属只认清单：完整 id 或前缀命中才写，没命中就不写——不猜。
+        if (manifest?.stageMap) {
+          const mapped = Object.hasOwn(manifest.stageMap, id)
+            ? manifest.stageMap[id]
+            : manifest.stageMap[String(id).split('-')[0]]
+          if (typeof mapped === 'string' && mapped.trim()) extra.stage = mapped.trim()
+        }
         items.push({
           id, kind, title: title.trim(), anchor: { doc: docPath, line: row.line, sha: docSha },
           derived: { status, lane, ...extra }
@@ -368,20 +488,20 @@ export function buildBoard(root, options = {}) {
   items.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const body = {
     schemaVersion: 1,
-    project: { root: posix(resolve(root)) },
+    project: { root: posix(absRoot) },
     source: { sha: sha(docs.map((d) => `${d.role}:${d.sha}`).join('|')), docs },
     items,
     groups: [...groups.values()].sort((a, b) => (a.id < b.id ? -1 : 1))
   }
-  return { body, skipped, warnings, docs, error: null }
+  return { body, skipped, warnings, docs, error: null, errorCode: null }
 }
 
 /** 把 overlay 原样贴回新主体：优先按 (kind, id) 索引（避免同 id 跨表串写），缺 kind 时回退按 id。 */
 export function mergeOverlay(body, previous) {
   const byKindId = new Map()
   const byId = new Map()
-  for (const it of previous?.items ?? []) {
-    if (!it?.overlay) continue
+  for (const it of Array.isArray(previous?.items) ? previous.items : []) {
+    if (!it || typeof it !== 'object' || !it.overlay) continue
     if (it.kind) byKindId.set(`${it.kind}:${it.id}`, it.overlay)
     else byId.set(it.id, it.overlay)
   }
@@ -468,14 +588,15 @@ async function main(argv) {
   if (!args.out) args.out = paths.board
 
   if (args.check) {
-    const prevText = existsSync(args.out) ? readFileSync(args.out, 'utf8') : null
-    let prev = null
-    if (prevText) { try { prev = JSON.parse(prevText) } catch { prev = null } }
+    if (!existsSync(args.out)) { console.error(`✘ 没有可对照的 ${args.out}；先跑一次导入`); return 1 }
+    const { readBoardStrict } = await import('./board-store.mjs')
+    const previous = readBoardStrict(args.out)
+    if (!previous.ok) { console.error(`✘ 现有看板不可读：${previous.message}`); return 1 }
+    const prev = previous.board
     const merged = mergeOverlay(built.body, prev)
     const unchanged = sameBody(merged.body, bodyOf(prev))
-    if (!prevText) { console.error(`✘ 没有可对照的 ${args.out}；先跑一次导入`); return 1 }
     if (unchanged) { console.log(`✔ board.json 与 docs 一致（${merged.body.items.length} 条）`); return 0 }
-    const prevIds = new Set((prev?.items ?? []).map((i) => i.id))
+    const prevIds = new Set((prev.items ?? []).map((i) => i.id))
     const nextIds = new Set(merged.body.items.map((i) => i.id))
     const added = [...nextIds].filter((id) => !prevIds.has(id)).slice(0, 8)
     const removed = [...prevIds].filter((id) => !nextIds.has(id)).slice(0, 8)
@@ -486,39 +607,35 @@ async function main(argv) {
     return 1
   }
 
-  // 与 3.1.0 Host/UI 写通道共用同一把 .board.lock 与原子写盘（动态导入避免 ESM 静态环）。
-  const { atomicWriteJson, withBoardLock } = await import('./board-store.mjs')
-  const outcome = await withBoardLock(args.out, async () => {
-    const prevText = existsSync(args.out) ? readFileSync(args.out, 'utf8') : null
-    let prev = null
-    if (prevText) { try { prev = JSON.parse(prevText) } catch { prev = null } }
-
-    const merged = mergeOverlay(built.body, prev)
-    if (sameBody(merged.body, bodyOf(prev))) {
-      console.log(`= no-op：内容未变，不写盘（${merged.body.items.length} 条，rev ${prev?.rev ?? 0}）`)
-      return 0
-    }
-
-    const rev = (prev?.rev ?? 0) + 1
-    const journal = Array.isArray(prev?.journal) ? prev.journal.slice(-49) : []
-    journal.push({ rev, op: 'import', at: new Date().toISOString(), items: merged.body.items.length })
-    const next = { ...merged.body, rev, journal }
-
-    const written = await atomicWriteJson(args.out, next)
-    if (!written.ok) {
-      console.error(written.message)
-      return 1
-    }
-
-    console.log(`✔ 已写入 ${args.out}（rev ${rev}，${next.items.length} 条，overlay 保留 ${next.items.filter((i) => i.overlay).length} 条）`)
-    if (merged.dropped.length) console.log(`  overlay 丢弃 ${merged.dropped.length} 条（对应卡已不存在）：${merged.dropped.slice(0, 5).join(', ')}`)
-    if (built.skipped.length) console.log(`  跳过 ${built.skipped.length} 张认不出的表（不猜）`)
-    return 0
+  // CLI 不再自己写盘：与 Host/UI 共用 importIntoBoard（严格读、锁内派生、CAS、历史快照与原子写）。
+  const { importIntoBoard, readBoardStrict } = await import('./board-store.mjs')
+  let ifRev = 0
+  if (existsSync(args.out)) {
+    const previous = readBoardStrict(args.out)
+    if (!previous.ok) { console.error(`✘ 现有看板不可读，拒绝覆盖：${previous.message}`); return 1 }
+    ifRev = previous.board.rev
+  }
+  const outcome = await importIntoBoard({
+    root: args.root,
+    docs: args.docs ?? undefined,
+    boardPath: args.out,
+    ifRev,
+    actor: 'cli'
   })
-
-  if (typeof outcome === 'number') return outcome
-  console.error(outcome?.message || '导入加锁失败')
-  return 1
+  if (!outcome.ok) {
+    console.error(outcome.message || '导入失败')
+    return 1
+  }
+  if (outcome.noop) {
+    if (outcome.idempotent) console.log(`= no-op：幂等重放，不写盘（${outcome.items} 条，rev ${outcome.rev}）`)
+    else console.log(`= no-op：内容未变，不写盘（${outcome.items} 条，rev ${outcome.rev}）`)
+    return 0
+  }
+  console.log(`✔ 已写入 ${args.out}（rev ${outcome.rev}，${outcome.items} 条，overlay 保留 ${(outcome.board?.items ?? []).filter((i) => i.overlay).length} 条）`)
+  if (outcome.dropped?.length) console.log(`  overlay 丢弃 ${outcome.dropped.length} 条（对应卡已不存在）：${outcome.dropped.slice(0, 5).join(', ')}`)
+  if (outcome.warnings?.length) console.log(`  ${outcome.warnings.join('；')}`)
+  if (outcome.skipped?.length) console.log(`  跳过 ${outcome.skipped.length} 张认不出的表（不猜）`)
+  return 0
 }
 
 const invoked = fileURLToPath(import.meta.url)

@@ -1,60 +1,76 @@
 # 升级与迁移指南（MIGRATION）
 
-本文说明如何从 `2.x` 升级到 `3.0.x`，以及各版本的环境要求与回滚方式。如需回溯 `1.x → 2.0` 的早期变更，请看文末的历史说明。
+本文说明当前升级路径、环境要求与回滚方式。当前仓库版本为 **3.9.0（候选版，未发布）**。
 
 ---
 
-## 1. 环境要求
+## 1. 环境要求与版本状态（截至 2026-12-15）
 
-以包内 `package.json` 的 `engines` 为准，当前 `3.x` 要求：
-
-- **DSH 版本**：`>=0.2.3-alpha.3 <0.4.0-0`（已校验运行时：`0.3.0-rc.1`）
-  - `3.0.0` 的侧栏看板依赖 `0.2.3` 新增的 `sidebar.panellist` 槽位，`0.2.2` 及更早版本装不上或无法显示看板，请继续使用 `2.1.3`。
-  - `3.2.0` 起下界抬到 `0.2.3-alpha.3`：在 `0.2.3-alpha.2` 上安装会被版本门禁拒绝（`incompatible-version`），请先升级 DSH 再装本包。
-  - `3.3.0` 起上限放到 `<0.4.0-0`：`0.3.0-rc.1` 已实测，`0.3` 全线（含 `0.3.0` 正式版）可装；`0.4.0` 及其预发布版本仍被拒绝，升级到新大版本前需重新验证。
-- **Node.js 版本**：`^24.22.3 || >=26.13.1`（`24.x` 需 `24.22.3+`，`26.x` 需 `26.13.1+`；低于要求时 DSH 与 `npm` 会拒绝启动或安装）。
+- **DSH 版本**：`>=0.2.3-alpha.3 <0.4.0-0`（**已校验运行时：`0.3.0-rc.2`**，Node `24.22.3`）
+  - `0.2.3-alpha.2` 及更早低于下界，`0.4.0` 及预发布高于上界，会被版本门禁拒绝。
+  - 区间是准入范围，不等于区间内每个版本都通过实机验证；rc.1 的旧证据保留为历史。
+- **Node.js 版本**：`^24.22.3 || >=26.13.1`
+- **npm 实际状态**：`latest = 3.3.1`、`legacy = 2.1.2`。3.8.0 只有 GitHub tag/Release 附件；3.9.0 尚未发布到 npm，也未创建新 tag。**不要用不带版本号的 npm 命令来安装 3.9.0**——那会解析到 3.3.1。
 
 ---
 
-## 2. 从 2.x 升级到 3.0.x
+## 2. 升级到 3.9.0（从已发布的 3.3.1 或本地 3.8.0）
 
-1. **先卸旧包，再装新包**：包名与 preset id 未变，同一 profile 不能同时装两个版本。请在 Plugins 面板先移除旧版，再安装 `3.0.x` 目录。
-2. **新开一个会话**：`3.0.0` 新增了 `project_board` 只读工具，`3.0.1` 新增了输入框快捷入口；已打开的旧会话不会热切换，需新开会话才能使用。
-3. **生成看板数据（可选）**：如需在侧栏看项目看板，在工作区执行：
-   ```bash
-   node scripts/import-board.mjs --root <工作区绝对路径>
-   ```
-   如需在 CI 中检查文档与看板是否同步，可加 `--check` 参数。
+### 2.1 升级前
 
-> **当前发布说明**：`3.0.0` / `3.0.1` / `3.1.0` / `3.2.0` 均已发布到 npm（当前 `latest = 3.2.0`，`legacy = 2.1.2`）；`3.2.0` 含 DSH `0.2.3-alpha.3` 适配（技能自检 / 工具 `guidance` / 预设预算）与「技能调用行」文案统一，tag `v3.2.0` 与 GitHub release 同日发布。
+1. **备份项目看板**：复制目标项目的 `.dsh/project-board/board.json`（以及同目录 `.board.history/`）。其中含人工 `overlay`、备注、`rev` 与 `journal`，不是可随手删除的纯缓存；只删 `derived/source` 无法重建这些人工调整。
+2. 可选备份 `<profile>/plugin-data/yitian951012.dsh-project-dev-flow/projects.json`（面板绑定的项目注册表）。
+3. 确认 DSH 为 `0.3.0-rc.2`（`dsh --version`）与 Node 满足要求。
+4. 若项目使用自定义 `manifest.json`，确认 `schemaVersion:1`、`tables` 为对象数组、`stageMap` 的值为非空字符串；结构错误会在升级后明确报 `manifest_invalid`。
 
-## 关于 3.1.0（看板写通道）
+### 2.2 安装
 
-1. **新增能力**：看板界面支持拖拽与快捷调整列位、备注编辑、6 秒撤销及「同步文档」；`project_board` 工具新增 `move / patch / undo / import`（带 `ifRev` 乐观锁与 Agent 禁置 `done` 守卫）。
-2. **修复 `/project-board/import`**：重新导入时不再重置 `rev` 或覆盖既有 `overlay` 与 `journal`。
-3. **升级方式**：直接先卸旧包再装 `3.1.0` 目录，新开会话即可使用；既有 `.dsh/project-board/board.json` 完全兼容。
-4. **manifest 项目升级后请重跑一次导入**：`node scripts/import-board.mjs --root <项目绝对路径>`。旧版可能把看板写在默认 `.dsh/project-board/board.json`；新版所有入口（project / workspace / CLI / 工具）统一按 `manifest.json` 的 `docsRoot` / `boardPath` 解析，**默认路径那份可能成为孤儿文件**。`GET /project-board/board` 的 `drift.orphanBoard` 会给出候选 `{ path, rev }`，确认其中没有需要保留的 `overlay` 后，再手动删除旧文件；绑定只登记项目根，文档目录默认不落盘，读取时按清单解析。
+- **本仓库候选验证**：在 DSH Plugins 面板用本地目录安装指向本包目录，或在一次性隔离 profile 运行 `npm run smoke:profile`。
+- **未来从 npm 发布后**：使用精确版本 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow@3.9.0`；发布前该版本不存在。
+- 升级后**新开一个会话**，让 rc.2 客户端 slot 注册与 preset 使用新代码。
+
+### 2.3 3.9.0 行为变化（需要调用方同步）
+
+1. **导入强制 CAS**：`project_board` 与 HTTP `/project-board/import` 必须带 `ifRev`，首次导入传 `0`；过期返回 `409 conflict`。界面会自动携带；直接调用 API/脚本的集成方需更新。
+2. **Agent `undo` 守卫**：Agent 通过 `undo` 得到 `done` 的请求返回 `403 forbidden_done`；人工操作不变。
+3. **幂等冲突显式化**：同 `opId` 但目标/动作/内容不同返回 `409 idempotency_conflict`，不再误报成功；真正重放仍是幂等成功。
+4. **严格 board 契约**：`readBoardStrict` 与所有读写入口校验 `schema v1` 的字段类型（`rev` 非负整数、`items` 不可为 null、`derived.status` 等）。旧版非法/残缺 board 会返回 `schema_error`，不会被导入器当作空看板覆盖；应先从备份修复或人工确认后重建。规范生成的旧 board 仍兼容。
+5. **真实路径边界**：`docs`、`board`、清单路径经 canonical realpath 校验；越界 board 读写均 `422 manifest_path_outside_root`；显式越界 docs 拒绝校验/绑定/铺底。旧版依赖项目外 docs/board 的配置需迁回项目根内。
+6. **清单结构失败分级**：结构错误的 manifest 标为 `invalid`；导入返回 `422 manifest_invalid`，不会抛裸 `TypeError`，也不会静默按健康处理。`tables[].file` 现在正确支持 `docsRoot` 下的子目录相对路径。
+7. **CLI 与锁**：`import-board.mjs` 统一走存储层，成功后保存写前快照；`.board.lock` 由单文件改为带 owner.json/心跳的目录锁，存活写者不被抢占。文件锁目录在正常退出后移除。
+8. **rc.2 客户端**：四个入口都通过 `slots.inject` 声明感知注册；`startSession` 返回 `void` 时面板乐观收起，异步失败由宿主 Workspace notice 提示；`adjudicating` 阶段自动收起；多工作区无显式绑定时按当前查看会话所属 Workspace 回退，不读取不存在的 `activeWorkspaceId`；`profileContext` 独立于 webServer。
+
+### 2.4 升级后核对（维护者侧，插件包根目录）
+
+```bash
+dsh --version
+node scripts/verify.mjs
+node scripts/smoke-profile.mjs
+node scripts/doctor.mjs --root <目标项目绝对路径>
+```
+
+真机还需人工目视：模式选择器出现「项目开发流程」、侧栏「项目看板」、输入框快捷面板、详情页标签、rc.2 下新建会话与导入/移动/撤销。当前 3.9.0 证据覆盖包校验、自动化契约与隔离装配；真实 GUI 目视与真实模型路由仍属待验收项，见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.md`。
 
 ---
 
-## 3. 升级后快速核对
+## 3. 回滚方式
 
-1. 新建会话时，模式选择器中出现 **「项目开发流程」** 且可选中。
-2. 输入框左侧工具行出现流程图标（`3.0.1`），点击可展开「新建流程会话」与 5 个阶段技能面板。
-3. 侧栏出现 **「项目看板」** 入口（`3.0.0`），可正常查看或绑定项目。
-4. 在插件目录运行 `node scripts/section.mjs design-and-invariants 2 3` 能正常输出方法文档的 §2–§3。
-5. 需要验证完整包状态时，可运行 `npm run verify` 或 `npm run smoke:profile`。
+回滚前先备份项目看板与 profile 注册表。插件版本回退不会回滚项目里已写入的 `overlay`、注册表绑定或新生成的文档。
+
+- **回滚到 npm 当前已发布的 3.3.1**（注意：3.3.1 不含 3.9.0 修复）：
+  1. 在 Plugins 面板卸载当前本地/新版本。
+  2. 精确安装 `@yitian951012/dsh-project-dev-flow@3.3.1`，或安装已留存的 3.8.0 tgz 附件。
+- **回滚到 2.1.3**：命令必须带版本号：`dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow@2.1.3`；不要省略 `@2.1.3`。
+- 回滚到旧版后新开一个会话。3.9.0 生成的规范 `board.json` 保持 schema v1；旧版是否能读取新字段（如 `derived.note` / `role:unmapped`）取决于该旧版实现，出现问题先从备份恢复 board 再导入。
 
 ---
 
-## 4. 回滚方式
+## 4. 从 2.x 升级到 3.x 的旧说明（保留）
 
-如需退回 `2.1.3`：
-
-1. 在 Plugins 面板卸载当前版本。
-2. 重新安装 `2.1.3`（例如 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow`）。
-
-**关于已修改的项目文件**：安装、卸载和回滚插件本身不会改动你的项目代码或文档；但运行期间 Agent 经你确认后写入的决策记录、文档或 `.dsh/project-board/board.json` 会保留在工作区中，回滚不会撤销这些文件。`board.json` 只是派生缓存，随时可以安全删除或重新生成。
+1. 先卸旧包再装新包；同一 profile 不能同时装两个版本。包名自 2.0.2 起为 `@yitian951012/dsh-project-dev-flow`。
+2. `3.0.0` 依赖 `sidebar.panellist`；`3.1.0` 起看板写通道只改 `overlay`；`3.3.0` 起支持 DSH 0.3 线。升级后必须新开会话。
+3. 自定义 `manifest.json` 项目升级后重跑导入，确认实际 board 路径；旧默认路径文件若成为孤儿，先检查其中是否有需保留的 `overlay`，备份确认后再手动清理，**不要直接删除**。
+4. 看板数据生成命令在插件包根目录运行，`--root` 指向目标项目。
 
 ---
 
@@ -73,8 +89,8 @@
 ### 2.1.x 各补丁要点
 
 - **2.1.0**：精简人格段；方法文档改为通过 `scripts/section.mjs` 按节读取；默认禁用 `tool-schedule`。
-- **2.1.1**：锁定开发依赖 `yaml@2.9.1`；补充 `verify`、`smoke:profile`、`evidence`、`metrics` 脚本；去掉不生效的宿主工具禁用声明。
+- **2.1.1**：锁定开发依赖 `yaml@2.9.1`；补充 `verify`、`smoke:profile`、`evidence`、`metrics` 脚本。
 - **2.1.2**：引入 `engines.node` 声明。
-- **2.1.3**：将 `engines.node` 收紧为 `^24.22.3 || >=26.13.1`，修正文档与版本边界说明（当前 npm `latest` 版本）。
+- **2.1.3**：将 `engines.node` 收紧为 `^24.22.3 || >=26.13.1`，修正文档与版本边界说明。
 
 </details>

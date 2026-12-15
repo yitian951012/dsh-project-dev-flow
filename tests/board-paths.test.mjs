@@ -181,7 +181,7 @@ test('docsRoot 自定义：drift 用 manifest 文档目录，改 docs 前后都�
   const routes = createBoardRoutes({ projects: [{ id: 'p1', root }] })
 
   const imported = fakeRes()
-  await routes.importHandler({ body: { project: 'p1' } }, imported)
+  await routes.importHandler({ body: { project: 'p1', ifRev: 1 } }, imported)
   assert.equal(imported.status, 200, imported.body)
 
   const before = fakeRes()
@@ -317,7 +317,7 @@ test('e2e：不预置 board 的 manifest 项目：bind→import→move 始终只
   assert.equal(routes.catalog.find(entryId).board, outBoard, '绑定后 catalog 必须指向 manifest.boardPath')
 
   const imported = fakeRes()
-  await routes.importHandler({ body: { project: entryId } }, imported)
+  await routes.importHandler({ body: { project: entryId, ifRev: 0 } }, imported)
   assert.equal(imported.status, 200, imported.body)
   assert.equal(existsSync(outBoard), true)
   assert.equal(existsSync(defaultBoard), false, '导入不得同时生成默认路径')
@@ -535,7 +535,7 @@ test('工具写分支与 HTTP 同一守卫；list 带 notices', async () => {
   assert.equal(registered, null)
 })
 
-test('清单路径越界：读给 notice，写路由拒绝，CLI 报错', async () => {
+test('清单路径越界：读写都拒绝并给 notice，CLI 报错', async () => {
   const root = mkdtempSync(join(tmpdir(), 'pb-unsafe-'))
   mkdirSync(join(root, 'docs'), { recursive: true })
   mkdirSync(join(root, '.dsh', 'project-board'), { recursive: true })
@@ -551,7 +551,8 @@ test('清单路径越界：读给 notice，写路由拒绝，CLI 报错', async 
   const board = fakeRes()
   routes.boardHandler({ url: '/project-board/board?project=p1' }, board)
   const body = JSON.parse(board.body)
-  assert.equal(board.status, 404, '不得读取项目外的 board')
+  assert.equal(board.status, 422, '不得读取项目外的 board')
+  assert.equal(body.code, 'manifest_path_outside_root')
   assert.ok(body.notices.some((n) => n.code === 'manifest_path_outside_root'), '读路径必须给路径越界 notice')
 
   const move = fakeRes()

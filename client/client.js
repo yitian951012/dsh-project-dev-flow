@@ -13,8 +13,9 @@ window.__ModuleLoader__.load({
     // 槽位注册体检：宿主改了槽位名时不能静默消失（3.4.1）。模块级——注册发生在首帧渲染之前。
     const SLOT_HEALTH = { failed: [] }
 
-    // 选择器身份必须稳定：每次渲染新建 (s)=>s 会击穿宿主快照缓存（useSyncExternalStore 契约）。
-    const SELECT_SNAPSHOT = (snapshot) => snapshot
+    // 选择器身份必须稳定：每次渲染新建箭头函数会击穿宿主快照缓存（useSyncExternalStore 契约）。
+    const SELECT_WORKSPACE_ITEMS = (snapshot) => (snapshot && typeof snapshot === 'object' ? (snapshot.items || snapshot.workspaces || null) : null)
+    const SELECT_SESSIONS_BY_ID = (snapshot) => (snapshot && typeof snapshot === 'object' ? (snapshot.byId || null) : null)
 
     /* ------------------------------------------------------------------ *
      * 安全取值：面板任何一条数据都可能残缺，取值一律不抛。
@@ -46,15 +47,26 @@ window.__ModuleLoader__.load({
 
     const pathOf = (workspace) => text(workspace && (workspace.path || workspace.dir || workspace.root))
 
-    function pickWorkspace(snapshot) {
-      if (!snapshot || typeof snapshot !== 'object') return null
-      const list = arr(snapshot.workspaces || snapshot.items)
-      const activeId = snapshot.activeWorkspaceId || snapshot.activeId || snapshot.active
-      if (activeId) {
-        const hit = list.find((w) => w && (w.workspaceId === activeId || w.id === activeId))
-        if (hit) return hit
+    /**
+     * rc.2 的 WorkspaceSnapshot 没有 activeWorkspace 字段；当前工作区只能由“正被主视图查看的
+     * Session → 所属 Workspace”推导。没有 viewed session 时仅在单工作区下无歧义回退；
+     * 多工作区且无法判定时返回 null，不猜 items[0]，UI 继续依赖显式绑定。
+     */
+    function pickWorkspace(snapshot, sessionsById) {
+      const list = Array.isArray(snapshot)
+        ? arr(snapshot)
+        : (snapshot && typeof snapshot === 'object' ? arr(snapshot.items || snapshot.workspaces) : [])
+      if (list.length === 0) return null
+      const byId = sessionsById && typeof sessionsById === 'object'
+        ? (sessionsById.byId && typeof sessionsById.byId === 'object' ? sessionsById.byId : sessionsById)
+        : {}
+      const rows = Object.values(byId).filter((row) => row && typeof row === 'object')
+      const viewed = rows.find((row) => num(row.retainedBy && row.retainedBy.mainView) > 0)
+      if (viewed) {
+        const sid = text(viewed.id) || text(viewed.sessionId)
+        return list.find((item) => item && arr(item.sessionIds).includes(sid)) || null
       }
-      return list.length === 1 ? list[0] : null
+      return rows.length === 0 && list.length === 1 ? list[0] : null
     }
 
     /* ------------------------------------------------------------------ *
@@ -845,7 +857,7 @@ window.__ModuleLoader__.load({
         lines.push(line('pending', 'pbp-mute', '·', '尚未校验。'))
       }
       if (text(input.message)) lines.push(line('message', 'pbp-mute', '·', text(input.message)))
-      lines.push(line('where', 'pbp-mute', '·', '写入位置：<profile>/plugin-data/yitian951012.dsh-project-dev-flow/projects.json（不写项目目录、不改 patch）'))
+      lines.push(line('where', 'pbp-mute', '·', '写入位置：<profile>/plugin-data/yitian951012.dsh-project-dev-flow/projects.json（默认不写项目目录；仅勾选自动创建且缺目录时铺底基础台账，不改 patch）'))
 
       return h('div', { className: 'pbp-overlay' },
         h('div', { className: 'pbp-dim', onClick: call(input.onClose) }),
@@ -857,7 +869,7 @@ window.__ModuleLoader__.load({
         },
           h('div', { className: 'pbp-mtop' },
             h('div', { className: 'pbp-mtitle' }, '绑定项目'),
-            h('div', { className: 'pbp-msub' }, '登记一个已存在的项目目录；只读接入，不改动该项目任何文件。')),
+            h('div', { className: 'pbp-msub' }, '登记一个已存在的项目目录；默认只读接入，只有勾选自动创建且缺少文档目录时才铺底基础台账。')),
           h('div', { className: 'pbp-field' },
             h('span', { className: 'pbp-k', 'data-req': 'true' }, '项目根目录 *'),
             h('div', { className: 'pbp-rowin' },
@@ -978,15 +990,24 @@ window.__ModuleLoader__.load({
     function BoardPanel(props) {
       const [state, setState] = React.useState(makePageState())
       const page = obj(state)
+      // 视图代次：切项目/刷新/绑定/解绑时递增，迟到响应一律丢弃，不能覆盖当前项目。
+      const viewEpochRef = React.useRef(0)
+      const mutationInFlightRef = React.useRef(false)
 
       // 顶层无条件调用：owner 是否携带该 prop 不应改变 hooks 顺序（宿主 main 槽恒带 standardProps）。
       let snapshot = null
       try {
-        snapshot = props.useWorkspaces(SELECT_SNAPSHOT)
+        snapshot = typeof props.useWorkspaces === 'function' ? props.useWorkspaces(SELECT_WORKSPACE_ITEMS) : null
       } catch {
         snapshot = null // 夹具/宿主未提供时退化为无工作空间，绝不让整页空白
       }
-      const workspace = pickWorkspace(snapshot)
+      let sessionMap = null
+      try {
+        sessionMap = typeof props.useSessions === 'function' ? props.useSessions(SELECT_SESSIONS_BY_ID) : null
+      } catch {
+        sessionMap = null
+      }
+      const workspace = pickWorkspace(snapshot, sessionMap)
       const fallbackRoot = pathOf(workspace)
       const reloadTick = num(page.reloadTick)
 
@@ -1015,10 +1036,10 @@ window.__ModuleLoader__.load({
             }
             if (projects.length > 0) {
               setState((prev) => {
-                // 绑定后新项目还没进列表时不要回退到第一个：保留待出现的 id，避免“一闪而过”。
+                // 只有仍在列表里的 currentId 才保留；已解绑/失效的 id 不得把面板卡在空选择。
                 const keepId = projects.some((entry) => text(entry.id) === text(prev.currentId))
                   ? prev.currentId
-                  : (text(prev.currentId) || text(projects[0].id))
+                  : text(projects[0].id)
                 if (keepId === prev.currentId && prev.board) {
                   return { ...prev, ...meta, phase: 'ready', boardLoading: false }
                 }
@@ -1127,6 +1148,8 @@ window.__ModuleLoader__.load({
       /* ------------------------------ 交互 ------------------------------ */
       const selectProject = (id) => {
         if (!text(id)) return
+        viewEpochRef.current += 1
+        mutationInFlightRef.current = false
         setState((prev) => {
           if (text(id) === text(prev.currentId) && prev.board) return { ...prev, pickerOpen: false }
           return {
@@ -1136,6 +1159,11 @@ window.__ModuleLoader__.load({
             board: null,
             boardError: null,
             boardLoading: true,
+            writeBusy: false,
+            importBusy: false,
+            undoItem: null,
+            writeError: null,
+            importMessage: '',
             // 切换项目必须丢掉上一个项目的解析提示，等 /board 返回本项目的 notices。
             boardNotices: [],
             expanded: {}
@@ -1143,13 +1171,21 @@ window.__ModuleLoader__.load({
         })
       }
 
-      const refresh = () => setState((prev) => ({
-        ...prev,
-        reloadTick: num(prev.reloadTick) + 1,
-        pickerOpen: false,
-        notice: '',
-        importMessage: ''
-      }))
+      const refresh = () => {
+        viewEpochRef.current += 1
+        mutationInFlightRef.current = false
+        setState((prev) => ({
+          ...prev,
+          reloadTick: num(prev.reloadTick) + 1,
+          pickerOpen: false,
+          notice: '',
+          importMessage: '',
+          writeBusy: false,
+          importBusy: false,
+          undoItem: null,
+          writeError: null
+        }))
+      }
 
       const toggleCell = (cellKey) => {
         if (!text(cellKey)) return
@@ -1198,7 +1234,8 @@ window.__ModuleLoader__.load({
         const typedDocs = text(page.bindDocs).trim()
         const draft = {
           root: text(page.bindRoot).trim(),
-          name: text(page.bindName).trim()
+          name: text(page.bindName).trim(),
+          scaffold: page.bindScaffold !== false
         }
         // 用户没填 docs 就不带该字段：让服务端按 manifest.docsRoot / 默认解析，避免把默认值写死。
         if (typedDocs) draft.docs = typedDocs
@@ -1275,12 +1312,17 @@ window.__ModuleLoader__.load({
         const newName = text(created.name) || text(checkedProject.name) || draft.name
         let imported = null
         try {
-          imported = await postJson('/project-board/import', newId ? { project: newId } : { root: draft.root })
+          imported = await postJson('/project-board/import', {
+            ...(newId ? { project: newId } : { root: draft.root }),
+            ifRev: num(bindBody.boardRev, 0)
+          })
         } catch {
           imported = null
         }
         const importBody = obj(imported && imported.body)
         const importOk = Boolean(imported && imported.ok === true && importBody.ok === true)
+        viewEpochRef.current += 1
+        mutationInFlightRef.current = false
         setState((prev) => ({
           ...prev,
           bindOpen: false,
@@ -1300,11 +1342,24 @@ window.__ModuleLoader__.load({
       }
 
       const importBoard = async (id, root) => {
+        if (mutationInFlightRef.current) return
+        const epoch = viewEpochRef.current
+        const targetId = text(id || page.currentId)
+        const currentBoard = page.board && typeof page.board === 'object' ? page.board : null
+        const projectEntry = arr(page.projects).find((entry) => text(obj(entry).id) === targetId)
+        const ifRev = currentBoard ? num(currentBoard.rev) : num(obj(projectEntry).rev, 0)
+        mutationInFlightRef.current = true
         setState((prev) => ({ ...prev, importBusy: true, importMessage: '' }))
         let result
         try {
-          result = await postJson('/project-board/import', id ? { project: id } : { root })
+          result = await postJson('/project-board/import', {
+            ...(id ? { project: id } : { root }),
+            ifRev,
+            opId: `ui-import-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+          })
         } catch (error) {
+          if (epoch !== viewEpochRef.current) return
+          mutationInFlightRef.current = false
           setState((prev) => ({
             ...prev,
             importBusy: false,
@@ -1312,6 +1367,8 @@ window.__ModuleLoader__.load({
           }))
           return
         }
+        if (epoch !== viewEpochRef.current) return
+        mutationInFlightRef.current = false
         const payload = obj(result.body)
         if (result.ok !== true || payload.ok !== true) {
           setState((prev) => ({
@@ -1324,22 +1381,26 @@ window.__ModuleLoader__.load({
         // 直接复用接口返回的最新 board，避免再触发一次重复的 GET 拉取。
         if (payload.board && typeof payload.board === 'object') {
           if (!currentAvailable) skipNextFetchRef.current = true
-          setState((prev) => ({
-            ...prev,
-            importBusy: false,
-            board: obj(payload.board),
-            drift: { checked: true, hasDrift: false },
-            projects: arr(prev.projects).map((p) => (
-              text(obj(p).id) === text(id) || (root && text(obj(p).root) === text(root))
-                ? { ...obj(p), available: true, rev: num(payload.rev, obj(p).rev) }
-                : p
-            )),
-            importMessage: payload.noop === true
-              ? '文档已最新，无需重新导入'
-              : `已同步 ${num(payload.items)} 条看板记录`
-          }))
+          setState((prev) => {
+            if (text(prev.currentId) !== targetId) return { ...prev, importBusy: false }
+            return {
+              ...prev,
+              importBusy: false,
+              board: obj(payload.board),
+              drift: { checked: true, hasDrift: false },
+              projects: arr(prev.projects).map((p) => (
+                text(obj(p).id) === text(id) || (root && text(obj(p).root) === text(root))
+                  ? { ...obj(p), available: true, rev: num(payload.rev, obj(p).rev) }
+                  : p
+              )),
+              importMessage: payload.noop === true
+                ? '文档已最新，无需重新导入'
+                : `已同步 ${num(payload.items)} 条看板记录`
+            }
+          })
           return
         }
+        if (epoch !== viewEpochRef.current) return
         setState((prev) => ({
           ...prev,
           importBusy: false,
@@ -1350,17 +1411,20 @@ window.__ModuleLoader__.load({
 
       const unbindProject = async (id, name) => {
         if (!text(id)) return
+        const epoch = viewEpochRef.current
         setState((prev) => ({ ...prev, writeError: null, notice: '' }))
         let result
         try {
           result = await postJson('/project-board/unbind', { project: id })
         } catch (error) {
+          if (epoch !== viewEpochRef.current) return
           setState((prev) => ({
             ...prev,
             writeError: { code: 'unbind_failed', message: text(error && error.message, '解绑请求失败'), conflict: false }
           }))
           return
         }
+        if (epoch !== viewEpochRef.current) return
         const payload = obj(result.body)
         if (result.ok !== true || payload.ok !== true) {
           setState((prev) => ({
@@ -1369,6 +1433,8 @@ window.__ModuleLoader__.load({
           }))
           return
         }
+        viewEpochRef.current += 1
+        mutationInFlightRef.current = false
         setState((prev) => {
           const remaining = arr(prev.projects).filter((p) => text(obj(p).id) !== id)
           const removedCurrent = text(prev.currentId) === id
@@ -1419,9 +1485,12 @@ window.__ModuleLoader__.load({
       const setNoteDraft = (value) => setState((prev) => ({ ...prev, noteDraft: text(value) }))
 
       const runBoardWrite = async (endpoint, body, onDone) => {
+        if (mutationInFlightRef.current) return
         const scope = projectScope()
         const currentBoard = page.board && typeof page.board === 'object' ? page.board : null
         if (!scope || !currentBoard) return
+        const epoch = viewEpochRef.current
+        mutationInFlightRef.current = true
         setState((prev) => ({ ...prev, writeBusy: true, writeError: null, notice: '' }))
         let result
         try {
@@ -1432,6 +1501,8 @@ window.__ModuleLoader__.load({
             opId: `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
           })
         } catch (error) {
+          if (epoch !== viewEpochRef.current) return
+          mutationInFlightRef.current = false
           setState((prev) => ({
             ...prev,
             writeBusy: false,
@@ -1439,9 +1510,11 @@ window.__ModuleLoader__.load({
           }))
           return
         }
+        if (epoch !== viewEpochRef.current) return
+        mutationInFlightRef.current = false
         const payload = obj(result.body)
         if (result.ok !== true || payload.ok !== true) {
-          const isConflict = result.status === 409 || payload.code === 'conflict'
+          const isConflict = result.status === 409 || payload.code === 'conflict' || payload.code === 'idempotency_conflict'
           setState((prev) => ({
             ...prev,
             writeBusy: false,
@@ -1857,7 +1930,7 @@ window.__ModuleLoader__.load({
         pane,
         page.bindOpen === true
           ? h(BindModal, {
-              draft: { root: page.bindRoot, name: page.bindName, docs: page.bindDocs },
+              draft: { root: page.bindRoot, name: page.bindName, docs: page.bindDocs, scaffold: page.bindScaffold !== false },
               phase: page.bindPhase,
               busy: page.bindPhase === 'checking' || page.bindPhase === 'binding',
               result: page.bindResult,
@@ -1889,8 +1962,8 @@ window.__ModuleLoader__.load({
     const COMPOSER_STYLE_ID = 'pdflow-composer-styles'
     const COMPOSER_PRESET = 'project-dev-flow'
     const PANEL_WIDTH = 360
-    // 提交/发送中必须收起面板：这两个阶段编辑器是只读的，面板再开就是死按钮。
-    const COMPOSER_CLOSE_PHASES = ['submitting', 'sending']
+    // rc.2 的 adjudicating / submitting / sending 三个阶段编辑器都冻结；面板必须收起，避免死按钮。
+    const COMPOSER_CLOSE_PHASES = ['adjudicating', 'submitting', 'sending']
 
     // 选择器身份必须稳定：每次渲染新建箭头函数会击穿宿主快照缓存。
     const SELECT_INPUT_STATE = (state) => state || null
@@ -2206,14 +2279,7 @@ window.__ModuleLoader__.load({
       }
       const bound = presetKnown === true && text(preset) === COMPOSER_PRESET
 
-      let workspaceId = ''
-      try {
-        const snapshot = typeof input.useWorkspaces === 'function' ? input.useWorkspaces(SELECT_SNAPSHOT) : null
-        const hit = pickWorkspace(snapshot)
-        workspaceId = text(hit && (hit.workspaceId || hit.id))
-      } catch {
-        workspaceId = ''
-      }
+      // rc.2 的 startSession 在省略 workspaceId 时继承「当前或最近工作区」，不读取不存在的 activeWorkspace 字段。
 
       // 当前会话是否仍是“没跑过 turn 的空白会话”：blank 会被 connectWorkspace 解析复用。
       // 新建流程会话必须按它分支，否则宿主换 preset 保留的原草稿会被 append 再写一遍。
@@ -2374,34 +2440,31 @@ window.__ModuleLoader__.load({
 
       /**
        * 新建会话：只在“非 blank 且草稿非空”时把草稿预置进新会话（whenDraftExists=append）。
-       * blank 会话会被 connectWorkspace 解析回当前会话：宿主换 preset 时会保留原草稿，
-       * 再传 prompt 就是同一段文字接一遍，用户会看到草稿重复。因此 blank（以及草稿为空）
-       * 只传 agentPreset。全程绝不 submit。
+       * blank 会话可能被宿主复用并保留原草稿，再传 prompt 会重复追加，因此只传 agentPreset。
+       * rc.2 的 startSession 返回 void 并由宿主 workspace notice 报告异步失败：调用成功即乐观收起面板；
+       * 同步异常仍留在面板显示 footer。若旧宿主/夹具明确返回 Promise，则继续按其结果处理。全程绝不 submit。
        */
       const createSession = () => {
         setConfirmOpen(false)
         if (!startSession) { setFooterText('warn', t('footer.newFail', { message: t('footer.noWorkspace') })); return }
         const fail = (error) => setFooterText('warn', t('footer.newFail', { message: text(error && error.message, t('common.unknownError')) }))
-        // 成功才收面板：失败要留在原地，否则 footer 的失败原因谁也看不到。
-        const done = () => setOpen(false)
         const body = text(draft)
         const options = { agentPreset: COMPOSER_PRESET }
         if (isBlank !== true && body !== '') {
           options.prompt = body
           options.whenDraftExists = 'append'
         }
-        let outcome
         try {
-          outcome = startSession(workspaceId || undefined, options)
+          const outcome = startSession(undefined, options)
+          if (outcome && typeof outcome.then === 'function') {
+            outcome.then(() => setOpen(false), fail)
+            return
+          }
+          // rc.2：startSession 返回 void。异步失败由宿主 Workspace notice 呈现，面板不伪装成能感知它。
+          setOpen(false)
         } catch (error) {
           fail(error)
-          return
         }
-        if (outcome && typeof outcome.then === 'function') {
-          outcome.then(done, fail)
-          return
-        }
-        done()
       }
 
       const statusKey = presetKnown !== true ? 'status.unknown' : (bound ? 'status.on' : 'status.off')
@@ -2539,6 +2602,7 @@ window.__ModuleLoader__.load({
     }
 
     function apply(ctx) {
+      SLOT_HEALTH.failed.length = 0
       let layout
       ctx.inject(['layout'], (scoped) => { layout = (scoped && scoped.layout) || null })
 
@@ -2552,26 +2616,44 @@ window.__ModuleLoader__.load({
         if (workspace && typeof workspace.pickDirectory === 'function') pickDirectory = () => workspace.pickDirectory()
       })
 
-      // 注册必须是 ctx.effect 拥有的资源：卸载/禁用时由宿主调用清理。
-      // 每个槽位单独挂载：宿主对未声明槽位仍可能抛错，一处失败不能连带丢掉看板与详情标签（D3）。
+      // rc.2：slots.register 只对已声明槽位成功；必须经 slots.inject 等待声明、随声明生命周期重挂并在折叠时自动清理。
+      // 每个槽位单独挂载：一个 register 失败不能连带丢掉其他入口（D3）；真实失败仍记入 SLOT_HEALTH 可见告警。
       ctx.effect(() => {
         const disposers = []
-        const mountSlot = (name, register) => {
-          try {
-            const off = register()
-            if (typeof off === 'function') disposers.push(off)
-          } catch (error) {
-            // 不吞：记录失败槽位并由面板顶部提示，避免「入口莫名消失」无从排查。
-            SLOT_HEALTH.failed.push({ name, message: String((error && error.message) || error) })
+        const markFailed = (name, error) => {
+          const message = String((error && error.message) || error)
+          if (!SLOT_HEALTH.failed.some((item) => item.name === name && item.message === message)) {
+            SLOT_HEALTH.failed.push({ name, message })
           }
         }
-        // owner 里带着 useWorkspaces 等标准 props：转发它们，面板才拿得到工作空间快照。
+        const clearFailed = (name) => {
+          for (let i = SLOT_HEALTH.failed.length - 1; i >= 0; i -= 1) {
+            if (SLOT_HEALTH.failed[i].name === name) SLOT_HEALTH.failed.splice(i, 1)
+          }
+        }
+        const mountSlot = (name, register) => {
+          try {
+            const stop = ctx.slots.inject(name, () => {
+              try {
+                const off = register()
+                clearFailed(name)
+                return typeof off === 'function' ? off : () => {}
+              } catch (error) {
+                markFailed(name, error)
+                return () => {}
+              }
+            })
+            if (typeof stop === 'function') disposers.push(stop)
+          } catch (error) {
+            markFailed(name, error)
+          }
+        }
+        // owner 里带着 useWorkspaces / useSessions 等标准 props：转发它们，面板才能按当前查看的会话推导工作区。
         mountSlot('main', () => ctx.slots.register({ name: 'main', key: PANEL_KEY }, (owner) => h(BoardPanel, { ...(owner || {}), pickDirectory })))
         mountSlot('sidebar.panellist', () => ctx.slots.register(
           { name: 'sidebar.panellist', id: PANEL_KEY, order: 2, label: () => '项目看板' },
           (owner) => h(RowIcon, owner || {})
         ))
-        // 详情页标签：插槽不存在时只是少一处展示，不能让整块面板注册失败。
         mountSlot('plugins.detail.badge', () => ctx.slots.register(
           { name: 'plugins.detail.badge', id: 'project-dev-flow-facts', order: 10 },
           (owner) => h(FactBadges, owner || {})

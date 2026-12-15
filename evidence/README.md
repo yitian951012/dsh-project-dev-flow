@@ -50,6 +50,8 @@
 | `3.2.0` | `release-3.2.0.json\|md` | ok=true | `238db70` | 284 / 2；107 files | v24.22.3 / 2.9.1 | bundled | `latest = 3.2.0`；GitHub Release `v3.2.0`（技能目录自检 / 工具 guidance / 预设预算） |
 | `3.2.1` | `release-3.2.1.json\|md` | ok=true | `202b128` | 286 / 2；109 files | v24.22.3 / 2.9.1 | bundled | 仅 GitHub tag/release（npm 不发布）；插件详情页 badge |
 | `3.3.0` | `release-3.3.0.json\|md` | ok=true | `d1b19f1` | 286 / 2；111 files | v24.22.3 / 2.9.1 | bundled | DSH `0.3.0-rc.1` 适配（零代码改动，见 `compat-3.3.0-dsh-0.3.0-rc.1.*`）；未发布 |
-| `3.3.1` | `release-3.3.1.json\|md` | ok=true | `3a80783` | 292 / 2；116 files | v24.22.3 / 2.9.1 | bundled | 缺陷修复（工具无损 JSON / 槽位注册隔离 / 决策表排版）+6 条回归；另见 `live-3.3.1-dsh-0.3.0-rc.1.*`（重启后 live 验收）；GitHub release `v3.3.1` + tgz（`sha256 2338e5a4…`）；npm 待手动 |
+| `3.3.1` | `release-3.3.1.json\|md` | ok=true | `3a80783` | 292 / 2；116 files | v24.22.3 / 2.9.1 | bundled | 缺陷修复（工具无损 JSON / 槽位注册隔离 / 决策表排版）+6 条回归；另见 `live-3.3.1-dsh-0.3.0-rc.1.*`（rc.1 重启后 live 验收）；GitHub release `v3.3.1` + tgz（`sha256 2338e5a4…`）。**2026-12-15 回读更正**：npm 已发布 3.3.1（registry `gitHead aec4ff0…`、`fileCount 121`，与预备证据不同）；见 `npm-publication-3.3.1.md` 日期补记 |
+| `3.8.0` | `release-3.8.0.json\|md`（预标签快照） | ok=true | `5e37764`（早于 tag `1ec3cc3`） | 146 files / 374327 bytes（快照） | v24.22.3 / 2.9.1 | bundled（历史快照） | 2026-12-14 GitHub tag/Release `v3.8.0` 与 tgz（374431 bytes）；**npm 未发布**。验证记录为 rc.1 / 真实会话 `not-run`；附件与当前 HEAD 的差异见 `npm-publication-3.8.0.md` |
+| `3.9.0` | `compat-3.9.0-dsh-0.3.0-rc.2.json\|md`（候选，未发布） | 见证据文件 | 候选提交 | 全量测试与隔离烟测，见证据 | v24.22.3 / 2.9.1 | bundled（候选） | DSH `0.3.0-rc.2` 契约适配 + 并发/权限/路径加固；**未执行 npm 发布、tag、远端推送**；真实 GUI 与模型路由未验证 |
 
-> `pack` 数是「生成证据那一刻的打包面」；证据文件入库后包体变大。发布包的指纹以 npm registry 为准：当前 `latest = 3.2.0`、`legacy = 2.1.2`（`2.1.1` / `2.1.2` 已于 2026-11-24 补发至 `legacy`）。
+> `pack` 数是「生成证据那一刻的打包面」；证据文件入库后包体变大。发布包的指纹以 npm registry 为准。**2026-12-15 `npm view` 回读**：`latest = 3.3.1`、`legacy = 2.1.2`；`3.3.1` 已发布，其 `gitHead`/integrity/fileCount 与预备证据不同（预备证据写于另一 commit 的 tarball）；`3.8.0` 只有 GitHub Release，npm 查询 E404；`3.2.1` 也已于 2026-12-11 发布到 npm。旧文“latest = 3.2.0 / npm 待手动”已被本节回读取代。

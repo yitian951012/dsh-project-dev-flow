@@ -373,10 +373,11 @@ function confirmCreate(harness) {
 
 /* -------------------------------- 用例 -------------------------------- */
 
-test('注册形状：inject 键为 conversation.input.left，register 的 name/id/order/label 符合契约', () => {
+test('注册形状：四个槽位都经 slots.inject 声明感知注册，输入框 register 的 name/id/order/label 符合契约', () => {
   const harness = createHarness({ preset: PRESET })
-  assert.deepEqual(harness.injects.map((item) => item.name), [SLOT],
-    '入口必须只 inject conversation.input.left 这一个插槽')
+  assert.deepEqual(harness.injects.map((item) => item.name).sort(), [
+    'conversation.input.left', 'main', 'plugins.detail.badge', 'sidebar.panellist'
+  ], 'rc.2 下四个槽位都必须经 slots.inject 等待声明，不能直接 register')
   const opts = harness.entry.opts
   assert.equal(opts.name, SLOT)
   assert.equal(opts.id, PRESET)
@@ -534,9 +535,10 @@ test('新建会话：blank 会话草稿非空时 options 只含 agentPreset', ()
   confirmCreate(harness)
   assert.equal(harness.calls.startSession.length, 1)
   const [call] = harness.calls.startSession
-  assert.equal(call.workspaceId, 'w1')
+  assert.equal(call.workspaceId, undefined, 'rc.2 省略 workspaceId，由宿主继承当前/最近工作区')
   assert.deepEqual(Object.keys(call.options), ['agentPreset'], 'blank 会话不得把草稿再写一遍')
   assert.equal(call.options.agentPreset, PRESET)
+  assert.equal(byClass(harness.tree(), 'pdflow-panel'), null, 'rc.2 startSession 返回 void 时应乐观收起面板（异步失败由宿主 notice 呈现）')
   assertNeverSubmits(harness)
 })
 
@@ -547,7 +549,7 @@ test('新建会话：非 blank 且草稿非空时传 prompt 与 whenDraftExists=
   confirmCreate(harness)
   assert.equal(harness.calls.startSession.length, 1)
   const [call] = harness.calls.startSession
-  assert.equal(call.workspaceId, 'w1')
+  assert.equal(call.workspaceId, undefined, 'rc.2 省略 workspaceId，由宿主继承当前/最近工作区')
   assert.deepEqual(call.options, {
     agentPreset: PRESET,
     prompt: draft,
@@ -678,4 +680,73 @@ test('详情页标签：插槽缺失时只跳过该注册，不拖垮面板与�
     0,
     '插槽不可用时不应记录任何标签注册'
   )
+})
+
+test('rc.2 输入阶段：adjudicating 与提交/发送一样冻结编辑器，面板自动收起', () => {
+  const harness = createHarness({ preset: PRESET, phase: 'adjudicating' })
+  click(byClass(harness.tree(), 'pdflow-entry'))
+  assert.equal(byClass(harness.tree(), 'pdflow-panel'), null, 'adjudicating 阶段面板必须自动收起')
+})
+
+test('新建会话：同步抛错时保留面板并显示 footer 原因，不误报成功', () => {
+  const harness = createHarness({
+    preset: PRESET,
+    workspaceService: { startSession() { throw new Error('workspace unavailable') } }
+  })
+  openPanel(harness)
+  confirmCreate(harness)
+  assert.ok(byClass(harness.tree(), 'pdflow-panel'), '同步失败后面板必须留在原地')
+  const footer = footerOf(harness.tree())
+  assert.ok(footer)
+  assert.equal(footer.props['data-kind'], 'warn')
+  assert.match(textOf(footer), /workspace unavailable/)
+})
+
+test('rc.2 槽位声明生命周期：声明前不 register、折叠后重挂、卸载释放全部注册', () => {
+  const runtime = createShadowRuntime()
+  const mod = loadClient(runtime)
+  const watchers = new Map()
+  const active = []
+  const cleanups = []
+  let regCount = 0
+  const ctx = {
+    effect(fn) { const off = fn(); if (typeof off === 'function') cleanups.push(off); return off },
+    inject() {},
+    get() { return undefined },
+    slots: {
+      inject(name, cb) {
+        const entry = { cb, active: null }
+        const list = watchers.get(name) || []
+        list.push(entry)
+        watchers.set(name, list)
+        return () => { if (entry.active) { entry.active(); entry.active = null } }
+      },
+      register(opts) {
+        regCount += 1
+        active.push(opts.name)
+        return () => { const index = active.indexOf(opts.name); if (index >= 0) active.splice(index, 1) }
+      }
+    }
+  }
+  mod.apply(ctx)
+  assert.equal(regCount, 0, '槽位尚未声明时不得直接 register')
+  const declare = (name) => {
+    for (const watcher of watchers.get(name) || []) {
+      if (!watcher.active) watcher.active = watcher.cb()
+    }
+  }
+  for (const name of ['main', 'sidebar.panellist', 'plugins.detail.badge', SLOT]) declare(name)
+  assert.equal(regCount, 4)
+  assert.deepEqual([...active].sort(), ['conversation.input.left', 'main', 'plugins.detail.badge', 'sidebar.panellist'])
+
+  const main = watchers.get('main')[0]
+  main.active()
+  main.active = null
+  assert.equal(active.includes('main'), false, '槽位声明折叠后应释放对应注册')
+  declare('main')
+  assert.equal(regCount, 5)
+  assert.equal(active.includes('main'), true, '槽位重新声明后应自动重挂')
+
+  for (const off of cleanups.reverse()) assert.doesNotThrow(() => off())
+  assert.equal(active.length, 0, '插件卸载必须释放全部槽位注册')
 })

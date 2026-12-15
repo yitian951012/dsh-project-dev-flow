@@ -574,7 +574,7 @@ test('行模型边界：回退模板 STAGE-1 固定标题与 07/08 空行 meta �
 /* -------------------------------------------------------------------------- *
  * 3.1.0 写通道交互测试：影子 React + fetch 桩，验证 move/patch/undo/drag/conflict
  * -------------------------------------------------------------------------- */
-function createInteractivePanel(fetchHandler) {
+function createInteractivePanel(fetchHandler, rootPropsOverride = {}) {
   let currentInstance = null
   const instances = new Map()
   let effectQueue = []
@@ -702,7 +702,7 @@ function createInteractivePanel(fetchHandler) {
 
   const panel = regs.find((r) => r.opts.name === 'main')
   rootComp = panel.comp
-  rootProps = { useWorkspaces: () => undefined }
+  rootProps = { useWorkspaces: () => undefined, ...rootPropsOverride }
   requestRender()
 
   return {
@@ -976,6 +976,9 @@ test('3.1.0 绑定草稿：未填 docs 时不带 docs 字段，显式填写才�
     assert.ok(implicitValidate && implicitBind)
     assert.equal(Object.prototype.hasOwnProperty.call(implicitValidate.body, 'docs'), false)
     assert.equal(Object.prototype.hasOwnProperty.call(implicitBind.body, 'docs'), false)
+    assert.equal(implicitBind.body.scaffold, true, '默认勾选必须真实传到服务端')
+    const implicitImport = requests.filter((r) => r.url.includes('/project-board/import')).at(-1)
+    assert.equal(implicitImport.body.ifRev, 0, '绑定后的首次导入必须携带 ifRev:0（响应未给 boardRev 时）')
 
     // 2) 用户显式填 docs：请求体必须带上，服务端才能按“显式 > manifest”处理
     openModal()
@@ -983,6 +986,17 @@ test('3.1.0 绑定草稿：未填 docs 时不带 docs 字段，显式填写才�
     await submit()
     const explicitValidate = requests.filter((r) => r.url.includes('/project-board/validate')).at(-1)
     assert.equal(explicitValidate.body.docs, 'elsewhere')
+
+    // 3) 取消勾选自动铺底：必须把 scaffold:false 发送给 validate 与 bind
+    openModal()
+    const checkbox = collect(app.getTree(), (el) => el.props && el.props.type === 'checkbox')[0]
+    assert.ok(checkbox)
+    checkbox.props.onChange({ target: { type: 'checkbox', checked: false } })
+    await submit()
+    const noScaffoldValidate = requests.filter((r) => r.url.includes('/project-board/validate')).at(-1)
+    const noScaffoldBind = requests.filter((r) => r.url.includes('/project-board/bind')).at(-1)
+    assert.equal(noScaffoldValidate.body.scaffold, false)
+    assert.equal(noScaffoldBind.body.scaffold, false)
   } finally {
     app.dispose()
   }
@@ -1100,7 +1114,7 @@ function mountWithSlotPlan(mod, plan = {}) {
         return () => {}
       },
       inject: (name, cb) => {
-        if (plan[name] === 'throw') return () => {}
+        // rc.2：槽位声明存在时才执行回调；此处模拟“已声明但 register 失败”，由调用方记录 SLOT_HEALTH。
         const dispose = typeof cb === 'function' ? cb() : undefined
         return () => { if (typeof dispose === 'function') dispose() }
       }
@@ -1145,4 +1159,115 @@ test('槽位全部注册成功时不出现告警行（3.4.1 反向断言）', ()
   assert.ok(panel, 'main 槽位没有注册')
   const out = texts(panel.comp({ useWorkspaces: () => undefined })).join(' ')
   assert.equal(/槽位未挂载/.test(out), false, '全部成功时不得出现告警')
+})
+
+test('rc.2 多工作区：按主视图正在查看的 Session 推导 Workspace，不读取不存在的 activeWorkspaceId', async () => {
+  const requests = []
+  const board = {
+    schemaVersion: 1,
+    rev: 1,
+    items: [{ id: 'STAGE-1', kind: 'stage', title: '阶段一', anchor: { doc: 'docs/01.md', line: 1, sha: 'x' }, derived: { status: 'missing', lane: 'todo' } }],
+    groups: []
+  }
+  const app = createInteractivePanel(async (url) => {
+    requests.push(String(url))
+    if (url.includes('/project-board/projects')) {
+      return { status: 200, body: { ok: true, fallbackToWorkspace: true, projects: [], notices: [], errors: [] } }
+    }
+    if (url.includes('/project-board/board')) return { status: 200, body: { ok: true, board, notices: [] } }
+    return { status: 404, body: { ok: false } }
+  }, {
+    useWorkspaces: (select) => select({
+      items: [
+        { workspaceId: 'w1', path: 'E:/ws1', sessionIds: ['s1'] },
+        { workspaceId: 'w2', path: 'E:/ws2', sessionIds: ['s2'] }
+      ],
+      state: 'idle', phase: 'ready'
+    }),
+    useSessions: (select) => select({
+      byId: {
+        s1: { id: 's1', retainedBy: { mainView: 0 } },
+        s2: { id: 's2', retainedBy: { mainView: 1 } }
+      }
+    })
+  })
+  try {
+    await flush()
+    await flush()
+    const boardRequest = requests.find((url) => url.includes('/project-board/board'))
+    assert.ok(boardRequest, '多工作区下应能回退读取当前查看的 workspace')
+    assert.equal(new URL(boardRequest, 'http://127.0.0.1/').searchParams.get('root'), 'E:/ws2')
+    assert.match(texts(app.getTree()).join(' '), /E:\/ws2/)
+  } finally {
+    app.dispose()
+  }
+})
+
+test('rc.2 竞态：切换项目后迟到的 import 响应不得覆盖新项目名称、rev 或卡片；导入携带 ifRev', async () => {
+  let resolveImport
+  const pendingImport = new Promise((resolve) => { resolveImport = resolve })
+  const stage = { id: 'STAGE-1', kind: 'stage', title: '阶段一', anchor: { doc: 'docs/01.md', line: 1, sha: 's' }, derived: { status: 'missing', lane: 'todo' } }
+  const boardA = {
+    schemaVersion: 1, rev: 1,
+    items: [stage, { id: 'A-1', kind: 'wbs', title: '甲项目卡片', anchor: { doc: 'docs/31.md', line: 3, sha: 'a' }, derived: { status: 'missing', lane: 'todo', stage: 'STAGE-1' } }],
+    groups: []
+  }
+  const boardB = {
+    schemaVersion: 1, rev: 7,
+    items: [stage, { id: 'B-1', kind: 'wbs', title: '乙项目卡片', anchor: { doc: 'docs/31.md', line: 3, sha: 'b' }, derived: { status: 'missing', lane: 'todo', stage: 'STAGE-1' } }],
+    groups: []
+  }
+  const requests = []
+  const app = createInteractivePanel(async (url, init) => {
+    requests.push({ url: String(url), method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null })
+    if (url.includes('/project-board/projects')) {
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          projects: [
+            { id: 'a', name: '甲项目', root: 'E:/a', available: true },
+            { id: 'b', name: '乙项目', root: 'E:/b', available: true }
+          ],
+          notices: [], errors: []
+        }
+      }
+    }
+    if (url.includes('/project-board/board')) {
+      return { status: 200, body: { ok: true, board: url.includes('project=b') ? boardB : boardA, notices: [] } }
+    }
+    if (url.includes('/project-board/import')) return pendingImport
+    return { status: 404, body: { ok: false } }
+  })
+  try {
+    await flush()
+    await flush()
+    assert.match(texts(app.getTree()).join(' '), /甲项目卡片/)
+    const syncButton = findByText(app.getTree(), '同步文档')
+    assert.ok(syncButton, '同步文档按钮必须存在')
+    syncButton.props.onClick()
+    await flush()
+    const importRequest = requests.find((request) => request.url.includes('/project-board/import'))
+    assert.ok(importRequest, '应发出 import 请求')
+    assert.equal(importRequest.body.ifRev, 1, '导入必须携带当前 board.rev')
+
+    elementsByClass(app.getTree(), 'pbp-pbtn')[0].props.onClick()
+    const target = collect(app.getTree(), (el) => el.props?.className === 'pbp-mitem')
+      .find((el) => texts(el).join(' ').includes('乙项目'))
+    assert.ok(target)
+    target.props.onClick()
+    await flush()
+    await flush()
+    assert.match(texts(app.getTree()).join(' '), /乙项目卡片/)
+    assert.match(texts(app.getTree()).join(' '), /rev 7/)
+
+    resolveImport({ status: 200, body: { ok: true, rev: 2, noop: false, items: 2, board: { ...boardA, rev: 2 } } })
+    await flush()
+    const finalText = texts(app.getTree()).join(' ')
+    assert.match(finalText, /乙项目卡片/, '当前项目仍应是乙项目')
+    assert.match(finalText, /rev 7/, '迟到响应不得把 rev 改成旧项目的 2')
+    assert.equal(finalText.includes('甲项目卡片'), false, '甲项目的卡片不得渗入乙项目面板')
+  } finally {
+    app.dispose()
+  }
 })

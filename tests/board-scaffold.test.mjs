@@ -138,7 +138,7 @@ test('bind → import：导入后 available=true，未归属阶段也不影响�
   assert.equal(box.payload.ok, true, JSON.stringify(box.payload))
 
   const imported = capture()
-  await routes.importHandler(request({ project: box.payload.project.id }), imported.res)
+  await routes.importHandler(request({ project: box.payload.project.id, ifRev: 0 }), imported.res)
   assert.equal(imported.payload.ok, true, JSON.stringify(imported.payload))
 
   const after = createBoardRoutes({}, runtimeIn(profileDir)).catalog.projects().projects

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { atomicWriteJson, importIntoBoard, moveItem, patchItem, readBoardStrict, undoBoard } from '../scripts/board-store.mjs'
@@ -110,8 +110,9 @@ test('过期锁回收与活跃锁超时：失活锁被接管，活跃锁返回 l
   const { boardPath } = makeFixtureBoard([CARD('FE-01', 'todo')])
   const lockFile = join(dirname(boardPath), '.board.lock')
 
-  // 1) 活跃锁（刚写入时间戳）在短 timeout 下报 lock_timeout
-  writeFileSync(lockFile, JSON.stringify({ pid: 99999, nonce: 'other', at: new Date().toISOString() }))
+  // 1) 活跃锁目录（owner 进程存活）在短 timeout 下报 lock_timeout
+  mkdirSync(lockFile, { recursive: true })
+  writeFileSync(join(lockFile, 'owner.json'), JSON.stringify({ pid: process.pid, nonce: 'other', at: new Date().toISOString() }))
   const blocked = await moveItem({
     boardPath,
     id: 'FE-01',
@@ -122,8 +123,10 @@ test('过期锁回收与活跃锁超时：失活锁被接管，活跃锁返回 l
   assert.equal(blocked.ok, false)
   assert.equal(blocked.code, 'lock_timeout')
 
-  // 2) 过期锁（时间戳早于 staleMs）会被安全接管并成功写盘
-  writeFileSync(lockFile, JSON.stringify({ pid: 99999, nonce: 'dead', at: new Date(Date.now() - 30_000).toISOString() }))
+  // 2) owner 进程已退出（且时间戳过期）的失活锁会被安全接管并成功写盘
+  rmSync(lockFile, { recursive: true, force: true })
+  mkdirSync(lockFile, { recursive: true })
+  writeFileSync(join(lockFile, 'owner.json'), JSON.stringify({ pid: 99999, nonce: 'dead', at: new Date(Date.now() - 30_000).toISOString() }))
   const recovered = await moveItem({
     boardPath,
     id: 'FE-01',
@@ -188,8 +191,9 @@ test('历史快照留存上限：连续写入 24 次仅保留最近 20 份 .boar
 
 test('atomicWriteJson：Windows EPERM 重试成功；全败后清理 .tmp 且保留原文件', async () => {
   const { boardPath } = makeFixtureBoard([CARD('FE-01', 'todo')])
+  const original = readBoardStrict(boardPath).board
   let attempts = 0
-  const ok = await atomicWriteJson(boardPath, { schemaVersion: 1, rev: 2, items: [] }, {
+  const ok = await atomicWriteJson(boardPath, { ...original, rev: 2, items: [] }, {
     retryDelaysMs: [5, 5],
     renameFn(tmp, dest) {
       attempts += 1
@@ -205,7 +209,7 @@ test('atomicWriteJson：Windows EPERM 重试成功；全败后清理 .tmp 且保
   assert.equal(ok.ok, true)
   assert.equal(attempts, 3)
 
-  const fail = await atomicWriteJson(boardPath, { schemaVersion: 1, rev: 99, items: [] }, {
+  const fail = await atomicWriteJson(boardPath, { ...original, rev: 99, items: [] }, {
     retryDelaysMs: [5],
     renameFn() {
       const err = new Error('still locked')
@@ -228,7 +232,7 @@ test('importIntoBoard：docs 更新重导入保留 overlay 与 journal，no-op �
   writeFileSync(wbsPath, `| ID | 区域 | 功能点 | 验收标准（可失败） | 证据 | 状态 |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| FE-01 | UI | 看板 | 可用 | — | ❌ |\n`)
   const boardPath = join(root, '.dsh', 'project-board', 'board.json')
 
-  const imp1 = await importIntoBoard({ root, boardPath })
+  const imp1 = await importIntoBoard({ root, boardPath, ifRev: 0 })
   assert.equal(imp1.ok, true)
   assert.equal(imp1.rev, 1)
 
@@ -236,14 +240,14 @@ test('importIntoBoard：docs 更新重导入保留 overlay 与 journal，no-op �
   assert.equal(mv.ok, true)
 
   // 文档未变：no-op 不写盘、保留 rev=2 与 overlay
-  const noop = await importIntoBoard({ root, boardPath })
+  const noop = await importIntoBoard({ root, boardPath, ifRev: 2 })
   assert.equal(noop.ok, true)
   assert.equal(noop.noop, true)
   assert.equal(noop.rev, 2)
 
   // 文档变更：重导入应递增 rev 为 3、保留 overlay 与既有 journal
   writeFileSync(wbsPath, `| ID | 区域 | 功能点 | 验收标准（可失败） | 证据 | 状态 |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| FE-01 | UI | 看板 | 可用 | — | ❌ |\n| FE-02 | UI | 新卡 | 可用 | — | ❌ |\n`)
-  const imp2 = await importIntoBoard({ root, boardPath })
+  const imp2 = await importIntoBoard({ root, boardPath, ifRev: 2 })
   assert.equal(imp2.ok, true)
   assert.equal(imp2.noop, false)
   assert.equal(imp2.rev, 3)

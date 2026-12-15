@@ -1,29 +1,50 @@
 {
   "schemaVersion": 1,
   "package": "@yitian951012/dsh-project-dev-flow",
-  "note": "本文件是「本插件依赖宿主哪些契约」的机器可读清单，供 CI 断言与升级前人读。宿主不读本文件；版本门禁仍由 package.json 的 engines.dsh 在装配期裁决。",
+  "note": "本文件是本插件依赖宿主哪些契约的机器可读清单，供 CI 断言与升级前人读。宿主不读本文件；版本门禁仍由 package.json 的 engines.dsh 在装配期裁决。engines 区间是准入范围，不等于区间内每个版本都经过实机验证。",
   "engines": {
     "dsh": ">=0.2.3-alpha.3 <0.4.0-0",
     "node": "^24.22.3 || >=26.13.1"
   },
   "verifiedRuntime": {
-    "dsh": "0.3.0-rc.1",
+    "dsh": "0.3.0-rc.2",
     "node": "24.22.3",
-    "evidence": "evidence/compat-3.3.0-dsh-0.3.0-rc.1.json",
-    "liveEvidence": "evidence/live-3.3.1-dsh-0.3.0-rc.1.json"
+    "evidence": "evidence/compat-3.9.0-dsh-0.3.0-rc.2.json",
+    "scope": "包校验 + 全量自动化测试 + 隔离 profile 装配/卸载烟测；真实 GUI 与模型路由见 evidence 中 notVerified"
+  },
+  "verificationScope": {
+    "verified": [
+      "npm run verify（validate / sources / lock / patch / tests / test:source / pack）",
+      "npm run smoke:profile（隔离 profile 在真实 rc.2 CLI 上安装、dump-config、卸载）",
+      "rc.2 契约回归：slots.inject 声明生命周期、startSession 返回 void、useSessions→Workspace 回退、adjudicating、profileContext"
+    ],
+    "notVerified": [
+      "rc.2 桌面 GUI 的真人与真实浏览器目视/焦点/像素验收",
+      "真实模型会话中的技能自动路由与 slash 调用成功率",
+      "npm 3.8.0 / 3.9.0 发布（截至 2026-12-15 npm latest 仍为 3.3.1）"
+    ]
   },
   "hostContracts": {
     "hostServices": ["tools", "webServer"],
-    "clientServices": ["layout", "uiWorkspace", "locale"],
+    "optionalHostServices": ["profileContext（主上下文 ctx.get 读取；缺失时回退 DSH_PROFILE_DIR / DSH_HOME / ~/.dsh）"],
     "tool": "ctx.tools.register({ name, description, guidance, parameters, output, execute })",
     "guidance": "section: project-board；order: TOOL_REPORT（宿主 SECTION_ORDERS 键名）",
-    "webServer": "register({ kind: 'exact', path, handler })；auth 省略时宿主默认 'required'",
+    "writeCas": "move / patch / undo / import 全部要求 ifRev；首次导入 ifRev=0；同 opId 不同请求指纹返回 idempotency_conflict",
+    "actorGuard": "actor='agent' 时 move 与 undo 的有效结果都不得为 done",
+    "lock": ".board.lock/ 为目录锁（owner.json + 心跳 + 存活 PID 判定 + reclaim gate）；活跃持有者不按年龄回收",
+    "webServer": "register({ kind: 'exact', path, handler })；auth 显式 'required'",
     "skills": "skill-filesystem.customSkillDirs: string[]（cordis.patch.yml 的 !!js 表达式求值）；技能目录由插件自检，不经宿主 skills 服务",
     "preset": "package.json 的 dsh.bundle.patch + 预设行 id: preset-project-dev-flow",
     "client": {
       "platform": "web",
       "inject": ["@deepseek-ai/dsh-client-ui-conversation"],
-      "slots": ["main", "sidebar.panellist", "plugins.detail.badge", "conversation.input.left"]
+      "slots": ["main", "sidebar.panellist", "plugins.detail.badge", "conversation.input.left"],
+      "slotRegistration": "四个槽位统一经 ctx.slots.inject(name, () => ctx.slots.register(...))，等待声明并随声明生命周期重挂",
+      "clientServices": ["layout", "uiWorkspace", "locale", "slots"],
+      "standardProps": ["useWorkspaces", "useSessions", "useInput", "inputActions", "useProjection", "useSession"],
+      "startSession": "rc.2 返回 void；插件按乐观收起处理，同步异常保留面板并显示 footer，异步失败由宿主 Workspace notice 呈现",
+      "workspaceFallback": "主面板回退读取当前 viewed Session（retainedBy.mainView>0）所属 Workspace 的 path；无 viewed Session 时仅单工作区可无歧义回退，多工作区不猜",
+      "readOnlyInputPhases": ["adjudicating", "submitting", "sending"]
     }
   },
   "rejected": [

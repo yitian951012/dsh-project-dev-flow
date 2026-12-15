@@ -31,7 +31,7 @@
             "additionalProperties": false,
             "required": ["role", "path", "sha"],
             "properties": {
-              "role": { "enum": ["status", "wbs", "decisions", "issues", "next"] },
+              "role": { "enum": ["status", "wbs", "decisions", "issues", "next", "unmapped"] },
               "path": { "type": "string" },
               "sha": { "type": "string" }
             }
@@ -73,7 +73,8 @@
               "criteria": { "type": "string" },
               "why": { "type": "string" },
               "related": { "type": "string" },
-              "cost": { "type": "string" }
+              "cost": { "type": "string" },
+              "note": { "type": "string", "description": "阶段/门禁表的「关键说明」派生而来" }
             }
           },
           "overlay": {

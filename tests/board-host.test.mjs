@@ -139,7 +139,7 @@ test('HTTP 写路由：/move /patch /undo /import 与 409 conflict，import 不�
 
   // 1) import 初始化
   const rImp1 = fakeRes()
-  await routes.importHandler({ body: { project: 'p1' } }, rImp1)
+  await routes.importHandler({ body: { project: 'p1', ifRev: 0 } }, rImp1)
   assert.equal(rImp1.status, 200)
   const imp1Body = JSON.parse(rImp1.body)
   assert.equal(imp1Body.ok, true)
@@ -172,7 +172,7 @@ test('HTTP 写路由：/move /patch /undo /import 与 409 conflict，import 不�
   writeFileSync(join(docsDir, '31_验收_WBS拆解明细.md'),
     '| ID | 区域 | 功能点 | 验收标准（可失败） | 证据 | 状态 |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| A-1 | UI | 写路由 | 通过 | — | ❌ |\n| A-2 | UI | 新项 | 通过 | — | ❌ |\n')
   const rImp2 = fakeRes()
-  await routes.importHandler({ body: { project: 'p1' } }, rImp2)
+  await routes.importHandler({ body: { project: 'p1', ifRev: 4 } }, rImp2)
   assert.equal(rImp2.status, 200)
   const imp2Body = JSON.parse(rImp2.body)
   assert.equal(imp2Body.rev, 5, '重导入必须递增 rev，不得重置为 1')
@@ -202,7 +202,7 @@ test('manifest 穿透、drift 漂移检测与 unbind 解绑路由', async () => 
 
   // 导入自定义项目
   const rImp = fakeRes()
-  await routes.importHandler({ body: { root: customRoot } }, rImp)
+  await routes.importHandler({ body: { root: customRoot, ifRev: 0 } }, rImp)
   assert.equal(rImp.status, 200)
   assert.equal(readBoard(customRoot).ok, true, 'readBoard 必须识别 manifest.json 的自定义 boardPath')
 
@@ -252,11 +252,15 @@ test('工具 execute：list 返回值无损 JSON（缺省 note/status 与无 hin
   }
   apply(ctx)
 
-  // 1) 稀疏卡片：无 overlay、无 derived.status —— 旧实现会产出 note/status: undefined
-  const root = boardAt([{ id: 'S-1', kind: 'decision', title: '稀疏卡片', anchor: { doc: 'docs/02.md', line: 39, sha: 'abc123' } }])
+  // 1) 合法但字段最少的卡片：无 overlay、可选 derived 字段缺省 —— 摘要不得产出 undefined
+  const root = boardAt([{ id: 'S-1', kind: 'decision', title: '稀疏卡片', anchor: { doc: 'docs/02.md', line: 39, sha: 'abc123' }, derived: { status: 'unknown' } }])
   const list = await registered.execute({ action: 'list', workspace: root })
   assert.equal(list.ok, true)
   assert.deepEqual(JSON.parse(JSON.stringify(list)), list, 'list 返回值不是无损 JSON')
+  assert.equal(list.open[0].note, null)
+  assert.equal(list.open[0].lane, 'todo')
+  const direct = summarizeBoard({ rev: 1, items: [{ id: 'S-2', kind: 'decision', title: '旧派生态', derived: {} }], groups: [] })
+  assert.deepEqual(JSON.parse(JSON.stringify(direct)), direct, '防御性摘要仍须是无损 JSON')
 
   // 2) 错误路径：相对路径错误不带 hint，不得留 undefined 键（宿主会整次拒收）
   const rel = await registered.execute({ action: 'list', workspace: 'relative/path' })

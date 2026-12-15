@@ -5,7 +5,7 @@
   "description": "放在 <项目根>/.dsh/project-board/manifest.json。给了 tables 就只认清单里的文件，并按 role 解析；不给则按文件名与表头签名自动发现。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "docsRoot", "tables"],
+  "required": ["schemaVersion"],
   "properties": {
     "schemaVersion": { "const": 1 },
     "projectId": { "type": "string", "description": "与插件配置 projects[].id 对得上时便于人工核对（可选）" },
@@ -14,7 +14,7 @@
     "tables": {
       "type": "array",
       "minItems": 1,
-      "description": "把某个文件的某个表钉到某个角色；文件内表头仍需与角色相容，否则跳过并记诊断",
+      "description": "把某个文件的某个表钉到某个角色；未提供时自动发现顶层 Markdown。文件路径相对 docsRoot 并可含子目录，必须落在项目与文档目录内",
       "items": {
         "type": "object",
         "additionalProperties": false,

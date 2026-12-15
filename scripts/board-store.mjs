@@ -1,33 +1,34 @@
 #!/usr/bin/env node
 /**
- * board-store.mjs — 看板 3.1.0 单写者存储引擎
+ * board-store.mjs — 看板单写者存储引擎
  *
- * Host 工具（project_board）与 HTTP 写路由共用本模块，保证只有一套写盘、加锁与回滚语义：
- *   1. 文件锁（.board.lock）：openSync(..., 'wx') 原子抢锁，超过 staleMs 自动回收失活锁。
- *   2. CAS（ifRev）：所有人工/Agent 写操作必须携带期望 rev，不符返回 conflict，绝不静默覆盖。
- *   3. 幂等（opId）：同一 opId 已记录于 journal 时原样返回，不递增 rev。
- *   4. 历史与撤销：每次变更留存最近 20 份写前快照（.board.history/board.<rev>.json）并追加 journal；
- *      undo 仅撤销最近一条尚未被覆盖的 move/patch 记录。
- *   5. 权限守卫：actor === 'agent' 禁止将任何卡片置为 done（forbidden_done）。
- *   6. 原子写盘：同目录临时文件 + renameSync（含 Windows EPERM/EBUSY 短重试）。
+ * Host 工具（project_board）、HTTP 写路由与 CLI 导入共用本模块：
+ *   1. 目录锁（.board.lock/）：mkdir 原子抢锁，心跳 + 存活 PID 判定；活跃持有者不被按年龄抢占。
+ *   2. CAS（ifRev）：move/patch/undo/import 全部强制期望 rev；首次导入用 ifRev=0。
+ *   3. 幂等（opId）：同一 opId + 同一请求指纹原样返回；同 opId 换目标/动作返回 idempotency_conflict。
+ *   4. 历史与撤销：成功写入后保存写前快照（最近 20 份）；undo 只撤销最近一条 move/patch。
+ *   5. 权限守卫：actor === 'agent' 禁止把任何卡片置为 done（包括 undo 的有效结果）。
+ *   6. 原子写盘：同目录唯一临时文件 + renameSync（Windows EPERM/EBUSY 有限重试），失败不留历史快照。
+ *   7. 严格读：board.json 必须符合 schema v1 的字段类型；损坏文件绝不当作空看板覆盖。
  */
 import {
-  closeSync,
   existsSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
   renameSync,
-  statSync,
   unlinkSync,
   writeFileSync
 } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { bodyOf, buildBoard, mergeOverlay, sameBody } from './import-board.mjs'
+import { acquireFileLock } from './file-lock.mjs'
 
 export const VALID_LANES = Object.freeze(['todo', 'doing', 'verify', 'decision', 'blocked', 'done'])
+const VALID_KINDS = Object.freeze(['stage', 'gate', 'wbs', 'decision', 'task', 'issue', 'next'])
+const VALID_STATUSES = Object.freeze(['done', 'partial', 'missing', 'hold', 'unknown'])
+const VALID_ROLES = Object.freeze(['status', 'wbs', 'decisions', 'issues', 'next', 'unmapped'])
 export const NON_WRITABLE_KINDS = new Set(['stage', 'gate'])
 export const DEFAULT_STALE_LOCK_MS = 10_000
 export const DEFAULT_LOCK_TIMEOUT_MS = 2_000
@@ -42,6 +43,101 @@ function sleep(ms) {
 
 function cloneJson(value) {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+}
+
+const plainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
+function onlyKeys(object, allowed, path, fail) {
+  for (const key of Object.keys(object)) {
+    if (!allowed.includes(key)) return fail(`${path} 含未声明字段 ${key}`)
+  }
+  return null
+}
+
+/** 与 schema/board.schema.json v1 对齐的字段类型校验；返回 null 表示合法。 */
+export function validateBoardContract(board) {
+  const fail = (message) => message
+  let error = null
+  if (!plainObject(board)) return '顶层必须是 JSON 对象'
+  error = onlyKeys(board, ['schemaVersion', 'rev', 'project', 'source', 'items', 'groups', 'journal'], 'board', fail)
+  if (error) return error
+  if (board.schemaVersion !== 1) return 'schemaVersion 必须为 1'
+  if (!Number.isInteger(board.rev) || board.rev < 0) return 'rev 必须是非负整数'
+  if (!plainObject(board.project)) return 'project 必须是对象'
+  error = onlyKeys(board.project, ['root', 'name'], 'project', fail)
+  if (error) return error
+  if (typeof board.project.root !== 'string') return 'project.root 必须是字符串'
+  if (board.project.name !== undefined && typeof board.project.name !== 'string') return 'project.name 必须是字符串'
+  if (!plainObject(board.source)) return 'source 必须是对象'
+  error = onlyKeys(board.source, ['sha', 'docs'], 'source', fail)
+  if (error) return error
+  if (typeof board.source.sha !== 'string') return 'source.sha 必须是字符串'
+  if (!Array.isArray(board.source.docs)) return 'source.docs 必须是数组'
+  for (let i = 0; i < board.source.docs.length; i += 1) {
+    const doc = board.source.docs[i]
+    if (!plainObject(doc)) return `source.docs[${i}] 必须是对象`
+    error = onlyKeys(doc, ['role', 'path', 'sha'], `source.docs[${i}]`, fail)
+    if (error) return error
+    if (!VALID_ROLES.includes(doc.role)) return `source.docs[${i}].role 非法`
+    if (typeof doc.path !== 'string' || typeof doc.sha !== 'string') return `source.docs[${i}] 的 path/sha 必须是字符串`
+  }
+  if (!Array.isArray(board.items)) return 'items 必须是数组'
+  const derivedStrings = ['stage', 'area', 'evidence', 'severity', 'criteria', 'why', 'related', 'cost', 'note']
+  for (let i = 0; i < board.items.length; i += 1) {
+    const item = board.items[i]
+    if (!plainObject(item)) return `items[${i}] 必须是对象`
+    error = onlyKeys(item, ['id', 'kind', 'title', 'anchor', 'derived', 'overlay'], `items[${i}]`, fail)
+    if (error) return error
+    if (typeof item.id !== 'string' || !item.id) return `items[${i}].id 必须是非空字符串`
+    if (!VALID_KINDS.includes(item.kind)) return `items[${i}].kind 非法`
+    if (typeof item.title !== 'string') return `items[${i}].title 必须是字符串`
+    if (!plainObject(item.anchor)) return `items[${i}].anchor 必须是对象`
+    error = onlyKeys(item.anchor, ['doc', 'line', 'sha'], `items[${i}].anchor`, fail)
+    if (error) return error
+    if (typeof item.anchor.doc !== 'string' || typeof item.anchor.sha !== 'string') return `items[${i}].anchor 的 doc/sha 必须是字符串`
+    if (!Number.isInteger(item.anchor.line) || item.anchor.line < 1) return `items[${i}].anchor.line 必须是正整数`
+    if (!plainObject(item.derived)) return `items[${i}].derived 必须是对象`
+    error = onlyKeys(item.derived, ['status', 'lane', ...derivedStrings], `items[${i}].derived`, fail)
+    if (error) return error
+    if (!VALID_STATUSES.includes(item.derived.status)) return `items[${i}].derived.status 非法`
+    if (item.derived.lane !== undefined && !VALID_LANES.includes(item.derived.lane)) return `items[${i}].derived.lane 非法`
+    for (const key of derivedStrings) {
+      if (item.derived[key] !== undefined && typeof item.derived[key] !== 'string') return `items[${i}].derived.${key} 必须是字符串`
+    }
+    if (item.overlay !== undefined) {
+      if (!plainObject(item.overlay)) return `items[${i}].overlay 必须是对象`
+      error = onlyKeys(item.overlay, ['lane', 'order', 'note'], `items[${i}].overlay`, fail)
+      if (error) return error
+      if (item.overlay.lane !== undefined && !VALID_LANES.includes(item.overlay.lane)) return `items[${i}].overlay.lane 非法`
+      if (item.overlay.order !== undefined && (typeof item.overlay.order !== 'number' || !Number.isFinite(item.overlay.order))) return `items[${i}].overlay.order 必须是有限数字`
+      if (item.overlay.note !== undefined && typeof item.overlay.note !== 'string') return `items[${i}].overlay.note 必须是字符串`
+    }
+  }
+  if (!Array.isArray(board.groups)) return 'groups 必须是数组'
+  for (let i = 0; i < board.groups.length; i += 1) {
+    const group = board.groups[i]
+    if (!plainObject(group)) return `groups[${i}] 必须是对象`
+    error = onlyKeys(group, ['id', 'total', 'done', 'partial', 'missing'], `groups[${i}]`, fail)
+    if (error) return error
+    if (typeof group.id !== 'string') return `groups[${i}].id 必须是字符串`
+    for (const key of ['total', 'done']) {
+      if (!Number.isInteger(group[key]) || group[key] < 0) return `groups[${i}].${key} 必须是非负整数`
+    }
+    for (const key of ['partial', 'missing']) {
+      if (group[key] !== undefined && (!Number.isInteger(group[key]) || group[key] < 0)) return `groups[${i}].${key} 必须是非负整数`
+    }
+  }
+  if (board.journal !== undefined) {
+    if (!Array.isArray(board.journal)) return 'journal 必须是数组'
+    for (let i = 0; i < board.journal.length; i += 1) {
+      const entry = board.journal[i]
+      if (!plainObject(entry)) return `journal[${i}] 必须是对象`
+      if (!Number.isInteger(entry.rev) || typeof entry.at !== 'string' || !['import', 'move', 'patch', 'undo'].includes(entry.op)) {
+        return `journal[${i}] 缺少合法的 rev / op / at`
+      }
+    }
+  }
+  return null
 }
 
 function cleanOverlay(raw) {
@@ -61,87 +157,26 @@ function lockPathFor(boardPath) {
   return join(dirname(boardPath), '.board.lock')
 }
 
-function readLockAgeMs(lockFile) {
-  try {
-    const raw = readFileSync(lockFile, 'utf8')
-    const parsed = JSON.parse(raw)
-    if (parsed && typeof parsed.at === 'string') {
-      const ts = Date.parse(parsed.at)
-      if (Number.isFinite(ts)) return Math.max(0, Date.now() - ts)
-    }
-  } catch { /* 锁文件损坏或正在写入：退回文件 mtime 判定 */ }
-  try {
-    const st = statSync(lockFile)
-    return Math.max(0, Date.now() - st.mtimeMs)
-  } catch {
-    return 0
-  }
-}
-
-function tryUnlinkOwnLock(lockFile, nonce) {
-  try {
-    const raw = readFileSync(lockFile, 'utf8')
-    const parsed = JSON.parse(raw)
-    if (parsed && parsed.nonce !== nonce) return
-  } catch { /* 锁不可读时不误删别人锁；若已不存在则忽略 */ }
-  try {
-    unlinkSync(lockFile)
-  } catch { /* 忽略 ENOENT */ }
-}
-
-/** 获取目录级 .board.lock 并执行异步写事务。 */
+/** 获取目录级 .board.lock/ 并执行异步写事务；存活持有者不被回收。 */
 export async function withBoardLock(boardPath, fn, opts = {}) {
   const absBoard = resolve(boardPath)
   const dir = dirname(absBoard)
   mkdirSync(dir, { recursive: true })
-  const lockFile = lockPathFor(absBoard)
-  const staleMs = Number.isFinite(opts.staleMs) ? Math.max(0, opts.staleMs) : DEFAULT_STALE_LOCK_MS
-  const timeoutMs = Number.isFinite(opts.timeoutMs) ? Math.max(10, opts.timeoutMs) : DEFAULT_LOCK_TIMEOUT_MS
-  const pollMs = Number.isFinite(opts.pollMs) ? Math.max(5, opts.pollMs) : 20
-  const nonce = randomUUID()
-  const deadline = Date.now() + timeoutMs
-
-  let acquired = false
-  while (!acquired) {
-    let fd = null
-    try {
-      fd = openSync(lockFile, 'wx')
-      const payload = JSON.stringify({
-        pid: process.pid,
-        nonce,
-        opId: typeof opts.opId === 'string' ? opts.opId : null,
-        at: new Date().toISOString()
-      })
-      writeFileSync(fd, payload, 'utf8')
-      closeSync(fd)
-      fd = null
-      acquired = true
-    } catch (error) {
-      if (fd !== null) {
-        try { closeSync(fd) } catch { /* 忽略 */ }
-      }
-      if (error?.code !== 'EEXIST') {
-        return { ok: false, status: 500, code: 'lock_error', message: `无法创建看板锁：${String(error?.message ?? error)}` }
-      }
-      if (readLockAgeMs(lockFile) >= staleMs) {
-        try { unlinkSync(lockFile) } catch { /* 可能已被另一进程抢先清理 */ }
-        continue
-      }
-      if (Date.now() >= deadline) {
-        return { ok: false, status: 423, code: 'lock_timeout', message: '看板正在被其他操作写入，请稍后重试' }
-      }
-      await sleep(pollMs)
-    }
-  }
-
+  const lock = await acquireFileLock(lockPathFor(absBoard), {
+    staleMs: Number.isFinite(opts.staleMs) ? opts.staleMs : DEFAULT_STALE_LOCK_MS,
+    timeoutMs: Number.isFinite(opts.timeoutMs) ? opts.timeoutMs : DEFAULT_LOCK_TIMEOUT_MS,
+    pollMs: opts.pollMs,
+    opId: opts.opId
+  })
+  if (!lock.ok) return lock
   try {
     return await fn()
   } finally {
-    tryUnlinkOwnLock(lockFile, nonce)
+    lock.release()
   }
 }
 
-/** 写前把旧 board.<rev>.json 存入 .board.history/，仅保留最近 MAX_HISTORY 份。 */
+/** 成功写盘后把旧 board.<rev>.json 存入 .board.history/，仅保留最近 MAX_HISTORY 份。 */
 function saveHistorySnapshot(boardPath, board) {
   const rev = Number.isInteger(board?.rev) ? board.rev : 0
   const dir = historyDirFor(boardPath)
@@ -167,10 +202,15 @@ function saveHistorySnapshot(boardPath, board) {
 /** 同目录临时文件 + renameSync（含 Windows EPERM/EBUSY 有限次短重试）。 */
 export async function atomicWriteJson(filePath, payload, opts = {}) {
   const abs = resolve(filePath)
-  mkdirSync(dirname(abs), { recursive: true })
   const tmp = `${abs}.${randomUUID().slice(0, 8)}.tmp`
-  const text = `${JSON.stringify(payload, null, 2)}\n`
-  writeFileSync(tmp, text, 'utf8')
+  try {
+    mkdirSync(dirname(abs), { recursive: true })
+    const text = `${JSON.stringify(payload, null, 2)}\n`
+    writeFileSync(tmp, text, 'utf8')
+  } catch (error) {
+    try { unlinkSync(tmp) } catch { /* 忽略 */ }
+    return { ok: false, status: 500, code: 'write_failed', message: `写临时文件失败：${String(error?.message ?? error)}` }
+  }
 
   const delays = Array.isArray(opts.retryDelaysMs) ? opts.retryDelaysMs : [15, 30, 60, 120]
   let lastError = null
@@ -204,8 +244,9 @@ export function readBoardStrict(boardPath) {
   } catch (error) {
     return { ok: false, status: 400, code: 'schema_error', message: `board.json 无法解析：${String(error?.message ?? error)}`, file: boardPath }
   }
-  if (board?.schemaVersion !== 1 || !Array.isArray(board.items)) {
-    return { ok: false, status: 400, code: 'schema_error', message: 'board.json 的 schemaVersion 不是 1，或 items 缺失', file: boardPath }
+  const invalid = validateBoardContract(board)
+  if (invalid) {
+    return { ok: false, status: 400, code: 'schema_error', message: `board.json 不符合 v1 契约：${invalid}`, file: boardPath }
   }
   return { ok: true, board, file: boardPath }
 }
@@ -239,27 +280,48 @@ function findTargetIndex(items, { id, kind, anchorDoc, anchorLine } = {}) {
   return { ok: true, index: candidates[0] }
 }
 
-function checkIdempotent(board, opId) {
+function stableText(value) {
+  if (Array.isArray(value)) return `[${value.map(stableText).join(',')}]`
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableText(value[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+function fingerprint(value) {
+  return createHash('sha256').update(stableText(value)).digest('hex').slice(0, 32)
+}
+
+function checkIdempotent(board, opId, requestHash) {
   if (typeof opId !== 'string' || !opId.trim()) return null
   const journal = Array.isArray(board.journal) ? board.journal : []
   const hit = [...journal].reverse().find((entry) => entry && entry.opId === opId.trim())
   if (!hit) return null
+  if (hit.requestHash && hit.requestHash !== requestHash) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'idempotency_conflict',
+      currentRev: board.rev,
+      message: `opId「${opId.trim()}」已用于另一项不同的操作；不会把本次请求误报为幂等成功`
+    }
+  }
   const item = hit.id ? (board.items.find((it) => it.id === hit.id && (!hit.kind || it.kind === hit.kind)) ?? null) : null
-  return { ok: true, idempotent: true, rev: board.rev ?? 0, board, item, journalEntry: hit }
+  return { ok: true, idempotent: true, rev: board.rev, board, item, journalEntry: hit }
 }
 
 function checkCas(board, ifRev) {
   if (!Number.isInteger(ifRev) || ifRev < 0) {
     return { ok: false, status: 400, code: 'missing_rev', message: '写操作必须传入有效的整数 ifRev' }
   }
-  const currentRev = Number.isInteger(board.rev) ? board.rev : 0
+  const currentRev = Number.isInteger(board?.rev) ? board.rev : 0
   if (ifRev !== currentRev) {
     return {
       ok: false,
       status: 409,
       code: 'conflict',
       currentRev,
-      board,
+      ...(board ? { board } : {}),
       message: `看板已被其他操作更新（期望 rev ${ifRev}，当前已是 rev ${currentRev}），请刷新后再试`
     }
   }
@@ -267,8 +329,12 @@ function checkCas(board, ifRev) {
 }
 
 function appendJournal(board, entry) {
-  const prev = Array.isArray(board.journal) ? board.journal : []
+  const prev = Array.isArray(board?.journal) ? board.journal : []
   return [...prev.slice(-(MAX_JOURNAL - 1)), entry]
+}
+
+function newOpId(opId) {
+  return typeof opId === 'string' && opId.trim() ? opId.trim() : randomUUID()
 }
 
 /** 移动卡片列位（或同步更新 note），强制执行 Actor Guard、CAS 与历史留存。 */
@@ -285,13 +351,18 @@ export async function moveItem({ boardPath, id, kind, anchorDoc, anchorLine, lan
       message: 'Agent 不允许直接将卡片置为 done，请先移至待验收/待裁决并由人类签认'
     }
   }
+  const requestHash = fingerprint({
+    op: 'move', actor, id: typeof id === 'string' ? id.trim() : null, kind: kind ?? null,
+    anchorDoc: anchorDoc ?? null, anchorLine: anchorLine ?? null, lane: targetLane,
+    note: typeof note === 'string' ? note : null
+  })
 
   return withBoardLock(boardPath, async () => {
     const read = readBoardStrict(boardPath)
     if (!read.ok) return read
     const board = read.board
 
-    const dup = checkIdempotent(board, opId)
+    const dup = checkIdempotent(board, opId, requestHash)
     if (dup) return dup
 
     const cas = checkCas(board, ifRev)
@@ -310,10 +381,7 @@ export async function moveItem({ boardPath, id, kind, anchorDoc, anchorLine, lan
     if (typeof note === 'string') nextRaw.note = note
     const afterOverlay = cleanOverlay(nextRaw) ?? null
 
-    const prevRev = Number.isInteger(board.rev) ? board.rev : 0
-    const nextRev = prevRev + 1
-    saveHistorySnapshot(boardPath, board)
-
+    const nextRev = board.rev + 1
     const items = board.items.slice()
     const updatedItem = { ...target }
     if (afterOverlay) updatedItem.overlay = afterOverlay
@@ -323,11 +391,12 @@ export async function moveItem({ boardPath, id, kind, anchorDoc, anchorLine, lan
     const journalEntry = {
       rev: nextRev,
       op: 'move',
-      opId: typeof opId === 'string' && opId.trim() ? opId.trim() : randomUUID(),
+      opId: newOpId(opId),
+      requestHash,
       id: target.id,
       kind: target.kind,
-      anchor: target.anchor ? { doc: target.anchor.doc, line: target.anchor.line } : undefined,
-      from: beforeOverlay?.lane ?? target.derived?.lane ?? 'todo',
+      anchor: { doc: target.anchor.doc, line: target.anchor.line },
+      from: beforeOverlay?.lane ?? target.derived.lane ?? 'todo',
       to: targetLane,
       before: beforeOverlay,
       after: afterOverlay,
@@ -335,15 +404,10 @@ export async function moveItem({ boardPath, id, kind, anchorDoc, anchorLine, lan
       at: new Date().toISOString()
     }
 
-    const nextBoard = {
-      ...board,
-      rev: nextRev,
-      items,
-      journal: appendJournal(board, journalEntry)
-    }
-
+    const nextBoard = { ...board, rev: nextRev, items, journal: appendJournal(board, journalEntry) }
     const written = await atomicWriteJson(boardPath, nextBoard, writeOpts)
     if (!written.ok) return written
+    try { saveHistorySnapshot(boardPath, board) } catch { /* 主写已成功，历史清理失败不回滚数据 */ }
     return { ok: true, rev: nextRev, board: nextBoard, item: updatedItem, journalEntry }
   }, { ...lockOpts, opId })
 }
@@ -355,13 +419,18 @@ export async function patchItem({ boardPath, id, kind, anchorDoc, anchorLine, no
   if (!hasNote && !hasOrder) {
     return { ok: false, status: 400, code: 'empty_patch', message: 'patch 至少需要提供 note 或 order' }
   }
+  const requestHash = fingerprint({
+    op: 'patch', actor, id: typeof id === 'string' ? id.trim() : null, kind: kind ?? null,
+    anchorDoc: anchorDoc ?? null, anchorLine: anchorLine ?? null,
+    note: hasNote ? note : null, order: hasOrder ? order : null
+  })
 
   return withBoardLock(boardPath, async () => {
     const read = readBoardStrict(boardPath)
     if (!read.ok) return read
     const board = read.board
 
-    const dup = checkIdempotent(board, opId)
+    const dup = checkIdempotent(board, opId, requestHash)
     if (dup) return dup
 
     const cas = checkCas(board, ifRev)
@@ -381,10 +450,7 @@ export async function patchItem({ boardPath, id, kind, anchorDoc, anchorLine, no
     if (hasOrder) nextRaw.order = order
     const afterOverlay = cleanOverlay(nextRaw) ?? null
 
-    const prevRev = Number.isInteger(board.rev) ? board.rev : 0
-    const nextRev = prevRev + 1
-    saveHistorySnapshot(boardPath, board)
-
+    const nextRev = board.rev + 1
     const items = board.items.slice()
     const updatedItem = { ...target }
     if (afterOverlay) updatedItem.overlay = afterOverlay
@@ -394,37 +460,34 @@ export async function patchItem({ boardPath, id, kind, anchorDoc, anchorLine, no
     const journalEntry = {
       rev: nextRev,
       op: 'patch',
-      opId: typeof opId === 'string' && opId.trim() ? opId.trim() : randomUUID(),
+      opId: newOpId(opId),
+      requestHash,
       id: target.id,
       kind: target.kind,
-      anchor: target.anchor ? { doc: target.anchor.doc, line: target.anchor.line } : undefined,
+      anchor: { doc: target.anchor.doc, line: target.anchor.line },
       before: beforeOverlay,
       after: afterOverlay,
       by: actor,
       at: new Date().toISOString()
     }
 
-    const nextBoard = {
-      ...board,
-      rev: nextRev,
-      items,
-      journal: appendJournal(board, journalEntry)
-    }
-
+    const nextBoard = { ...board, rev: nextRev, items, journal: appendJournal(board, journalEntry) }
     const written = await atomicWriteJson(boardPath, nextBoard, writeOpts)
     if (!written.ok) return written
+    try { saveHistorySnapshot(boardPath, board) } catch { /* 主写已成功 */ }
     return { ok: true, rev: nextRev, board: nextBoard, item: updatedItem, journalEntry }
   }, { ...lockOpts, opId })
 }
 
 /** 精确撤销最近一条尚未被新写入/导入覆盖的 move 或 patch 操作。 */
 export async function undoBoard({ boardPath, ifRev, targetRev, actor = 'user', opId, lockOpts, writeOpts } = {}) {
+  const requestHash = fingerprint({ op: 'undo', actor, targetRev: Number.isInteger(targetRev) ? targetRev : null })
   return withBoardLock(boardPath, async () => {
     const read = readBoardStrict(boardPath)
     if (!read.ok) return read
     const board = read.board
 
-    const dup = checkIdempotent(board, opId)
+    const dup = checkIdempotent(board, opId, requestHash)
     if (dup) return dup
 
     const cas = checkCas(board, ifRev)
@@ -433,14 +496,14 @@ export async function undoBoard({ boardPath, ifRev, targetRev, actor = 'user', o
     const journal = Array.isArray(board.journal) ? board.journal : []
     const last = journal[journal.length - 1]
     if (!last || (last.op !== 'move' && last.op !== 'patch')) {
-      return { ok: false, status: 409, code: 'nothing_to_undo', currentRev: board.rev ?? 0, message: '没有可撤销的最近操作' }
+      return { ok: false, status: 409, code: 'nothing_to_undo', currentRev: board.rev, message: '没有可撤销的最近操作' }
     }
     if (Number.isInteger(targetRev) && last.rev !== targetRev) {
       return {
         ok: false,
         status: 409,
         code: 'conflict',
-        currentRev: board.rev ?? 0,
+        currentRev: board.rev,
         board,
         message: `只能撤销最新操作（targetRev=${targetRev}，当前最新为 rev ${last.rev}）`
       }
@@ -459,11 +522,17 @@ export async function undoBoard({ boardPath, ifRev, targetRev, actor = 'user', o
     const target = board.items[located.index]
     const currentOverlay = target.overlay ? cloneJson(target.overlay) : null
     const restoredOverlay = last.before ? cleanOverlay(cloneJson(last.before)) ?? null : null
+    const restoredLane = restoredOverlay?.lane ?? target.derived.lane ?? 'todo'
+    if (actor === 'agent' && restoredLane === 'done') {
+      return {
+        ok: false,
+        status: 403,
+        code: 'forbidden_done',
+        message: 'Agent 不能通过 undo 将卡片恢复为 done；done 只能由人撤销或签认'
+      }
+    }
 
-    const prevRev = Number.isInteger(board.rev) ? board.rev : 0
-    const nextRev = prevRev + 1
-    saveHistorySnapshot(boardPath, board)
-
+    const nextRev = board.rev + 1
     const items = board.items.slice()
     const updatedItem = { ...target }
     if (restoredOverlay) updatedItem.overlay = restoredOverlay
@@ -473,10 +542,11 @@ export async function undoBoard({ boardPath, ifRev, targetRev, actor = 'user', o
     const journalEntry = {
       rev: nextRev,
       op: 'undo',
-      opId: typeof opId === 'string' && opId.trim() ? opId.trim() : randomUUID(),
+      opId: newOpId(opId),
+      requestHash,
       id: target.id,
       kind: target.kind,
-      anchor: target.anchor ? { doc: target.anchor.doc, line: target.anchor.line } : undefined,
+      anchor: { doc: target.anchor.doc, line: target.anchor.line },
       undoneRev: last.rev,
       before: currentOverlay,
       after: restoredOverlay,
@@ -484,58 +554,72 @@ export async function undoBoard({ boardPath, ifRev, targetRev, actor = 'user', o
       at: new Date().toISOString()
     }
 
-    const nextBoard = {
-      ...board,
-      rev: nextRev,
-      items,
-      journal: appendJournal(board, journalEntry)
-    }
-
+    const nextBoard = { ...board, rev: nextRev, items, journal: appendJournal(board, journalEntry) }
     const written = await atomicWriteJson(boardPath, nextBoard, writeOpts)
     if (!written.ok) return written
+    try { saveHistorySnapshot(boardPath, board) } catch { /* 主写已成功 */ }
     return { ok: true, rev: nextRev, undoneRev: last.rev, board: nextBoard, item: updatedItem, journalEntry }
   }, { ...lockOpts, opId })
 }
 
-/** 锁内从 docs 重新派生：严格保留既有 overlay、rev 与 journal，内容无变化时不写盘。 */
-export async function importIntoBoard({ root, docs, boardPath, actor = 'user', opId, lockOpts, writeOpts } = {}) {
+/** 锁内从 docs 重新派生：严格读旧板 → 锁内派生 → CAS/幂等 → 合并 overlay → 原子写 → 成功后留存写前快照。 */
+export async function importIntoBoard({ root, docs, boardPath, ifRev, actor = 'user', opId, lockOpts, writeOpts } = {}) {
   const absRoot = resolve(root)
-  const built = buildBoard(absRoot, { docs })
-  if (!built.body) {
-    return { ok: false, status: 422, code: 'no_docs', message: built.error || '无法派生看板数据' }
-  }
+  const absBoard = resolve(boardPath ?? join(absRoot, '.dsh', 'project-board', 'board.json'))
 
-  return withBoardLock(boardPath, async () => {
+  return withBoardLock(absBoard, async () => {
     let prev = null
-    if (existsSync(boardPath)) {
-      const read = readBoardStrict(boardPath)
+    if (existsSync(absBoard)) {
+      const read = readBoardStrict(absBoard)
       if (!read.ok) return read
       prev = read.board
     }
 
-    const dup = prev ? checkIdempotent(prev, opId) : null
-    if (dup) return { ...dup, items: prev.items.length, path: boardPath, noop: true }
+    const built = buildBoard(absRoot, { docs })
+    if (!built.body) {
+      return {
+        ok: false,
+        status: 422,
+        code: built.errorCode || 'no_docs',
+        message: built.error || '无法派生看板数据',
+        warnings: built.warnings ?? []
+      }
+    }
+
+    const requestHash = fingerprint({
+      op: 'import', actor, root: absRoot, boardPath: absBoard,
+      sourceSha: built.body.source?.sha ?? '', items: built.body.items.length
+    })
+    const dup = prev ? checkIdempotent(prev, opId, requestHash) : null
+    if (dup) {
+      if (!dup.ok) return dup
+      return { ...dup, items: prev.items.length, path: absBoard, noop: true, warnings: built.warnings, skipped: built.skipped, dropped: [] }
+    }
+
+    const cas = checkCas(prev, ifRev)
+    if (cas) return cas
 
     const merged = mergeOverlay(built.body, prev)
     if (prev && sameBody(merged.body, bodyOf(prev))) {
       return {
         ok: true,
         noop: true,
-        rev: prev.rev ?? 0,
+        rev: prev.rev,
         items: merged.body.items.length,
         dropped: merged.dropped,
         board: prev,
-        path: boardPath
+        path: absBoard,
+        warnings: built.warnings,
+        skipped: built.skipped
       }
     }
 
-    if (prev) saveHistorySnapshot(boardPath, prev)
-    const prevRev = prev && Number.isInteger(prev.rev) ? prev.rev : 0
-    const nextRev = prevRev + 1
+    const nextRev = (prev ? prev.rev : 0) + 1
     const journalEntry = {
       rev: nextRev,
       op: 'import',
-      opId: typeof opId === 'string' && opId.trim() ? opId.trim() : randomUUID(),
+      opId: newOpId(opId),
+      requestHash,
       items: merged.body.items.length,
       by: actor,
       at: new Date().toISOString()
@@ -546,8 +630,11 @@ export async function importIntoBoard({ root, docs, boardPath, actor = 'user', o
       journal: appendJournal(prev ?? { journal: [] }, journalEntry)
     }
 
-    const written = await atomicWriteJson(boardPath, nextBoard, writeOpts)
+    const written = await atomicWriteJson(absBoard, nextBoard, writeOpts)
     if (!written.ok) return written
+    if (prev) {
+      try { saveHistorySnapshot(absBoard, prev) } catch { /* 主写已成功 */ }
+    }
     return {
       ok: true,
       noop: false,
@@ -555,8 +642,10 @@ export async function importIntoBoard({ root, docs, boardPath, actor = 'user', o
       items: nextBoard.items.length,
       dropped: merged.dropped,
       board: nextBoard,
-      path: boardPath,
-      journalEntry
+      path: absBoard,
+      journalEntry,
+      warnings: built.warnings,
+      skipped: built.skipped
     }
   }, { ...lockOpts, opId })
 }

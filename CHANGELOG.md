@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## 3.9.0 — 2026-12-15（候选版，未发布）
+
+**加固与 DSH 0.3.0-rc.2 适配版本。** 依据六位真实专家只读审查（Codebase Onboarding / Software Architect / Code Reviewer / Reality Checker / Test Automation / Technical Writer）先登记 DEC-022 再实施；不新开 4.0，不发布、不推远端。
+
+### 权限、数据与一致性（已修）
+
+1. **Agent undo 守卫闭环**：`undo` 的有效结果若恢复 `done` 返回 `403 forbidden_done`，不再绕过 move 守卫；原文件与 rev 不变。
+2. **import 全路径 CAS**：工具、HTTP、UI、存储层统一要求 `ifRev`，首次导入 `0`；过期/缺失分别返回 `409 conflict` / `400 missing_rev`。派生移入锁内，避免旧 import 覆盖新 docs。CLI 自动读取当前 rev 后走同一 `importIntoBoard`。
+3. **幂等指纹**：journal 记录 `requestHash`；同 `opId` 不同动作/目标/内容返回 `409 idempotency_conflict`，真正重放仍不递增 rev。
+4. **锁重新设计**：`.board.lock/` 目录锁 + owner.json + 心跳 + 存活 PID 判断 + reclaim gate；活跃持有者超过 staleMs 也不会被抢占；死锁回收后多竞争者严格串行。写前快照只在原子写成功后保存，失败写不留快照、不增 rev。
+5. **注册表事务化**：`updateRegistry` 在进程内队列 + 跨进程目录锁内完成读改写；并发 bind 不丢项，损坏注册表在铺底前失败，绑定写盘失败会回滚本次创建的文档/清单。
+6. **真实路径边界**：新增 `scripts/path-guard.mjs`；docs/board/manifest 与 scaffold 做 canonical realpath 包含检查，junction/symlink 不能读写或铺底到项目外；越界 board 读取也拒绝（422）。
+7. **输入与契约校验**：请求体按 Buffer 累积后一次 UTF-8 解码，严格 MIME essence 校验；`schema/board.schema.json` 补 `derived.note` 与 `role:unmapped`，runtime 对 board v1 做完整字段类型校验；manifest 结构校验覆盖错类型/未知字段并返回 `manifest_invalid`，不再抛 TypeError；表解析按表头名取列并支持 `tables[].file` 嵌套相对路径。
+8. **UI 竞态与透明度**：视图代次 + 单一 mutation 锁防止迟到 import/write 覆盖切换后的项目；修复刷新保留失效 currentId 导致空选择；绑定弹窗真实发送 `scaffold` 勾选并在文案中说明默认/勾选副作用；导入携带 `ifRev`。
+9. **rc.2 契约适配**：四个槽位统一 `ctx.slots.inject` 声明感知生命周期（折叠重挂、卸载释放）；`startSession` 按返回 `void` 乐观收起，同步异常仍保留 footer，异步失败归宿主 notice；`adjudicating` 纳入只读收起阶段；多工作区回退改由 `useSessions(viewed mainView)→useWorkspaces.sessionIds` 推导，不读取不存在的 activeWorkspaceId；`profileContext` 从主 apply 上下文读取，无 webServer 也可用。
+10. **测试**：新增 `tests/hardening.test.mjs`（先失败后通过的 18 条回归）并扩充 client/composer rc.2 生命周期、竞态、阶段与绑定请求体断言；旧测试只更新到新契约（ifRev、严格 board fixture、rc.2 workspaceId 省略），未删除既有能力断言。
+
+### 文档与版本
+
+11. 版本 `3.8.0 → 3.9.0`；`compatibility.json` 的 `verifiedRuntime` 推进为 `0.3.0-rc.2`（Node `24.22.3`），`engines.dsh` 保持 `>=0.2.3-alpha.3 <0.4.0-0` 并在 README / DETAIL / MIGRATION 明确“区间准入 ≠ 全区间实测”。rc.1 历史证据不改。
+12. README / DETAIL / MIGRATION 修正 npm 状态（`latest=3.3.1`、`legacy=2.1.2`、3.8.0 仅 GitHub、3.9.0 未发布）、CLI 运行目录（插件包根 + `--root` 目标项目）、模板数量（11 Markdown + 1 JSON）、rollback 精确版本、删除含 overlay 的 board 的危险说法；MIGRATION 增补当前 3.3.1/3.8.0 → 3.9.0 路径。
+13. DEC-022 写回工作区决策登记并重新生成来源锁；工作区历史遗留业务文档不作大规模改写（是否归档由人另决）。
+
+### 验证与未验证
+
+- 本机 DSH `0.3.0-rc.2` / Node `24.22.3`：`npm run verify`、`npm run smoke:profile`、隔离 profile 烟测结果与测试计数见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.json`。
+- **未验证**：rc.2 桌面 GUI 真人/真实浏览器目视与焦点验收、真实模型会话技能自动路由与 slash 成功率、npm 发布与远端推送。本候选不宣称“100% 完成”，发布与最终签认归人。
+
 ## 3.8.0 — 2026-12-14
 
 **项目章程版本：把「每项目只定义一次的长期原则」变成可批准、可失效的文件，并给 5 个技能补版本溯源。零代码改动——`index.js`、`client/` 未动。**
