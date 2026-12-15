@@ -8,7 +8,7 @@
 2. **输入框快捷面板**：点输入框左侧流程图标，可新建/原地启用流程会话，或把 5 个阶段技能的 `/命令` 插入草稿首行（只预置，不自动发送）。
 3. **侧栏「项目看板」**：按流程节点展示项目进度，支持拖拽/快捷移列、备注、6 秒撤销与同步文档；调整只写 `board.json` 的 `overlay` 层，不改写 `docs/`。
 
-当前仓库版本：**3.9.0（候选版，未发布）**。
+当前版本：**3.9.0（GitHub Release `v3.9.0` 已发布；npm 待维护者手动上传）**。
 
 ## 五个技能入口
 
@@ -35,7 +35,7 @@
 
 - **npm 实际状态**：`latest = 3.3.1`、`legacy = 2.1.2`。不带版本执行 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow` 得到的是 3.3.1，不含 3.9.0 的加固与 rc.2 适配。
 - **3.8.0**：已有 GitHub Release，但未上传 npm。
-- **3.9.0**：本仓库候选；尚未 npm 发布、未建 tag。验证请用 Plugins 面板「本地目录安装」指向本包目录，或隔离 profile 烟测；发布由维护者签认。
+- **3.9.0**：GitHub tag/Release `v3.9.0` 已发布并附 tgz（commit `0a729df`，4188513 bytes，SHA-256 `52d66960…`）；**尚未 npm 发布**，上传由维护者手动完成，指南见 [evidence/npm-publication-3.9.0.md](../evidence/npm-publication-3.9.0.md)。
 
 ### 上手步骤
 

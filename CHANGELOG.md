@@ -1,8 +1,8 @@
 # CHANGELOG
 
-## 3.9.0 — 2026-12-15（候选版，未发布）
+## 3.9.0 — 2026-12-15（GitHub Release 已发布；npm 待维护者手动上传）
 
-**加固与 DSH 0.3.0-rc.2 适配版本。** 依据六位真实专家只读审查（Codebase Onboarding / Software Architect / Code Reviewer / Reality Checker / Test Automation / Technical Writer）先登记 DEC-022 再实施；不新开 4.0，不发布、不推远端。
+**加固与 DSH 0.3.0-rc.2 适配版本。** 依据六位真实专家只读审查（Codebase Onboarding / Software Architect / Code Reviewer / Reality Checker / Test Automation / Technical Writer）先登记 DEC-022 再实施；不新开 4.0。完成自动化、隔离烟测与 Computer Use 真机功能验收后，经维护者授权推送 `main`、创建 annotated tag `v3.9.0` 与 GitHub Release；**npm 未由 agent 上传，由维护者手动发布**。
 
 ### 权限、数据与一致性（已修）
 
@@ -24,11 +24,22 @@
 13. DEC-022 写回工作区决策登记并重新生成来源锁；工作区历史遗留业务文档不作大规模改写（是否归档由人另决）。
 14. **Computer Use 真机发现并修复**（`e97e3dd`）：新建出的空白流程会话已选中 `project-dev-flow`、顶部也显示「本会话已启用」，但快捷面板仍渲染可点击的「在当前空白会话启用流程」。修复后该状态显示禁用行「当前已是空白流程会话」并说明发送后可再新建，不再重复调用 `startSession`；普通空白会话原地启用路径保留，补回归测试并在真实窗口热更新后复测通过。
 
+### 发布记录（2026-12-15）
+
+| 项 | 值 |
+| :--- | :--- |
+| 远端 `main` | 推送至 `0a729df`；发布后另有一条仅文档/证据的补记提交，tag 不移动 |
+| git tag | annotated `v3.9.0`：tag 对象 `ef04fd2537774d062fa6ae93cdc25dbe802b93bf` → commit `0a729df78e324404c0b0d0a186935828393d4f8a`，已推送远端 |
+| GitHub Release | [v3.9.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0)，published `2026-12-15T05:03:50Z`，非 draft、非 prerelease；附件已上传并回读 |
+| 附件 | `yitian951012-dsh-project-dev-flow-3.9.0.tgz`：`4188513` bytes、190 files、`sha256 52d66960ccac6f4f01cbc39489b064bf97a1edf0824fa946b46f7dc32c9ca5a6`；下载回读字节一致、包身份 `@yitian951012/dsh-project-dev-flow@3.9.0` |
+| 本地制品 | 工作区 `release-assets/yitian951012-dsh-project-dev-flow-3.9.0.tgz`（不随 git 库提交） |
+| npm | **未发布**；`npm view …@3.9.0` 为 E404，`latest = 3.3.1`、`legacy = 2.1.2`。上传命令、SHA1/SHA512 integrity 与回读判据见 [evidence/npm-publication-3.9.0.md](evidence/npm-publication-3.9.0.md)，由维护者手动执行 |
+
 ### 验证与未验证
 
 - 本机 DSH `0.3.0-rc.2` / Node `24.22.3`：在干净提交 `5a9f657` 上 `node scripts/verify.mjs --json` exit 0（七步全过；单元 **352/352**、作者侧 2/2、pack 189 files/4053920 bytes 含 37 个真机证据文件）；隔离 profile 烟测 exit 0（12 项）；`npm run doctor -- --root <workspace>` exit 0（只读）。
 - **Computer Use 真机功能验收完成**：真实运行中的 rc.2 桌面窗口内验证插件详情 v3.9.0 徽标、侧栏看板与抽屉/搜索、临时项目绑定→铺底→首导、move/patch/undo、no-op/drift/sync、解绑、输入框入口、草稿插入/拒绝重复/Ctrl+Z 清空、新建流程会话、模式选择器；共 35 张窗口原始截图 + 2 张放大裁切，详见 `evidence/live-3.9.0-dsh-0.3.0-rc.2.md`。测试只写一次性临时项目并已清理，原工作区 `board.json` 保持 rev5/overlay0。
-- **仍未验证**：逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试、真实模型会话技能自动路由与 slash 成功率、工具 token 实测、npm 发布与远端推送。本候选不宣称“100% 完成”，发布与最终签认归人。
+- **仍未验证/未执行**：逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试、真实模型会话技能自动路由与 slash 成功率、工具 token 实测；npm 上传由维护者手动执行，agent 未运行 `npm publish`。本候选不宣称“100% 完成”，最终发布签认归人。
 
 ## 3.8.0 — 2026-12-14
 

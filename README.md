@@ -2,7 +2,7 @@
 
 一个面向 DSH 的开发流程插件，把「需求 → 设计 → 开发 → 验证 → 交付 → 复盘」整套工程习惯带进对话里，并把项目台账投影为可读写的进度看板。
 
-当前仓库版本：**3.9.0（候选版，未发布）**。安装后，DSH 会多出三个入口：
+当前版本：**3.9.0（GitHub Release `v3.9.0` 已发布；npm 待维护者手动上传）**。安装后，DSH 会多出三个入口：
 
 1. **会话模式「项目开发流程」**：按阶段推进任务，要求每条结论都附带命令输出、文件路径等实际证据，不替你拍板或签字。
 2. **输入框快捷按钮**：在任意会话输入框左侧点开，可新建/启用流程会话，或把 5 个阶段技能的 `/命令` 插入草稿（只预置，不自动发送）。
@@ -23,7 +23,7 @@
 
 - **npm 实际状态**：`latest = 3.3.1`、`legacy = 2.1.2`。直接执行不带版本的 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow` 解析到的是已发布的 **3.3.1**，不包含本仓库 3.9.0 的加固与 rc.2 适配。
 - **3.8.0**：已有 GitHub tag / Release，但未上传 npm。
-- **3.9.0（本仓库候选）**：未发布到 npm、未创建新 tag；需要验证请通过 Plugins 面板「本地目录安装」指向本包目录，或使用隔离 profile 运行作者侧烟测。发布、推送与建 tag 由维护者签认后操作。
+- **3.9.0（GitHub 已发布，npm 待手动上传）**：annotated tag `v3.9.0` → commit `0a729df`；[GitHub Release v3.9.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0) 已发布并附 `yitian951012-dsh-project-dev-flow-3.9.0.tgz`（4188513 bytes，SHA-256 `52d66960…`）。可通过 Release 附件或 Plugins 面板「本地目录安装」验证；**npm 尚未上传**，上传指南与 integrity 见 [evidence/npm-publication-3.9.0.md](evidence/npm-publication-3.9.0.md)。
 
 ### 三步用起来
 

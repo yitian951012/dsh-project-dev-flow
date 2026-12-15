@@ -3,7 +3,7 @@
   "kind": "compatibility-and-hardening",
   "package": "@yitian951012/dsh-project-dev-flow",
   "version": "3.9.0",
-  "status": "candidate-unreleased",
+  "status": "github-released-npm-pending",
   "verifiedAt": "2026-12-15T12:56:00+08:00",
   "subjectCommit": "5a9f657491d1f310ebb16e5028f50f0e11fb0ae8",
   "implementationCommits": [
@@ -102,14 +102,28 @@
     "npmDistTagsObserved": { "latest": "3.3.1", "legacy": "2.1.2" },
     "npmViewCommand": "npm view @yitian951012/dsh-project-dev-flow dist-tags version --json",
     "threeEightZero": "GitHub tag/Release + tgz only; not on npm",
-    "threeNineZero": "candidate only; no npm publish, no tag, no remote push in this round"
+    "threeNineZero": {
+      "status": "GitHub tag/Release published; npm not published (maintainer manual upload pending)",
+      "tag": "v3.9.0",
+      "tagObject": "ef04fd2537774d062fa6ae93cdc25dbe802b93bf",
+      "commit": "0a729df78e324404c0b0d0a186935828393d4f8a",
+      "releaseUrl": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0",
+      "publishedAt": "2026-12-15T05:03:50Z",
+      "assetName": "yitian951012-dsh-project-dev-flow-3.9.0.tgz",
+      "assetSize": 4188513,
+      "assetFileCount": 190,
+      "assetSha256": "52d66960ccac6f4f01cbc39489b064bf97a1edf0824fa946b46f7dc32c9ca5a6",
+      "readback": "GitHub asset digest matched; downloaded bytes matched sha256, size, 190 entries and package identity",
+      "npmGuide": "evidence/npm-publication-3.9.0.md",
+      "npmPublishExecutedByAgent": false
+    }
   },
   "notVerified": [
     "per-pixel visual regression, full WCAG/accessibility audit, and system-level drag gesture stress testing",
     "real model session skill auto-routing and slash invocation success rate",
     "tool schema/token measurement and real-model task success rate",
-    "npm publishing, GitHub Release/tag creation, and remote push for 3.9.0",
+    "npm publish for 3.9.0 (not executed by agent; maintainer uploads the exact GitHub Release tgz manually)",
     "compatibility of every prerelease/future version admitted by the engines range"
   ],
-  "evidenceBoundary": "Metrics are for subjectCommit 5a9f657 (including the live-discovered client fix e97e3dd and screenshot set) on a clean tree before this evidence reconciliation and CHANGELOG/live-report status update; the final docs/evidence commit changes only documentation, so pack size at final HEAD can differ slightly."
+  "evidenceBoundary": "Metrics are for subjectCommit 5a9f657 (including the live-discovered client fix e97e3dd and screenshot set) on a clean tree before verification reconciliation; release tag v3.9.0 points to 0a729df (docs/evidence only after 5a9f657). The tgz asset was packed from 0a729df before this post-release npm-publication guide was added, so final main HEAD documentation/guide differs from the tagged asset; do not repack for npm."
 }

@@ -1,6 +1,6 @@
 # 升级与迁移指南（MIGRATION）
 
-本文说明当前升级路径、环境要求与回滚方式。当前仓库版本为 **3.9.0（候选版，未发布）**。
+本文说明当前升级路径、环境要求与回滚方式。当前版本为 **3.9.0（GitHub Release `v3.9.0` 已发布；npm 待维护者手动上传）**。
 
 ---
 
@@ -10,7 +10,7 @@
   - `0.2.3-alpha.2` 及更早低于下界，`0.4.0` 及预发布高于上界，会被版本门禁拒绝。
   - 区间是准入范围，不等于区间内每个版本都通过实机验证；rc.1 的旧证据保留为历史。
 - **Node.js 版本**：`^24.22.3 || >=26.13.1`
-- **npm 实际状态**：`latest = 3.3.1`、`legacy = 2.1.2`。3.8.0 只有 GitHub tag/Release 附件；3.9.0 尚未发布到 npm，也未创建新 tag。**不要用不带版本号的 npm 命令来安装 3.9.0**——那会解析到 3.3.1。
+- **npm 实际状态**：`latest = 3.3.1`、`legacy = 2.1.2`。3.8.0、3.9.0 都只有 GitHub tag/Release 附件；3.9.0 尚未发布到 npm（由维护者手动上传）。**不要用不带版本号的 npm 命令来安装 3.9.0**——那会解析到 3.3.1。
 
 ---
 
@@ -25,8 +25,8 @@
 
 ### 2.2 安装
 
-- **本仓库候选验证**：在 DSH Plugins 面板用本地目录安装指向本包目录，或在一次性隔离 profile 运行 `npm run smoke:profile`。
-- **未来从 npm 发布后**：使用精确版本 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow@3.9.0`；发布前该版本不存在。
+- **通过 GitHub Release 安装/验证**：从 [v3.9.0 Release](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0) 下载 `yitian951012-dsh-project-dev-flow-3.9.0.tgz`（SHA-256 `52d66960…`），通过 DSH Plugins 面板本地安装或 `dsh plugin --profile <profile> add <下载的 tgz 路径>`；也可在一次性隔离 profile 运行 `npm run smoke:profile`。
+- **npm 尚未上传**：维护者按 [evidence/npm-publication-3.9.0.md](evidence/npm-publication-3.9.0.md) 手动上传并回读后，再使用精确版本 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow@3.9.0`。
 - 升级后**新开一个会话**，让 rc.2 客户端 slot 注册与 preset 使用新代码。
 
 ### 2.3 3.9.0 行为变化（需要调用方同步）
@@ -49,7 +49,7 @@ node scripts/smoke-profile.mjs
 node scripts/doctor.mjs --root <目标项目绝对路径>
 ```
 
-真机功能路径已通过 Computer Use 在运行中的 rc.2 桌面窗口验收：详情页标签、侧栏看板与搜索/抽屉、临时项目绑定→铺底→导入、move/patch/undo、no-op/drift/sync、解绑、输入框入口、阶段命令插入/拒绝重复/Ctrl+Z 清空、新建流程会话与模式选择器。测试只用一次性临时项目并已清理，记录见 `evidence/live-3.9.0-dsh-0.3.0-rc.2.md`。逐像素视觉回归、完整无障碍、真实模型技能路由与发布仍属待验证/人工签认项，见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.md`。
+真机功能路径已通过 Computer Use 在运行中的 rc.2 桌面窗口验收：详情页标签、侧栏看板与搜索/抽屉、临时项目绑定→铺底→导入、move/patch/undo、no-op/drift/sync、解绑、输入框入口、阶段命令插入/拒绝重复/Ctrl+Z 清空、新建流程会话与模式选择器。测试只用一次性临时项目并已清理，记录见 `evidence/live-3.9.0-dsh-0.3.0-rc.2.md`。逐像素视觉回归、完整无障碍、真实模型技能路由、npm 手动上传与最终人工签认仍属待验证/人工执行项，见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.md`；GitHub Release 已发布并回读，npm 上传凭据见 `evidence/npm-publication-3.9.0.md`。
 
 ---
 

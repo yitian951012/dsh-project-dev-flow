@@ -22,8 +22,27 @@
     "notVerified": [
       "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
       "真实模型会话中的技能自动路由与 slash 调用成功率、工具 token 实测",
-      "npm 3.8.0 / 3.9.0 发布（截至 2026-12-15 npm latest 仍为 3.3.1）"
+      "npm 上传（3.9.0 已打包并发布到 GitHub Release，但尚未 npm publish，由维护者手动执行；截至回读 npm latest 仍为 3.3.1）"
     ]
+  },
+  "release": {
+    "status": "github-released-npm-pending",
+    "githubTag": "v3.9.0",
+    "tagObject": "ef04fd2537774d062fa6ae93cdc25dbe802b93bf",
+    "commit": "0a729df78e324404c0b0d0a186935828393d4f8a",
+    "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0",
+    "publishedAt": "2026-12-15T05:03:50Z",
+    "asset": {
+      "name": "yitian951012-dsh-project-dev-flow-3.9.0.tgz",
+      "size": 4188513,
+      "fileCount": 190,
+      "sha256": "52d66960ccac6f4f01cbc39489b064bf97a1edf0824fa946b46f7dc32c9ca5a6"
+    },
+    "npm": {
+      "status": "not-published-manual-upload-pending",
+      "latestObserved": "3.3.1",
+      "guide": "evidence/npm-publication-3.9.0.md"
+    }
   },
   "hostContracts": {
     "hostServices": ["tools", "webServer"],
