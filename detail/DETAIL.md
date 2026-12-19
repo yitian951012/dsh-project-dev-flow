@@ -8,7 +8,7 @@
 2. **输入框快捷面板**：点输入框左侧流程图标，可新建/原地启用流程会话，或把 5 个阶段技能的 `/命令` 插入草稿首行（只预置，不自动发送）。
 3. **侧栏「项目看板」**：按流程节点展示项目进度，支持拖拽/快捷移列、备注、6 秒撤销与同步文档；调整只写 `board.json` 的 `overlay` 层，不改写 `docs/`。
 
-当前版本：**3.9.0（GitHub Release `v3.9.0` 已发布；npm 待维护者手动上传）**。
+当前仓库版本：**3.9.1（DSH `0.3.0-rc.4` 适配候选；未发布）**。公开版本 `3.9.0` 已在 GitHub Release 与 npm（当前 npm `latest = 3.9.0`）。
 
 ## 五个技能入口
 
@@ -28,14 +28,14 @@
 
 ## 环境要求与安装
 
-- **DSH 版本**：`>=0.2.3-alpha.3 <0.4.0-0`（**已校验运行时：`0.3.0-rc.2`**；`0.2.3-alpha.2` 及更早、`0.4.0` 及预发布会被版本门禁拒绝）。区间是准入范围，不等于全区间逐版实测。
+- **DSH 版本**：`>=0.2.3-alpha.3 <0.4.0-0`（**已校验运行时：`0.3.0-rc.4`**；`0.2.3-alpha.2` 及更早、`0.4.0` 及预发布会被版本门禁拒绝）。区间是准入范围，不等于全区间逐版实测；rc.2 / rc.4 证据分别保留。
 - **Node.js 版本**：`^24.22.3 || >=26.13.1`（推荐 `24.22.3`）。
 
 ### 安装与版本状态（截至 2026-12-15）
 
-- **npm 实际状态**：`latest = 3.3.1`、`legacy = 2.1.2`。不带版本执行 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow` 得到的是 3.3.1，不含 3.9.0 的加固与 rc.2 适配。
-- **3.8.0**：已有 GitHub Release，但未上传 npm。
-- **3.9.0**：GitHub tag/Release `v3.9.0` 已发布并附 tgz（commit `0a729df`，4188513 bytes，SHA-256 `52d66960…`）；**尚未 npm 发布**，上传由维护者手动完成，指南见 [evidence/npm-publication-3.9.0.md](../evidence/npm-publication-3.9.0.md)。
+- **npm 实际状态（2026-12-19 回读）**：`latest = 3.9.0`、`legacy = 2.1.2`。不带版本执行 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow` 得到 3.9.0（rc.2 口径），不含本仓库 3.9.1 的 rc.4 适配。
+- **3.9.1（当前仓库候选，未发布）**：适配 DSH `0.3.0-rc.4`；新增工具 `exec.signal` 协作取消，仅在本地通过自动化/烟测/真机功能面检查；未 push、未建 tag/Release、未上传 npm。
+- **3.9.0（公开版本）**：GitHub tag/Release `v3.9.0` 附件 commit `0a729df`、4188513 bytes、SHA-256 `52d66960…`；维护者已发布到 npm，registry 实际 `gitHead=57aace5…`、integrity `sha512-Y7Ju…`，与 tag 附件不是同一打包产物，详见 [evidence/npm-publication-3.9.0.md](../evidence/npm-publication-3.9.0.md)。
 
 ### 上手步骤
 
@@ -59,6 +59,7 @@
 8. **损坏数据不覆盖**：损坏 `board.json`、结构错误的 manifest 不被当成空数据；CLI 与 UI 导入统一走存储层，成功后保存写前快照，失败不递增 rev、不留新快照。
 9. **rc.2 会话入口**：`startSession` 返回 `void`，调用成功后乐观收起面板，异步失败由宿主 Workspace notice 展示；`adjudicating / submitting / sending` 阶段自动收起；主面板多工作区回退按当前查看 Session 的 Workspace 归属推导，不猜第一个工作区。
 10. **已启用空白流程会话**：面板显示「当前已是空白流程会话」并停用重复启用入口；可直接插入阶段技能或开始输入，开始对话后再回来新建另一个流程会话。
+11. **rc.4 工具协作取消**：`project_board` 的 `execute(args, exec)` 观察 `exec.signal`；预取消返回 `aborted` 且不读写，等锁期间 abort 可取消，取消前不写盘。rc.4 下 `host` 省略只在本机可用、`isConcurrencySafe` 省略按独占调度，与本工具本地文件语义一致。
 
 ## 常用维护命令（插件包根目录）
 

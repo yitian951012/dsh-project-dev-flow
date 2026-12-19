@@ -48,7 +48,7 @@ window.__ModuleLoader__.load({
     const pathOf = (workspace) => text(workspace && (workspace.path || workspace.dir || workspace.root))
 
     /**
-     * rc.2 的 WorkspaceSnapshot 没有 activeWorkspace 字段；当前工作区只能由“正被主视图查看的
+     * rc.2 起（rc.4 复核仍一致）WorkspaceSnapshot 没有 activeWorkspace 字段；当前工作区只能由“正被主视图查看的
      * Session → 所属 Workspace”推导。没有 viewed session 时仅在单工作区下无歧义回退；
      * 多工作区且无法判定时返回 null，不猜 items[0]，UI 继续依赖显式绑定。
      */
@@ -1962,7 +1962,7 @@ window.__ModuleLoader__.load({
     const COMPOSER_STYLE_ID = 'pdflow-composer-styles'
     const COMPOSER_PRESET = 'project-dev-flow'
     const PANEL_WIDTH = 360
-    // rc.2 的 adjudicating / submitting / sending 三个阶段编辑器都冻结；面板必须收起，避免死按钮。
+    // rc.2 起（rc.4 复核仍一致）adjudicating / submitting / sending 三个阶段编辑器都冻结；面板必须收起，避免死按钮。
     const COMPOSER_CLOSE_PHASES = ['adjudicating', 'submitting', 'sending']
 
     // 选择器身份必须稳定：每次渲染新建箭头函数会击穿宿主快照缓存。
@@ -2284,7 +2284,7 @@ window.__ModuleLoader__.load({
       }
       const bound = presetKnown === true && text(preset) === COMPOSER_PRESET
 
-      // rc.2 的 startSession 在省略 workspaceId 时继承「当前或最近工作区」，不读取不存在的 activeWorkspace 字段。
+      // rc.2 起（rc.4 复核仍一致）startSession 在省略 workspaceId 时继承「当前或最近工作区」，不读取不存在的 activeWorkspace 字段。
 
       // 当前会话是否仍是“没跑过 turn 的空白会话”：blank 会被 connectWorkspace 解析复用。
       // 新建流程会话必须按它分支，否则宿主换 preset 保留的原草稿会被 append 再写一遍。
@@ -2446,7 +2446,7 @@ window.__ModuleLoader__.load({
       /**
        * 新建会话：只在“非 blank 且草稿非空”时把草稿预置进新会话（whenDraftExists=append）。
        * blank 会话可能被宿主复用并保留原草稿，再传 prompt 会重复追加，因此只传 agentPreset。
-       * rc.2 的 startSession 返回 void 并由宿主 workspace notice 报告异步失败：调用成功即乐观收起面板；
+       * rc.2 起（rc.4 复核仍一致）startSession 返回 void 并由宿主 workspace notice 报告异步失败：调用成功即乐观收起面板；
        * 同步异常仍留在面板显示 footer。若旧宿主/夹具明确返回 Promise，则继续按其结果处理。全程绝不 submit。
        */
       const createSession = () => {
@@ -2465,7 +2465,7 @@ window.__ModuleLoader__.load({
             outcome.then(() => setOpen(false), fail)
             return
           }
-          // rc.2：startSession 返回 void。异步失败由宿主 Workspace notice 呈现，面板不伪装成能感知它。
+          // rc.2 起至 rc.4：startSession 返回 void。异步失败由宿主 Workspace notice 呈现，面板不伪装成能感知它。
           setOpen(false)
         } catch (error) {
           fail(error)
@@ -2632,7 +2632,7 @@ window.__ModuleLoader__.load({
         if (workspace && typeof workspace.pickDirectory === 'function') pickDirectory = () => workspace.pickDirectory()
       })
 
-      // rc.2：slots.register 只对已声明槽位成功；必须经 slots.inject 等待声明、随声明生命周期重挂并在折叠时自动清理。
+      // rc.2 起（rc.4 复核仍一致）：slots.register 只对已声明槽位成功；必须经 slots.inject 等待声明、随声明生命周期重挂并在折叠时自动清理。
       // 每个槽位单独挂载：一个 register 失败不能连带丢掉其他入口（D3）；真实失败仍记入 SLOT_HEALTH 可见告警。
       ctx.effect(() => {
         const disposers = []

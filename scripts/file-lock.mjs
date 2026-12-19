@@ -108,6 +108,14 @@ function reclaimIfDead(lockDir, staleMs) {
  */
 export async function acquireFileLock(lockDir, opts = {}) {
   const absLock = resolve(lockDir)
+  const signal = opts.signal
+  const aborted = () => ({
+    ok: false,
+    status: 499,
+    code: 'aborted',
+    message: '操作已取消，未获取锁、未写入资源'
+  })
+  if (signal?.aborted) return aborted()
   mkdirSync(dirname(absLock), { recursive: true })
   const staleMs = Number.isFinite(opts.staleMs) ? Math.max(0, opts.staleMs) : 10_000
   const timeoutMs = Number.isFinite(opts.timeoutMs) ? Math.max(10, opts.timeoutMs) : 2_000
@@ -122,6 +130,7 @@ export async function acquireFileLock(lockDir, opts = {}) {
   const deadline = Date.now() + timeoutMs
 
   for (;;) {
+    if (signal?.aborted) return aborted()
     let created = false
     try {
       created = tryCreateLock(absLock, owner)
@@ -150,6 +159,10 @@ export async function acquireFileLock(lockDir, opts = {}) {
         const current = readOwner(absLock)
         if (current?.nonce !== nonce) return
         try { rmSync(absLock, { recursive: true, force: true }) } catch { /* 忽略 */ }
+      }
+      if (signal?.aborted) {
+        release()
+        return aborted()
       }
       return { ok: true, release }
     }

@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "kind": "rc4-compatibility-and-tool-cancellation",
+  "package": "@yitian951012/dsh-project-dev-flow",
+  "version": "3.9.1",
+  "status": "local-candidate-unreleased",
+  "verifiedAt": "2026-12-19T10:24:25+08:00",
+  "runtime": {
+    "dsh": "0.3.0-rc.4",
+    "node": "24.22.3",
+    "npm": "11.19.1"
+  },
+  "verifiedRuntime": {
+    "dsh": "0.3.0-rc.4",
+    "node": "24.22.3",
+    "evidence": "evidence/compat-3.9.1-dsh-0.3.0-rc.4.json",
+    "liveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md"
+  },
+  "verification": {
+    "verify": {
+      "command": "node scripts/verify.mjs --json",
+      "exitCode": 0,
+      "ok": true,
+      "dshVersion": "0.3.0-rc.4",
+      "node": "v24.22.3",
+      "steps": [
+        { "id": "validate", "exitCode": 0 },
+        { "id": "sources", "exitCode": 0, "docs": 39, "entries": 39 },
+        { "id": "lock", "exitCode": 0 },
+        { "id": "patch", "exitCode": 0 },
+        { "id": "test", "exitCode": 0, "tests": 353, "pass": 353, "fail": 0 },
+        { "id": "test:source", "exitCode": 0, "tests": 2, "pass": 2, "fail": 0 },
+        { "id": "pack", "exitCode": 0, "files": 202, "size": 5771406 }
+      ]
+    },
+    "tests": {
+      "command": "node scripts/run-tests.mjs",
+      "exitCode": 0,
+      "tests": 353,
+      "suites": 38,
+      "pass": 353,
+      "fail": 0,
+      "newRegressionTests": {
+        "rc4ToolRunContextSignalCancellation": 1
+      }
+    },
+    "smokeProfile": {
+      "command": "node scripts/smoke-profile.mjs",
+      "exitCode": 0,
+      "assertionsPassed": 12,
+      "method": "disposable copy of workspace package; inherited DSH_PROFILE / DSH_PROFILE_DIR removed; isolated temporary DSH_HOME; real installed rc.4 CLI",
+      "covered": [
+        "dsh plugin add installs bundle",
+        "profile records dependency and bundles",
+        "dump-config succeeds on rc.4",
+        "preset-project-dev-flow is assembled",
+        "mode label is visible",
+        "tool-schedule remains disabled",
+        "three forbidden tool clusters are not declared by this package",
+        "base-only probe profile provides root rows",
+        "bundle uninstall succeeds and preset disappears"
+      ]
+    }
+  },
+  "rc4ContractAudit": {
+    "method": "Read installed @deepseek-ai/*/src from app.asar plus real GUI and live host tool call; upgrade-guide README in rc.4 still lists v0.3.0-rc.2 as newest section, so no rc.3/rc.4 upgrade-guide entries were available to rely on",
+    "toolDefinition": {
+      "execute": "execute(args, exec); exec is ToolRunContext carrying signal",
+      "output": "output { schema, render, presentationMeta? } mandatory and asserted at registration; plugin schema/render passes and live tool call succeeds",
+      "guidance": "guidance { section?, order, text, retirement? }; TOOL_REPORT still exists at SECTION_ORDERS value 2900",
+      "host": "host omitted = tool runs only on local host; project_board intentionally local-only because it reads/writes local profile and project paths",
+      "concurrency": "isConcurrencySafe omitted = exclusive dispatch; plugin omits it conservatively",
+      "restrict": "tools.restrict requires scoped context; deny accepts non-reserved names not yet offered; allow must name inherited tools; preset-budget deny list remains valid"
+    },
+    "cancellation": "3.9.1 execute(args, exec) reads exec.signal; pre-aborted returns {ok:false,status:499,code:'aborted'} without read/write; board-store checks signal before lock, after lock acquisition/read, before atomic write; file-lock wait observes signal and returns aborted; aborted calls leave rev/overlay/history/tmp unchanged",
+    "webServer": "register({ kind:'exact', path, handler, auth:'required' }) remains; handler receives IncomingMessage/ServerResponse",
+    "clientModules": "dsh.client.web platform/immediately/inject and static __ModuleLoader__ factory remain; package manifest accepted in real rc.4 desktop loading",
+    "slots": "slots.inject(name, callback) lifecycle and all four target slots remain: main, sidebar.panellist, plugins.detail.badge, conversation.input.left",
+    "standardProps": "GlobalStandardProps.useWorkspaces, useSessions; SessionStandardProps useConversation/useInput/inputActions, useSession/useProjection remain; rc.4 adds useConversation which this plugin does not consume",
+    "workspace": "WorkspaceSnapshot still has no activeWorkspaceId; viewed session retainedBy.mainView>0 -> workspace.sessionIds fallback remains valid; startSession still returns void and omits workspaceId inherits current/recent workspace",
+    "input": "readonly phase still plain|adjudicating|claimed|submitting|sending; insertText/facade behavior still accepted in live rc.4 draft insertion and Ctrl+Z clear",
+    "profileContext": "still provided before plugin composition; main apply ctx.get path remains valid without webServer",
+    "presetReferencedRows": "all non-local plugin names referenced by cordis.patch.yml exist in rc.4; tool-subagent modelSelection/modelDiscovery fields accepted; tool-subagent-control interrupt:false accepted; plan-mode only section accepted; tool-schedule disabled recognized",
+    "liveToolCall": "project_board action=projects on rc.4 returned ok:true, configured:2, available projects 项目管理 rev6/150 and 计算器 rev12/32"
+  },
+  "publication": {
+    "current": { "version": "3.9.1", "published": false, "tag": null, "githubRelease": null, "npmPublishExecutedByAgent": false },
+    "npmDistTagsObserved": { "latest": "3.9.0", "legacy": "2.1.2" },
+    "threeNineZeroNpm": {
+      "publishedByMaintainer": true,
+      "publishedAt": "2026-12-15T05:16:48.270Z",
+      "gitHead": "57aace57f0214c3906e7a863a421f92316490fc6",
+      "integrity": "sha512-Y7JufUqPTyG2Eod9i64/hQ4SnOLu3JEcTI3oFfibTVQAu3Tkw8VDS/kP6uXsqNGWXkz5e4Qlqy7LNgCWLhErKw==",
+      "shasum": "2c6a816de193359554095f2eaa39994ddad25291",
+      "note": "Registry artifact differs byte-wise from GitHub Release v3.9.0 tgz built from tag commit 0a729df; registry values above are authoritative for npm and are recorded in evidence/npm-publication-3.9.0.md"
+    }
+  },
+  "notVerified": [
+    "per-pixel visual regression, full WCAG/accessibility audit, system-level drag gesture stress testing",
+    "real model session skill auto-routing and slash invocation success rate, tool token measurement and real-model task success rate",
+    "full rc.4 GUI write E2E (temp project bind/import/move/patch/undo/sync/unbind) was not rerun; rc.2 historical E2E evidence retained and write invariants covered by automation",
+    "3.9.1 npm publish, remote push, tag or GitHub Release (local candidate only by explicit user scope)",
+    "compatibility of every prerelease/future version admitted by engines range"
+  ],
+  "evidenceBoundary": "Metrics are captured on the local 3.9.1 candidate before any commit; no remote or npm publication is performed for 3.9.1. GitHub Release v3.9.0 and npm 3.9.0 remain separate published artifacts with distinct provenance described above."
+}

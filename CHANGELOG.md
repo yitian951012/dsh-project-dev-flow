@@ -1,6 +1,26 @@
 # CHANGELOG
 
-## 3.9.0 — 2026-12-15（GitHub Release 已发布；npm 待维护者手动上传）
+## 3.9.1 — 2026-12-19（DSH 0.3.0-rc.4 适配，本地候选未发布）
+
+**兼容校准 + host 工具协作取消 patch。** 依据 DEC-023；不新增看板契约/数据迁移，不开 4.0；版本 `3.9.0 → 3.9.1`，仅本地验证，未 commit/push、未建 tag/Release、未执行 npm publish。
+
+### rc.4 检查与适配
+
+1. **真实环境基线**：`dsh --version = 0.3.0-rc.4`，runtime.json / ASAR 核心包均 rc.4；rc.4 安装包内 upgrade-guide 最新节仍停在 rc.2，未提供 rc.3/rc.4 专项条目，因此改为直接核对 ASAR 源码并做真实桌面/工具运行时检查，不把“无条目”当无变化。
+2. **工具协作取消（代码适配）**：`project_board.execute(args, exec)` 读取 rc.4 `ToolRunContext.signal`；调用前已取消返回 `{ok:false,status:499,code:'aborted'}` 且不读写；`file-lock.mjs` 等待锁时可被 `AbortSignal` 即时取消；`board-store.mjs` 在锁前/读后/写前检查 signal，取消不写盘、不递增 rev、不留历史快照。新增回归用例验证预取消与等锁 abort，文件/rev/overlay 不变。
+3. **其余契约复核**：rc.4 `tools.register` 的 output.schema+render、guidance/TOOL_REPORT、`host` 省略=仅本地、`isConcurrencySafe` 省略=独占、`tools.restrict({deny})` scoped 语义；webServer exact/auth required；dsh.client 清单；四个 slots.inject 与声明生命周期；startSession(void)、WorkspaceSnapshot/useSessions→Workspace 回退、input phases/insertText；profileContext 与 preset 引用的宿主行均保持。客户端相关注释更新为“rc.2 起，rc.4 复核仍一致”。
+4. **兼容性声明与测试**：`compatibility.json` 的 verifiedRuntime 推进为 `0.3.0-rc.4`（Node 24.22.3），记录工具执行/取消/宿主模式契约；`engines.dsh` 范围不变；rc.2 历史证据不改；`tests/compatibility.test.mjs` / `contract-consistency.test.mjs` 改为 rc.4 口径，同时保留 rc.1/rc.2 历史接受断言。
+5. **文献与证据**：新增 rc.4 兼容证据 `evidence/compat-3.9.1-dsh-0.3.0-rc.4.json/.md` 与 Computer Use 真机记录 `evidence/live-3.9.1-dsh-0.3.0-rc.4.md`（5 张窗口原图 + 3 张放大裁切）；README / DETAIL / MIGRATION / 证据索引同步 3.9.1 与 rc.4 口径；工作区 DEC-023、交付说明与来源锁更新。
+6. **npm 3.9.0 实际状态纠偏**：维护者已将 3.9.0 发布到 npm，2026-12-19 回读 `latest = 3.9.0`、`legacy = 2.1.2`，registry `gitHead = 57aace5…`、integrity `sha512-Y7Ju…`、`shasum 2c6a…`、发布时间 `2026-12-15T05:16:48.270Z`；它与 tag `v3.9.0`（commit `0a729df`）的 GitHub 附件（190 files / 4188513 bytes / integrity `sha512-vrGs…`）不是同一字节包。`evidence/npm-publication-3.9.0.md` 追加 §0 实际回读与来源差异，registry 作为 npm 事实源；不篡改历史预备指纹。
+
+### 验证与未验证
+
+- 本机 DSH `0.3.0-rc.4` / Node `24.22.3`：`node scripts/verify.mjs --json` exit 0（七步全过；单元 **353/353**、作者侧 2/2）；隔离 profile 烟测 exit 0（12 项）；当前会话真实 `project_board projects` 只读调用 ok；Computer Use 在 rc.4 真机验证插件详情 v3.9.0 徽标、侧栏看板只读（rev6/150/drift）、输入框面板、需求受理草稿插入未发送、Ctrl+Z 清空恢复原会话。完整证据见 `evidence/compat-3.9.1-dsh-0.3.0-rc.4.md` / `.json`、`evidence/live-3.9.1-dsh-0.3.0-rc.4.md`。
+- **未验证/未执行**：rc.4 真机本轮只读看板+草稿，未重跑完整临时项目绑定→写入→解绑 E2E（rc.2 历史全量 E2E 保留；写入/取消不变量由自动化覆盖）；逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力、真实模型技能路由与工具 token 未做；3.9.1 未 commit/push/tag/Release/npm publish，由维护者决定后续发布。
+
+## 3.9.0 — 2026-12-15（GitHub Release 已发布；维护者已手动发布 npm）
+
+> 发布后回读修正：npm registry 实际 `latest = 3.9.0`，registry integrity/shasum/gitHead 与 GitHub Release tag 附件不同；详见 `evidence/npm-publication-3.9.0.md` §0。
 
 **加固与 DSH 0.3.0-rc.2 适配版本。** 依据六位真实专家只读审查（Codebase Onboarding / Software Architect / Code Reviewer / Reality Checker / Test Automation / Technical Writer）先登记 DEC-022 再实施；不新开 4.0。完成自动化、隔离烟测与 Computer Use 真机功能验收后，经维护者授权推送 `main`、创建 annotated tag `v3.9.0` 与 GitHub Release；**npm 未由 agent 上传，由维护者手动发布**。
 
@@ -33,7 +53,7 @@
 | GitHub Release | [v3.9.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0)，published `2026-12-15T05:03:50Z`，非 draft、非 prerelease；附件已上传并回读 |
 | 附件 | `yitian951012-dsh-project-dev-flow-3.9.0.tgz`：`4188513` bytes、190 files、`sha256 52d66960ccac6f4f01cbc39489b064bf97a1edf0824fa946b46f7dc32c9ca5a6`；下载回读字节一致、包身份 `@yitian951012/dsh-project-dev-flow@3.9.0` |
 | 本地制品 | 工作区 `release-assets/yitian951012-dsh-project-dev-flow-3.9.0.tgz`（不随 git 库提交） |
-| npm | **未发布**；`npm view …@3.9.0` 为 E404，`latest = 3.3.1`、`legacy = 2.1.2`。上传命令、SHA1/SHA512 integrity 与回读判据见 [evidence/npm-publication-3.9.0.md](evidence/npm-publication-3.9.0.md)，由维护者手动执行 |
+| npm | **维护者已手动发布**（2026-12-19 回读）：`latest = 3.9.0`、`legacy = 2.1.2`，发布时间 `2026-12-15T05:16:48.270Z`；registry `gitHead = 57aace5…`、integrity `sha512-Y7Ju…`、shasum `2c6a816d…`。registry 制品与上表 GitHub tag 附件不是同一字节包；预备指纹与来源差异见 [evidence/npm-publication-3.9.0.md](evidence/npm-publication-3.9.0.md) §0 |
 
 ### 验证与未验证
 

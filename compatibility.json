@@ -7,48 +7,68 @@
     "node": "^24.22.3 || >=26.13.1"
   },
   "verifiedRuntime": {
-    "dsh": "0.3.0-rc.2",
+    "dsh": "0.3.0-rc.4",
     "node": "24.22.3",
-    "evidence": "evidence/compat-3.9.0-dsh-0.3.0-rc.2.json",
-    "scope": "包校验 + 全量自动化测试 + 隔离 profile 装配/卸载烟测 + Computer Use 真机 GUI 功能验收；逐像素视觉、完整无障碍与真实模型路由仍未验证"
+    "evidence": "evidence/compat-3.9.1-dsh-0.3.0-rc.4.json",
+    "liveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md",
+    "scope": "包校验 + 全量自动化测试 + 隔离 profile 装配/卸载烟测 + Computer Use 真机功能面检查（详情徽标、侧栏看板只读、输入框面板、草稿插入/Ctrl+Z 清空）+ 当前会话真实 project_board 工具只读调用；逐像素视觉、完整无障碍、真实模型路由与 rc.4 全量写入 E2E 未重跑（写入语义由自动化套件覆盖）"
   },
   "verificationScope": {
     "verified": [
-      "npm run verify（validate / sources / lock / patch / tests / test:source / pack）",
-      "npm run smoke:profile（隔离 profile 在真实 rc.2 CLI 上安装、dump-config、卸载）",
-      "rc.2 契约回归：slots.inject 声明生命周期、startSession 返回 void、useSessions→Workspace 回退、adjudicating、profileContext",
-      "Computer Use 真机 GUI 功能验收（evidence/live-3.9.0-dsh-0.3.0-rc.2.md）：插件详情徽标、侧栏看板、未映射抽屉/搜索、绑定→铺底→导入、move/patch/undo、no-op/drift/sync、解绑、输入框入口、草稿插入/拒绝/撤销、新建流程会话、模式选择器、已启用空白会话修复复测"
+      "node scripts/verify.mjs --json（validate / sources / lock / patch / test / test:source / pack；目标运行时 rc.4）",
+      "node scripts/smoke-profile.mjs（一次性副本 + 隔离 DSH_HOME，在真实 rc.4 CLI 上安装、dump-config、卸载；12 项）",
+      "rc.4 契约复核：ToolDefinition.execute(args, exec.signal)/output.schema+render/host 省略本地/isConcurrencySafe 省略独占、tools.restrict deny 任意非保留名；webServer 签名、client 清单、slots.inject、startSession void、WorkspaceSnapshot/useSessions、input phases、profileContext 均保持",
+      "rc.4 工具协作取消回归：预取消 signal 返回 aborted 且不写盘；等锁期间 abort 及时返回 aborted，文件/rev 不变",
+      "Computer Use 在真实运行的 rc.4 桌面窗口验证（evidence/live-3.9.1-dsh-0.3.0-rc.4.md）：插件详情 v3.9.0 与事实源徽标、侧栏「项目看板」打开并只读显示 rev6/150 条与 drift、输入框流程面板打开并显示已启用/五阶段/仅手动、点需求受理只插入未发送、聚焦编辑器 Ctrl+Z 清空恢复占位；真实 project_board projects 调用成功。rc.2 全量写入 E2E 证据保留在 evidence/live-3.9.0-dsh-0.3.0-rc.2.md 作为历史"
     ],
     "notVerified": [
       "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
       "真实模型会话中的技能自动路由与 slash 调用成功率、工具 token 实测",
-      "npm 上传（3.9.0 已打包并发布到 GitHub Release，但尚未 npm publish，由维护者手动执行；截至回读 npm latest 仍为 3.3.1）"
+      "rc.4 上重新执行完整临时项目绑定→写入→解绑 E2E（本轮真机只读+草稿；写入不变量由自动化覆盖）",
+      "3.9.1 的 npm 上传/远端推送/tag/Release（本轮只做本地候选；维护者已发布的 npm latest 为 3.9.0）"
     ]
   },
   "release": {
-    "status": "github-released-npm-pending",
-    "githubTag": "v3.9.0",
-    "tagObject": "ef04fd2537774d062fa6ae93cdc25dbe802b93bf",
-    "commit": "0a729df78e324404c0b0d0a186935828393d4f8a",
-    "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0",
-    "publishedAt": "2026-12-15T05:03:50Z",
-    "asset": {
-      "name": "yitian951012-dsh-project-dev-flow-3.9.0.tgz",
-      "size": 4188513,
-      "fileCount": 190,
-      "sha256": "52d66960ccac6f4f01cbc39489b064bf97a1edf0824fa946b46f7dc32c9ca5a6"
+    "current": {
+      "version": "3.9.1",
+      "status": "local-candidate-not-published",
+      "npmPublishExecuted": false,
+      "tag": null,
+      "githubRelease": null
     },
-    "npm": {
-      "status": "not-published-manual-upload-pending",
-      "latestObserved": "3.3.1",
-      "guide": "evidence/npm-publication-3.9.0.md"
+    "previous": {
+      "version": "3.9.0",
+      "status": "github-released-and-npm-published-by-maintainer",
+      "githubTag": "v3.9.0",
+      "tagObject": "ef04fd2537774d062fa6ae93cdc25dbe802b93bf",
+      "commit": "0a729df78e324404c0b0d0a186935828393d4f8a",
+      "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0",
+      "publishedAt": "2026-12-15T05:03:50Z",
+      "asset": {
+        "name": "yitian951012-dsh-project-dev-flow-3.9.0.tgz",
+        "size": 4188513,
+        "fileCount": 190,
+        "sha256": "52d66960ccac6f4f01cbc39489b064bf97a1edf0824fa946b46f7dc32c9ca5a6"
+      },
+      "npm": {
+        "status": "published-by-maintainer",
+        "distTagsObserved": { "latest": "3.9.0", "legacy": "2.1.2" },
+        "publishedAt": "2026-12-15T05:16:48.270Z",
+        "gitHead": "57aace57f0214c3906e7a863a421f92316490fc6",
+        "integrity": "sha512-Y7JufUqPTyG2Eod9i64/hQ4SnOLu3JEcTI3oFfibTVQAu3Tkw8VDS/kP6uXsqNGWXkz5e4Qlqy7LNgCWLhErKw==",
+        "shasum": "2c6a816de193359554095f2eaa39994ddad25291",
+        "provenanceNote": "registry artifact was published from/packed at gitHead 57aace5 and is not byte-identical to the GitHub Release tgz from tag commit 0a729df; registry metadata is authoritative for npm",
+        "guide": "evidence/npm-publication-3.9.0.md"
+      }
     }
   },
   "hostContracts": {
     "hostServices": ["tools", "webServer"],
     "optionalHostServices": ["profileContext（主上下文 ctx.get 读取；缺失时回退 DSH_PROFILE_DIR / DSH_HOME / ~/.dsh）"],
-    "tool": "ctx.tools.register({ name, description, guidance, parameters, output, execute })",
-    "guidance": "section: project-board；order: TOOL_REPORT（宿主 SECTION_ORDERS 键名）",
+    "tool": "ctx.tools.register({ name, description, guidance, parameters, output, execute(args, exec) })",
+    "toolExecution": "rc.4 execute(args, exec)；output.schema + render 经注册校验；host 省略 = 仅本地主机（本工具只读写本机 profile/项目路径）；isConcurrencySafe 省略 = 独占调度；观察 exec.signal：预取消返回 aborted 不读写，等锁期间可被 AbortSignal 打断，取消前不写盘",
+    "toolRestriction": "rc.4 tools.restrict({ deny }) 必须在 scoped context；deny 接受尚未提供的非保留名，allow 必须命中继承工具；preset-budget 保留 deny 并仅对 requires a scoped context 降级",
+    "guidance": "section: project-board；order: TOOL_REPORT（rc.4 SECTION_ORDERS 仍为 2900）",
     "writeCas": "move / patch / undo / import 全部要求 ifRev；首次导入 ifRev=0；同 opId 不同请求指纹返回 idempotency_conflict",
     "actorGuard": "actor='agent' 时 move 与 undo 的有效结果都不得为 done",
     "lock": ".board.lock/ 为目录锁（owner.json + 心跳 + 存活 PID 判定 + reclaim gate）；活跃持有者不按年龄回收",
@@ -62,7 +82,7 @@
       "slotRegistration": "四个槽位统一经 ctx.slots.inject(name, () => ctx.slots.register(...))，等待声明并随声明生命周期重挂",
       "clientServices": ["layout", "uiWorkspace", "locale", "slots"],
       "standardProps": ["useWorkspaces", "useSessions", "useInput", "inputActions", "useProjection", "useSession"],
-      "startSession": "rc.2 返回 void；插件按乐观收起处理，同步异常保留面板并显示 footer，异步失败由宿主 Workspace notice 呈现",
+      "startSession": "rc.2 起至 rc.4 返回 void；插件按乐观收起处理，同步异常保留面板并显示 footer，异步失败由宿主 Workspace notice 呈现",
       "workspaceFallback": "主面板回退读取当前 viewed Session（retainedBy.mainView>0）所属 Workspace 的 path；无 viewed Session 时仅单工作区可无歧义回退，多工作区不猜",
       "readOnlyInputPhases": ["adjudicating", "submitting", "sending"]
     }

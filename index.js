@@ -941,8 +941,14 @@ export function apply(ctx, config) {
           return [{ type: 'text', text: JSON.stringify(value, null, 2) }]
         }
       },
-      async execute(args) {
+      async execute(args, exec = {}) {
         const action = args?.action
+        // rc.4 ToolRunContext：协作观察 exec.signal；预取消直接返回，等锁期间由 file-lock 取消，取消前不写盘。
+        const signal = exec && typeof exec === 'object' ? exec.signal : undefined
+        if (signal?.aborted) {
+          return { ok: false, status: 499, code: 'aborted', message: '工具调用已取消，未读写看板' }
+        }
+        const lockOpts = signal ? { signal } : undefined
         if (action === 'projects') return routes.catalog.projects()
 
         if (action === 'list') {
@@ -1006,7 +1012,8 @@ export function apply(ctx, config) {
               note: args.note,
               ifRev: args.ifRev,
               actor: 'agent',
-              opId: args.opId
+              opId: args.opId,
+              lockOpts
             })
           } else if (action === 'patch') {
             res = await patchItem({
@@ -1019,7 +1026,8 @@ export function apply(ctx, config) {
               order: args.order,
               ifRev: args.ifRev,
               actor: 'agent',
-              opId: args.opId
+              opId: args.opId,
+              lockOpts
             })
           } else if (action === 'undo') {
             res = await undoBoard({
@@ -1027,7 +1035,8 @@ export function apply(ctx, config) {
               ifRev: args.ifRev,
               targetRev: args.targetRev,
               actor: 'agent',
-              opId: args.opId
+              opId: args.opId,
+              lockOpts
             })
           } else {
             res = await importIntoBoard({
@@ -1036,7 +1045,8 @@ export function apply(ctx, config) {
               boardPath: target.boardPath,
               ifRev: args.ifRev,
               actor: 'agent',
-              opId: args.opId
+              opId: args.opId,
+              lockOpts
             })
           }
           if (res.ok) routes.catalog.cache.delete(target.boardPath)

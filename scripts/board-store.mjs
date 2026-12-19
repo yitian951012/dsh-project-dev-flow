@@ -45,6 +45,16 @@ function cloneJson(value) {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
 }
 
+function abortIfRequested(lockOpts) {
+  if (!lockOpts?.signal?.aborted) return null
+  return {
+    ok: false,
+    status: 499,
+    code: 'aborted',
+    message: '操作已取消，未写入看板'
+  }
+}
+
 const plainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
 function onlyKeys(object, allowed, path, fail) {
@@ -166,7 +176,8 @@ export async function withBoardLock(boardPath, fn, opts = {}) {
     staleMs: Number.isFinite(opts.staleMs) ? opts.staleMs : DEFAULT_STALE_LOCK_MS,
     timeoutMs: Number.isFinite(opts.timeoutMs) ? opts.timeoutMs : DEFAULT_LOCK_TIMEOUT_MS,
     pollMs: opts.pollMs,
-    opId: opts.opId
+    opId: opts.opId,
+    signal: opts.signal
   })
   if (!lock.ok) return lock
   try {
@@ -357,10 +368,14 @@ export async function moveItem({ boardPath, id, kind, anchorDoc, anchorLine, lan
     note: typeof note === 'string' ? note : null
   })
 
+  const preAborted = abortIfRequested(lockOpts)
+  if (preAborted) return preAborted
   return withBoardLock(boardPath, async () => {
     const read = readBoardStrict(boardPath)
     if (!read.ok) return read
     const board = read.board
+    const aborted = abortIfRequested(lockOpts)
+    if (aborted) return aborted
 
     const dup = checkIdempotent(board, opId, requestHash)
     if (dup) return dup
@@ -405,6 +420,8 @@ export async function moveItem({ boardPath, id, kind, anchorDoc, anchorLine, lan
     }
 
     const nextBoard = { ...board, rev: nextRev, items, journal: appendJournal(board, journalEntry) }
+    const abortedBeforeWrite = abortIfRequested(lockOpts)
+    if (abortedBeforeWrite) return abortedBeforeWrite
     const written = await atomicWriteJson(boardPath, nextBoard, writeOpts)
     if (!written.ok) return written
     try { saveHistorySnapshot(boardPath, board) } catch { /* 主写已成功，历史清理失败不回滚数据 */ }
@@ -425,10 +442,14 @@ export async function patchItem({ boardPath, id, kind, anchorDoc, anchorLine, no
     note: hasNote ? note : null, order: hasOrder ? order : null
   })
 
+  const preAborted = abortIfRequested(lockOpts)
+  if (preAborted) return preAborted
   return withBoardLock(boardPath, async () => {
     const read = readBoardStrict(boardPath)
     if (!read.ok) return read
     const board = read.board
+    const aborted = abortIfRequested(lockOpts)
+    if (aborted) return aborted
 
     const dup = checkIdempotent(board, opId, requestHash)
     if (dup) return dup
@@ -472,6 +493,8 @@ export async function patchItem({ boardPath, id, kind, anchorDoc, anchorLine, no
     }
 
     const nextBoard = { ...board, rev: nextRev, items, journal: appendJournal(board, journalEntry) }
+    const abortedBeforeWrite = abortIfRequested(lockOpts)
+    if (abortedBeforeWrite) return abortedBeforeWrite
     const written = await atomicWriteJson(boardPath, nextBoard, writeOpts)
     if (!written.ok) return written
     try { saveHistorySnapshot(boardPath, board) } catch { /* 主写已成功 */ }
@@ -482,10 +505,14 @@ export async function patchItem({ boardPath, id, kind, anchorDoc, anchorLine, no
 /** 精确撤销最近一条尚未被新写入/导入覆盖的 move 或 patch 操作。 */
 export async function undoBoard({ boardPath, ifRev, targetRev, actor = 'user', opId, lockOpts, writeOpts } = {}) {
   const requestHash = fingerprint({ op: 'undo', actor, targetRev: Number.isInteger(targetRev) ? targetRev : null })
+  const preAborted = abortIfRequested(lockOpts)
+  if (preAborted) return preAborted
   return withBoardLock(boardPath, async () => {
     const read = readBoardStrict(boardPath)
     if (!read.ok) return read
     const board = read.board
+    const aborted = abortIfRequested(lockOpts)
+    if (aborted) return aborted
 
     const dup = checkIdempotent(board, opId, requestHash)
     if (dup) return dup
@@ -555,6 +582,8 @@ export async function undoBoard({ boardPath, ifRev, targetRev, actor = 'user', o
     }
 
     const nextBoard = { ...board, rev: nextRev, items, journal: appendJournal(board, journalEntry) }
+    const abortedBeforeWrite = abortIfRequested(lockOpts)
+    if (abortedBeforeWrite) return abortedBeforeWrite
     const written = await atomicWriteJson(boardPath, nextBoard, writeOpts)
     if (!written.ok) return written
     try { saveHistorySnapshot(boardPath, board) } catch { /* 主写已成功 */ }
@@ -566,6 +595,8 @@ export async function undoBoard({ boardPath, ifRev, targetRev, actor = 'user', o
 export async function importIntoBoard({ root, docs, boardPath, ifRev, actor = 'user', opId, lockOpts, writeOpts } = {}) {
   const absRoot = resolve(root)
   const absBoard = resolve(boardPath ?? join(absRoot, '.dsh', 'project-board', 'board.json'))
+  const preAborted = abortIfRequested(lockOpts)
+  if (preAborted) return preAborted
 
   return withBoardLock(absBoard, async () => {
     let prev = null
@@ -574,6 +605,8 @@ export async function importIntoBoard({ root, docs, boardPath, ifRev, actor = 'u
       if (!read.ok) return read
       prev = read.board
     }
+    const aborted = abortIfRequested(lockOpts)
+    if (aborted) return aborted
 
     const built = buildBoard(absRoot, { docs })
     if (!built.body) {
@@ -630,6 +663,8 @@ export async function importIntoBoard({ root, docs, boardPath, ifRev, actor = 'u
       journal: appendJournal(prev ?? { journal: [] }, journalEntry)
     }
 
+    const abortedBeforeWrite = abortIfRequested(lockOpts)
+    if (abortedBeforeWrite) return abortedBeforeWrite
     const written = await atomicWriteJson(absBoard, nextBoard, writeOpts)
     if (!written.ok) return written
     if (prev) {

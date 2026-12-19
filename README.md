@@ -2,7 +2,7 @@
 
 一个面向 DSH 的开发流程插件，把「需求 → 设计 → 开发 → 验证 → 交付 → 复盘」整套工程习惯带进对话里，并把项目台账投影为可读写的进度看板。
 
-当前版本：**3.9.0（GitHub Release `v3.9.0` 已发布；npm 待维护者手动上传）**。安装后，DSH 会多出三个入口：
+当前仓库版本：**3.9.1（DSH `0.3.0-rc.4` 适配候选；本地验证通过，未发布 npm/tag/push）**。上一个公开版本 `3.9.0` 已有 GitHub Release `v3.9.0` 并由维护者发布到 npm（当前 npm `latest = 3.9.0`）。安装后，DSH 会多出三个入口：
 
 1. **会话模式「项目开发流程」**：按阶段推进任务，要求每条结论都附带命令输出、文件路径等实际证据，不替你拍板或签字。
 2. **输入框快捷按钮**：在任意会话输入框左侧点开，可新建/启用流程会话，或把 5 个阶段技能的 `/命令` 插入草稿（只预置，不自动发送）。
@@ -16,14 +16,14 @@
 
 ### 环境要求
 
-- **DSH**：`>=0.2.3-alpha.3 <0.4.0-0`（**已校验运行时：`0.3.0-rc.2`**；Node `24.22.3`。区间是准入范围，不代表区间内每个版本均已实机认证；rc.1 的历史证据保留不改）
+- **DSH**：`>=0.2.3-alpha.3 <0.4.0-0`（**已校验运行时：`0.3.0-rc.4`**；Node `24.22.3`。区间是准入范围，不代表区间内每个版本均已实机认证；rc.1 / rc.2 的历史证据保留不改）
 - **Node.js**：`^24.22.3 || >=26.13.1`（`24.x` 需 `24.22.3+`，`26.x` 需 `26.13.1+`）
 
 ### 安装与版本状态（截至 2026-12-15）
 
-- **npm 实际状态**：`latest = 3.3.1`、`legacy = 2.1.2`。直接执行不带版本的 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow` 解析到的是已发布的 **3.3.1**，不包含本仓库 3.9.0 的加固与 rc.2 适配。
-- **3.8.0**：已有 GitHub tag / Release，但未上传 npm。
-- **3.9.0（GitHub 已发布，npm 待手动上传）**：annotated tag `v3.9.0` → commit `0a729df`；[GitHub Release v3.9.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0) 已发布并附 `yitian951012-dsh-project-dev-flow-3.9.0.tgz`（4188513 bytes，SHA-256 `52d66960…`）。可通过 Release 附件或 Plugins 面板「本地目录安装」验证；**npm 尚未上传**，上传指南与 integrity 见 [evidence/npm-publication-3.9.0.md](evidence/npm-publication-3.9.0.md)。
+- **npm 实际状态（2026-12-19 回读）**：`latest = 3.9.0`、`legacy = 2.1.2`。直接执行不带版本的 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow` 解析到 **3.9.0**（rc.2 口径），不包含本仓库 3.9.1 的 rc.4 适配与工具协作取消。
+- **3.9.1（当前仓库候选，未发布）**：适配 DSH `0.3.0-rc.4`；仅在本地通过自动化、隔离烟测与真机功能面检查，未 push、未建 tag/Release、未上传 npm。
+- **3.9.0（公开版本）**：annotated tag `v3.9.0` → commit `0a729df`；[GitHub Release v3.9.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0) 附件 4188513 bytes / SHA-256 `52d66960…`。维护者已手动发布到 npm，registry 实测 `gitHead = 57aace5…`、integrity `sha512-Y7Ju…`，与 tag 附件不是同一打包产物；实际回读与来源差异见 [evidence/npm-publication-3.9.0.md](evidence/npm-publication-3.9.0.md)。
 
 ### 三步用起来
 
@@ -42,7 +42,7 @@
 - **新建流程会话**：空白会话可原地切换为「项目开发流程」并保留草稿；已有对话则新建流程会话，把当前草稿复制过去（附件不随行，不自动发送）。
 - **插入阶段技能**：点击任意技能，把对应 `/命令` 插到输入框第一行，发送前可继续编辑。未启用本流程模式的会话中按钮自动禁用。
 
-**rc.2 行为说明**：DSH `0.3.0-rc.2` 的 `startSession()` 返回 `void`，异步创建/草稿失败由宿主 Workspace notice 呈现；插件调用成功后乐观收起面板。同步抛错仍保留面板并在 footer 显示原因。`adjudicating / submitting / sending` 三个只读阶段都会自动收起面板。
+**客户端行为说明（rc.2 起，rc.4 复核仍适用）**：`startSession()` 返回 `void`，异步创建/草稿失败由宿主 Workspace notice 呈现；插件调用成功后乐观收起面板。同步抛错仍保留面板并在 footer 显示原因。`adjudicating / submitting / sending` 三个只读阶段都会自动收起面板。
 
 ### 2.2 五个阶段技能
 
@@ -60,7 +60,7 @@
 
 侧栏「项目看板」按项目内 `.dsh/project-board/manifest.json` 解析出的 `docsRoot` / `boardPath` 读写；未配置清单时才回退默认 `docs/` 与 `.dsh/project-board/board.json`。同时为 Agent 提供 `project_board` 工具。
 
-#### 写入不变量（3.9.0 加固）
+#### 写入不变量（3.9.0 加固；3.9.1 增补工具协作取消）
 
 - **CAS 全覆盖**：`project_board` 的 `move / patch / undo / import` 与全部 HTTP 写路由都必须携带 `ifRev`；版本不符返回 `409 conflict`。**首次导入传 `ifRev: 0`**。界面导入会自动携带当前 rev。
 - **幂等指纹**：同一 `opId` 只在请求指纹一致时返回幂等成功；同一 `opId` 用于不同卡片、动作或导入内容返回 `409 idempotency_conflict`。
@@ -70,6 +70,7 @@
 - **路径边界**：`docs`、`board` 与清单路径同时做词法 + 真实路径（junction / symlink）包含检查；越界 board 的读取与写入都返回 `422 manifest_path_outside_root`，显式越界 docs 在验证/绑定/铺底前被拒绝。
 - **清单健壮性**：`schemaVersion: 1` 但字段类型错误的清单标为 `invalid` 并给出原因；导入结构化返回 `422 manifest_invalid`，不再抛原始 `TypeError`。`tables[].file` 支持相对 `docsRoot` 的子目录路径。
 - **CLI 同源**：`import-board.mjs` 不再自写盘，统一调用存储层 `importIntoBoard`，保留写前快照、严格读与 CAS。
+- **rc.4 工具协作取消**：`project_board` 的 `execute(args, exec)` 观察 `exec.signal`；调用前已取消直接返回 `{ok:false,code:'aborted'}` 且不读写，等锁期间 abort 可及时取消并释放等待，取消前不写盘。输出仍声明 `output.schema + render`；省略 `host` 表示仅本地主机、省略 `isConcurrencySafe` 表示独占调度，符合 rc.4 `ToolDefinition` 默认语义。
 
 #### 界面与绑定
 
@@ -127,19 +128,19 @@ node scripts/scaffold-docs.mjs --root <目标项目绝对路径> --write
 
 > 本表约束**插件本身**；目标项目的不做清单由该项目维护，插件只提供格式与归口规则（见 `methods/intake-and-decision.md`）。
 
-### 3.2 兼容性（DSH 0.3.0-rc.2）
+### 3.2 兼容性（DSH 0.3.0-rc.4）
 
 | 项 | 值 |
 | :--- | :--- |
 | `engines.dsh` | `>=0.2.3-alpha.3 <0.4.0-0` |
-| 已校验运行时 | `0.3.0-rc.2`（Node `24.22.3`；证据 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.json`） |
+| 已校验运行时 | `0.3.0-rc.4`（Node `24.22.3`；证据 `evidence/compat-3.9.1-dsh-0.3.0-rc.4.json`、真机 `evidence/live-3.9.1-dsh-0.3.0-rc.4.md`） |
 | 拒绝 | `0.2.3-alpha.2` 及更早（低于下界）；`0.4.0` 及其预发布（高于上界） |
-| 机器可读契约 | `compatibility.json`——工具、webServer、锁/CAS、技能目录、四个客户端槽位与 rc.2 客户端假设 |
+| 机器可读契约 | `compatibility.json`——工具 execute/output/host/signal、tools.restrict、webServer、锁/CAS、技能目录、四个客户端槽位与 rc.4 复核的客户端假设 |
 | 升级前必跑 | 维护者侧 `node scripts/verify.mjs` 与 `node scripts/smoke-profile.mjs`（需本包 devDependencies） |
-| 真机功能验收 | **已通过 Computer Use**：真实 rc.2 桌面窗口内验证详情徽标、侧栏看板、临时项目绑定→铺底→导入、move/patch/undo、drift/sync、解绑、输入框入口、草稿插入/撤销、新建流程会话与模式选择器；35 张原图 + 2 张放大裁切见 `evidence/live-3.9.0-dsh-0.3.0-rc.2.md` |
-| 仍未验证 | 逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试、真实模型技能路由成功率、工具 token、npm 发布 |
+| rc.4 真机功能面 | **Computer Use 已验**：真实 rc.4 桌面窗口显示插件详情 v3.9.0 徽标；侧栏看板只读显示 `rev 6 / 150 条` 与 drift；输入框面板显示已启用/五阶段/仅手动，点需求受理只插入草稿、Ctrl+Z 清空且未发送；当前会话真实 `project_board projects` 只读调用成功。rc.2 的历史全量写入 E2E（绑定/导入/move/patch/undo/drift/sync/解绑）保留在 `evidence/live-3.9.0-dsh-0.3.0-rc.2.md`，写入不变量由自动化套件覆盖 |
+| 仍未验证 | 逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试、真实模型技能路由成功率、工具 token、rc.4 上重新执行完整临时项目写入 E2E、3.9.1 发布 |
 
-**rc.2 客户端契约**：四个槽位统一走 `ctx.slots.inject(name, () => ctx.slots.register(...))`，随槽位声明/折叠自动挂载与释放；`startSession` 按 `void` 处理；工作区回退不读取不存在的 `activeWorkspaceId`；`profileContext` 从主上下文读取，webServer 只是可选传输层。详细源码依据与未验证边界见 `evidence/compat-3.9.0-dsh-0.3.0-rc.2.md`。
+**客户端契约（rc.2 起，rc.4 复核保持）**：四个槽位统一走 `ctx.slots.inject(name, () => ctx.slots.register(...))`，随槽位声明/折叠自动挂载与释放；`startSession` 按 `void` 处理；工作区回退不读取不存在的 `activeWorkspaceId`；`profileContext` 从主上下文读取，webServer 只是可选传输层。rc.4 源码依据、工具协作取消与未验证边界见 `evidence/compat-3.9.1-dsh-0.3.0-rc.4.md`。
 
 ### 3.3 协作约定
 

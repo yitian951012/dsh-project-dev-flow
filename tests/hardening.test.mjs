@@ -449,3 +449,51 @@ test('路径守卫：scaffold 直接调用也拒绝越界，死锁回收后多�
   assert.equal(maxInside, 1, '回收死锁后同一时刻只能有一个持有者')
   assert.equal(existsSync(lockDir), false)
 })
+
+test('rc.4 ToolRunContext：已取消 signal 不写盘；等锁时可被 AbortSignal 及时取消', async () => {
+  let registered
+  const ctx = {
+    effect: (fn) => fn(),
+    get: () => undefined,
+    inject: () => () => {},
+    tools: { register: (def) => { registered = def; return () => {} } }
+  }
+  apply(ctx, {})
+  assert.ok(registered)
+
+  const { root, boardPath } = makeBoard([CARD('A-1')])
+  const already = await registered.execute(
+    { action: 'move', workspace: root, id: 'A-1', lane: 'blocked', ifRev: 1 },
+    { signal: AbortSignal.abort() }
+  )
+  assert.equal(already.ok, false)
+  assert.equal(already.code, 'aborted')
+  assert.equal(readBoardStrict(boardPath).board.rev, 1, '已取消调用不得写盘')
+
+  let releaseHolder
+  const holder = withBoardLock(boardPath, async () => {
+    await new Promise((resolveHold) => { releaseHolder = resolveHold })
+    return 'held'
+  })
+  for (let i = 0; i < 100 && typeof releaseHolder !== 'function'; i += 1) await sleep(3)
+  assert.equal(typeof releaseHolder, 'function')
+  const controller = new AbortController()
+  let autoReleased = false
+  const autoRelease = setTimeout(() => { autoReleased = true; releaseHolder() }, 450)
+  const started = Date.now()
+  const pending = registered.execute(
+    { action: 'move', workspace: root, id: 'A-1', lane: 'blocked', ifRev: 1 },
+    { signal: controller.signal }
+  )
+  setTimeout(() => controller.abort(), 30)
+  const cancelled = await pending
+  const elapsed = Date.now() - started
+  clearTimeout(autoRelease)
+  if (!autoReleased) releaseHolder()
+  await holder
+  assert.equal(cancelled.ok, false)
+  assert.equal(cancelled.code, 'aborted')
+  assert.ok(elapsed < 400, `abort 应打断等锁而不是等到持有者释放后才返回（耗时 ${elapsed}ms）`)
+  assert.equal(readBoardStrict(boardPath).board.rev, 1, '取消后文件不变')
+  assert.equal(readBoardStrict(boardPath).board.items[0].overlay, undefined)
+})
