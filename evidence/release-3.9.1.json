@@ -4,7 +4,8 @@
   "package": "@yitian951012/dsh-project-dev-flow",
   "version": "3.9.1",
   "verifiedAt": "2026-12-19T10:45:00+08:00",
-  "status": "github-released-npm-manual-pending",
+  "status": "github-released-and-npm-published-manually-by-maintainer",
+  "postReleaseStatusUpdatedAt": "2026-12-19T12:06:05+08:00",
   "repository": "https://github.com/yitian951012/dsh-project-dev-flow",
   "source": {
     "branch": "main",
@@ -34,7 +35,9 @@
       "sha256MatchedLocalAndAssetDigest": true,
       "sha512IntegrityMatchedLocalTgz": true,
       "sha1MatchedLocalTgz": true,
-      "initialTypoSha256CorrectedByReleaseEdit": true
+      "initialTypoSha256CorrectedByReleaseEdit": true,
+      "postPublicationNpmStatusAddendumApplied": true,
+      "notesSha256StillMatchedAfterAddendum": true
     },
     "asset": {
       "name": "yitian951012-dsh-project-dev-flow-3.9.1.tgz",
@@ -90,14 +93,25 @@
     "userDocsReview": "Technical Writer + DX Engineer read-only audits; manuals rewritten with real UI labels and default-checkbox warning; no product behavior changed by docs task"
   },
   "npm": {
-    "status": "manual-publication-pending",
+    "status": "published-manually-by-maintainer",
     "agentExecutedPublish": false,
-    "latestObserved": "3.9.0",
-    "legacyObserved": "2.1.2",
-    "versionProbe": "npm view @yitian951012/dsh-project-dev-flow@3.9.1 version --json -> E404 No match found for version 3.9.1 (exit 1, expected while unpublished)",
+    "githubActionsWorkflowUsedForThisVersion": false,
+    "initialVersionProbeBeforeManualUpload": "npm view @yitian951012/dsh-project-dev-flow@3.9.1 version --json -> E404 No match found for version 3.9.1 (exit 1, expected while unpublished)",
     "handoffGuide": "evidence/npm-publication-3.9.1.md",
     "expectedIntegrityIfPublishingProvidedTgz": "sha512-SMry8KbE2pC+X5XKk/z7iGQq7rHjUxC+FGHMW8q5P5Ed87lQox4hjS0Luu7ynq3ZQWWp0Rj/X8s+MBDbgx+BfQ==",
-    "actualRegistryReadback": null
+    "actualRegistryReadback": {
+      "version": "3.9.1",
+      "publishedAt": "2026-12-19T02:56:07.775Z",
+      "distTags": { "latest": "3.9.1" },
+      "gitHead": "4bc6f9ea7de6f81ec5842b60bb1cb23c481b166c",
+      "integrity": "sha512-ZFA2e9O5eAXDvAXQ67Wipwl3XRqDmgPynnf5FMz7V7p5NQn7iwsTUYGpi8UzXXFq4YfW/KBwJf7AJ/9Mshh3FA==",
+      "shasum": "1d058878fcacd35698b045c8e528c77e029d8fbc",
+      "fileCount": 205,
+      "unpackedSize": 7723217,
+      "distAttestationsObserved": false,
+      "matchesOfficialGithubAsset": false,
+      "provenanceNote": "Manual maintainer upload from post-release docs commit 4bc6f9e; not an OIDC/GitHub Actions workflow run. Registry is authoritative for npm; official GitHub asset remains the tag-built 202-file tgz with a different digest."
+    }
   },
-  "postTagDocsNote": "Release evidence and npm publication handoff are recorded in docs/evidence commits after the tag; they are intentionally not inside the already generated tgz. Release facts above were read back from GitHub API, local filesystem digests and git refs."
+  "postTagDocsNote": "Release evidence and npm publication handoff are recorded in docs/evidence commits after the tag; they are intentionally not inside the already generated tgz. Release facts above were read back from GitHub API, local filesystem digests and git refs. The GitHub Release body later received a post-publication addendum stating that npm 3.9.1 was manually published by the maintainer; tag and asset were not modified."
 }

@@ -9,7 +9,7 @@
 | 你的情况 | 建议 | 说明 |
 | :--- | :--- | :--- |
 | 在 DSH `0.3.0-rc.4` 上使用 | **3.9.1（GitHub Release 附件）** | 本次发布版；支持 rc.4，并让 Agent 的看板操作在被取消时不会留下半写状态 |
-| 想直接从 npm 安装 | 本页发布时 npm 上的可用版本以 `npm view @yitian951012/dsh-project-dev-flow version` 为准 | 维护者手动上传 3.9.1 之前，npm 上最新是 **3.9.0**（上一版，不含 3.9.1 的取消改进） |
+| 想直接从 npm 安装 | **3.9.1**（registry 当前 `latest`） | 维护者已手动发布到 npm；与 GitHub Release 附件同版本，registry 制品指纹见 [证据索引](evidence/README.md) |
 
 - **环境要求**：DSH `>=0.2.3-alpha.3 <0.4.0-0`（**已校验运行时：`0.3.0-rc.4`**），Node.js `^24.22.3 || >=26.13.1`（已验证 Node `24.22.3`）。DSH `0.2.3-alpha.2` 及更早、`0.4.0` 及预发布会被版本门禁拒绝。
 - **安装 3.9.1（推荐）**：从 [GitHub Release v3.9.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1) 下载 `yitian951012-dsh-project-dev-flow-3.9.1.tgz`，然后执行：
@@ -19,13 +19,13 @@
   ```
 
   也可以让维护者或熟悉本机的用户用 Plugins 面板「本地安装」指向该 tgz；从本仓库直接试用时，用 DSH Plugins 面板的本地目录安装指向本目录即可。`<你的 profile>` 是你在 DSH 使用的配置档名称，不确定时在 Plugins 面板安装最省心。
-- **npm 安装（仅当 registry 已返回 3.9.1）**：
+- **npm 安装**：registry 已返回 `3.9.1`（`latest = 3.9.1`）：
 
   ```bash
   dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9.1
   ```
 
-  不带版本号可能解析到 npm 当前的 `latest`；发布时它仍是 `3.9.0`。npm 发布回读与上传凭据见 [evidence/README.md](evidence/README.md)。
+  日常安装仍建议写精确版本。npm 侧的当前版本、实际 integrity 与它同 GitHub Release 附件的来源差异见 [evidence/npm-publication-3.9.1.md](evidence/npm-publication-3.9.1.md)。
 
 安装或更新后请**新开一个会话**；会话的模式在创建时确定，旧会话不会自动切换。
 
@@ -95,4 +95,4 @@
 | 为这个插件编写/修改方法、模板、案例 | [AUTHORING.md](AUTHORING.md) |
 | 查看维护者验证命令、发布流程与回读结果 | [AUTHORING.md · 维护与验证](AUTHORING.md#10-维护与验证维护者参考)、[evidence/README.md](evidence/README.md) |
 | 查看 rc.4 兼容与真机记录 | [兼容证据](evidence/compat-3.9.1-dsh-0.3.0-rc.4.md)、[真机记录](evidence/live-3.9.1-dsh-0.3.0-rc.4.md) |
-| 查看 npm 上传命令和回读判据 | [证据索引 · npm 手动发布交接](evidence/README.md) |
+| 查看 npm 3.9.1 实际发布回读与指纹差异 | [npm 3.9.1 发布记录](evidence/npm-publication-3.9.1.md) |

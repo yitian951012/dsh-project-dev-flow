@@ -25,16 +25,34 @@
       "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
       "真实模型会话中的技能自动路由与 slash 调用成功率、工具 token 实测",
       "rc.4 上重新执行完整临时项目绑定→写入→解绑 E2E（本轮真机只读+草稿；写入不变量由自动化覆盖）",
-      "3.9.1 的 npm 上传/远端推送/tag/Release（本轮只做本地候选；维护者已发布的 npm latest 为 3.9.0）"
+      "3.9.1 的 GitHub Actions/OIDC 自动发布与 provenance attestation（3.9.1 已由维护者手动发布，registry 回读无 dist.attestations；发布 workflow 尚无运行记录）"
     ]
   },
   "release": {
     "current": {
       "version": "3.9.1",
-      "status": "local-candidate-not-published",
-      "npmPublishExecuted": false,
-      "tag": null,
-      "githubRelease": null
+      "status": "github-released-and-npm-published-manually-by-maintainer",
+      "npmPublishExecutedByAgent": false,
+      "tag": "v3.9.1",
+      "tagObject": "ea79dfaaceddd4cdaa2a626cc63cdf0e8be084f1",
+      "commit": "9a9a41d4f3a5a740b0b398b05175cd3d04a81c29",
+      "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1",
+      "publishedAt": "2026-12-19T02:44:30Z",
+      "assetSize": 5775920,
+      "assetDigest": "sha256:f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1",
+      "npm": {
+        "status": "published-by-maintainer-manual-upload",
+        "publishedAt": "2026-12-19T02:56:07.775Z",
+        "distTagsObserved": { "latest": "3.9.1" },
+        "gitHead": "4bc6f9ea7de6f81ec5842b60bb1cb23c481b166c",
+        "integrity": "sha512-ZFA2e9O5eAXDvAXQ67Wipwl3XRqDmgPynnf5FMz7V7p5NQn7iwsTUYGpi8UzXXFq4YfW/KBwJf7AJ/9Mshh3FA==",
+        "shasum": "1d058878fcacd35698b045c8e528c77e029d8fbc",
+        "fileCount": 205,
+        "unpackedSize": 7723217,
+        "attestationsObserved": false,
+        "provenanceNote": "manual maintainer upload; gitHead points to post-release docs commit 4bc6f9e, not a GitHub Actions run. Registry artifact is not byte-identical to the v3.9.1 Release asset built from tag commit 9a9a41d; registry metadata is authoritative for npm.",
+        "guide": "evidence/npm-publication-3.9.1.md"
+      }
     },
     "previous": {
       "version": "3.9.0",

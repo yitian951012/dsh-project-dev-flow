@@ -1,6 +1,6 @@
-# 发布记录：v3.9.1（GitHub Release 已回读，npm 待维护者手动上传）
+# 发布记录：v3.9.1（GitHub Release 已回读；npm 后由维护者手动发布）
 
-> 日期：2026-12-19（Asia/Shanghai）。机器可读副本：[release-3.9.1.json](release-3.9.1.json)。npm 上传交接见 [npm-publication-3.9.1.md](npm-publication-3.9.1.md)。本记录与 npm 交接文件是在 tag 生成后的 docs-only evidence 更新，不包含在已打好的 tgz 中（避免自引用改变指纹）。
+> 日期：2026-12-19（Asia/Shanghai）。机器可读副本：[release-3.9.1.json](release-3.9.1.json)。npm 实际回读、指纹与来源差异见 [npm-publication-3.9.1.md](npm-publication-3.9.1.md) §0。本记录与 npm 文件是在 tag 生成后的 docs-only evidence 更新，不包含在已打好的 tgz 中（避免自引用改变指纹）；最初记录时 npm 待手动上传，维护者后来已发布 3.9.1，registry 状态于 12:06 补记。GitHub Release 正文也以 `gh release edit` 追加了“npm 已由维护者手动发布、非 workflow、无 attestations”的事后更新；正文校验和仍与附件一致，tag、published_at 与附件未改。
 
 ## 1. 源码与发布引用
 
@@ -52,12 +52,15 @@ tgz 内含 3.9.1 代码、重写后的 README/DETAIL/MIGRATION/AUTHORING/CHANGEL
 - **用户手册**：Technical Writer / DX Engineer 只读审计后重写；按实际 UI 标注绑定弹窗自动创建默认勾选、6 秒撤销边界、移除绑定/卸载不删数据；维护命令移至 AUTHORING §10，交付说明缩为导航。文档改动无运行时行为变更，全套测试保持353通过。
 - **已有真机证据边界**：rc.4 桌面交互观察是版本号/源码升为3.9.1前加载工作区3.9.0时完成；3.9.1 新增 signal 取消由自动化覆盖，收尾真实 rc.4 `project_board projects` 只读调用成功。未重跑 rc.4 完整写入 E2E；历史 rc.2 全量证据保留。详细边界见 [compat-3.9.1](compat-3.9.1-dsh-0.3.0-rc.4.md) / [live-3.9.1](live-3.9.1-dsh-0.3.0-rc.4.md)。
 
-## 5. npm 手动交接状态
+## 5. npm 手动发布实际回读（不是 workflow 自动发布）
 
-2026-12-19 回读：`@3.9.1` 查询 E404（尚未发布），dist-tags `latest = 3.9.0`、`legacy = 2.1.2`。agent **未执行 `npm publish`**，未改 dist-tag。正式 tgz 的 SHA-256/SHA-512/SHA-1、上传命令与回读判据见 [npm-publication-3.9.1.md](npm-publication-3.9.1.md)；实际 registry integrity 以维护者上传后回读为准，上传前 `actualRegistryReadback` 为 null。
+- 发布前初次记录：`@3.9.1` 查询为 E404，当时 `latest = 3.9.0`、`legacy = 2.1.2`（历史状态）。
+- **维护者后来已手动发布 3.9.1**，agent **未执行 `npm publish`**、未改 dist-tag；GitHub Actions `publish.yml` 没有运行记录。registry 当前回读：`version = 3.9.1`、`dist-tags = {"latest":"3.9.1"}`、`time["3.9.1"] = 2026-12-19T02:56:07.775Z`；`gitHead = 4bc6f9ea7de6f81ec5842b60bb1cb23c481b166c`（发布后的 docs/evidence 提交，晚于 tag `9a9a41d`）；`dist.integrity = sha512-ZFA2e9O5eAXDvAXQ67Wipwl3XRqDmgPynnf5FMz7V7p5NQn7iwsTUYGpi8UzXXFq4YfW/KBwJf7AJ/9Mshh3FA==`、`shasum = 1d058878fcacd35698b045c8e528c77e029d8fbc`、`fileCount = 205`、`unpackedSize = 7723217`。
+- **不是 §2/§3 的 GitHub 附件**：registry 制品从较晚的 `4bc6f9e` 口径打包，比 tag 附件多发布后 docs/evidence 文件；两者版本同为3.9.1，但 integrity/shasum/gitHead 和文件数均不同。GitHub 附件指纹仍为 §3 的 tag-built tgz，registry 为 npm 事实源，不混写。
+- **Provenance 状态**：registry 返回 `dist.signatures`，但未返回 `dist.attestations`；本次是维护者手动发布，不是 OIDC trusted publishing，不能作为自动 provenance 或 Socket 分数提升的证据。完整回读和上传前预备指纹见 [npm-publication-3.9.1.md](npm-publication-3.9.1.md)。
 
 ## 6. 未验证 / 不外推
 
 - 逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力、真实模型技能自动路由成功率、工具 token 实测未做。
 - rc.4 完整临时项目写入 E2E 未重跑（写入/取消不变量由自动化覆盖）；不把 rc.2 历史结果冒充 rc.4 全量写入实测。
-- 3.9.1 npm 发布结果未知，必须由维护者上传后回读；不以 GitHub Release 成功推断 npm 成功。
+- 3.9.1 npm 已由维护者手动发布且实际回读完成；但 OIDC/GitHub Actions 自动发布、自动 provenance attestation 与 Socket 分数变化仍未验证，不以 GitHub Release 成功或手动 npm 上传成功推断这些结果。

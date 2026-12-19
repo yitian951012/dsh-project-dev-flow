@@ -2,7 +2,7 @@
 
 这份指南帮你安全地换版本：先判断要不要升级，再备份、安装、确认结果；如果想退回旧版，也告诉你代码回滚和数据恢复各自能做什么。
 
-> 当前发布版：**3.9.1**，从 [GitHub Release v3.9.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1) 下载 `yitian951012-dsh-project-dev-flow-3.9.1.tgz`。npm 由维护者手动上传；上传前 npm 上最新是 `3.9.0`，以 `npm view @yitian951012/dsh-project-dev-flow version` 的当场回读为准。首次安装见 [README](README.md)；全部日常操作见 [用户使用手册](detail/DETAIL.md)。
+> 当前发布版：**3.9.1**，可从 [GitHub Release v3.9.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1) 下载 `yitian951012-dsh-project-dev-flow-3.9.1.tgz`，也可从 npm 精确安装（维护者已手动发布，当前 `latest = 3.9.1`）。npm registry 与 GitHub 附件是两次独立打包、指纹不同，以各自事实源回读为准，见 [npm 3.9.1 实际发布记录](evidence/npm-publication-3.9.1.md)。首次安装见 [README](README.md)；全部日常操作见 [用户使用手册](detail/DETAIL.md)。
 
 ## 1. 环境与版本选择
 
@@ -12,9 +12,9 @@
 
 | 你的起点 | 建议目标 | 怎么装 |
 | :--- | :--- | :--- |
-| 已在用 3.9.0，想适配 DSH `0.3.0-rc.4` | **3.9.1** | 下载 v3.9.1 Release 的 tgz 本地安装；npm 上传成功后也可精确安装 `@3.9.1` |
+| 已在用 3.9.0，想适配 DSH `0.3.0-rc.4` | **3.9.1** | 下载 v3.9.1 Release 的 tgz 本地安装；或从 npm 精确安装 `@yitian951012/dsh-project-dev-flow@3.9.1` |
 | 在用 3.3.1 / 3.8.0 / 更早版本 | **3.9.1** | 先备份，再按下方升级到 3.9.1；不要跳过备份 |
-| 只想从 npm 安装且还没看到 3.9.1 | 暂用 npm 上的 `3.9.0` | `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9.0`（rc.2 口径，不含 3.9.1 的取消改进） |
+| 仍在使用 DSH 0.3.0-rc.2 且暂不升级宿主 | 可继续用 npm 上的 `3.9.0` | `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9.0`（上一版；不含 3.9.1 的 rc.4 适配与取消改进） |
 
 ## 2. 升级会带来什么变化？
 
@@ -56,13 +56,13 @@
    ```
 
    也可以让 DSH Plugins 面板的本地安装入口指向下载的 tgz，或指向本机插件目录。`<你的 profile>` 是 DSH 使用的 profile 名称；不清楚时优先用 Plugins 面板。
-3. 若 npm 已能返回 3.9.1，也可精确安装：
+3. 也可以从 npm 精确安装已经发布的 3.9.1：
 
    ```bash
    dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9.1
    ```
 
-   **npm 由维护者手动上传**：上传前 `latest` 是 3.9.0，不带版本的命令不会得到 3.9.1。维护者可在 [evidence/README.md](evidence/README.md) 查看 3.9.1 的 npm 手动发布交接（打包指纹、命令与回读判据）。
+   **npm 3.9.1 已由维护者手动发布**，当前 `latest = 3.9.1`；它不是由 GitHub Actions 工作流自动发布的，回读没有 `dist.attestations` provenance。npm registry 的 integrity/shasum 与 GitHub Release 附件不同，两者都各自完整可用；实际回读与来源差异见 [npm-publication-3.9.1.md](evidence/npm-publication-3.9.1.md)。日常安装建议仍写精确版本。
 4. **新开一个会话**。会话模式在创建时绑定，旧会话不会热切换。
 
 ### 4.2 从 1.x / 2.x / 早期 3.x 升级

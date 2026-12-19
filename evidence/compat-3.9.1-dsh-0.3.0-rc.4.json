@@ -3,8 +3,9 @@
   "kind": "rc4-compatibility-and-tool-cancellation",
   "package": "@yitian951012/dsh-project-dev-flow",
   "version": "3.9.1",
-  "status": "github-released-npm-manual-pending",
+  "status": "github-released-and-npm-published-manually-by-maintainer",
   "verifiedAt": "2026-12-19T10:46:00+08:00",
+  "releaseReadbackUpdatedAt": "2026-12-19T12:06:05+08:00",
   "runtime": {
     "dsh": "0.3.0-rc.4",
     "node": "24.22.3",
@@ -84,8 +85,19 @@
     "liveToolCall": "project_board action=projects on rc.4 returned ok:true, configured:2, available projects 项目管理 rev6/150 and 计算器 rev12/32"
   },
   "publication": {
-    "current": { "version": "3.9.1", "published": false, "githubReleased": true, "tag": "v3.9.1", "tagObject": "ea79dfaaceddd4cdaa2a626cc63cdf0e8be084f1", "commit": "9a9a41d4f3a5a740b0b398b05175cd3d04a81c29", "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1", "publishedAt": "2026-12-19T02:44:30Z", "assetSize": 5775920, "assetDigest": "sha256:f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1", "npmPublishExecutedByAgent": false, "npmStatus": "manual-publication-pending" },
-    "npmDistTagsObserved": { "latest": "3.9.0", "legacy": "2.1.2" },
+    "current": { "version": "3.9.1", "published": true, "githubReleased": true, "tag": "v3.9.1", "tagObject": "ea79dfaaceddd4cdaa2a626cc63cdf0e8be084f1", "commit": "9a9a41d4f3a5a740b0b398b05175cd3d04a81c29", "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1", "publishedAt": "2026-12-19T02:44:30Z", "assetSize": 5775920, "assetDigest": "sha256:f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1", "npmPublishExecutedByAgent": false, "npmStatus": "published-by-maintainer-manual-upload", "npmPublishedAt": "2026-12-19T02:56:07.775Z", "npmGitHead": "4bc6f9ea7de6f81ec5842b60bb1cb23c481b166c", "npmIntegrity": "sha512-ZFA2e9O5eAXDvAXQ67Wipwl3XRqDmgPynnf5FMz7V7p5NQn7iwsTUYGpi8UzXXFq4YfW/KBwJf7AJ/9Mshh3FA==", "npmShasum": "1d058878fcacd35698b045c8e528c77e029d8fbc", "npmFileCount": 205, "npmUnpackedSize": 7723217, "npmAttestationsObserved": false },
+    "npmDistTagsObserved": { "latest": "3.9.1" },
+    "threeNineOneNpm": {
+      "publishedByMaintainerManually": true,
+      "publishedAt": "2026-12-19T02:56:07.775Z",
+      "gitHead": "4bc6f9ea7de6f81ec5842b60bb1cb23c481b166c",
+      "integrity": "sha512-ZFA2e9O5eAXDvAXQ67Wipwl3XRqDmgPynnf5FMz7V7p5NQn7iwsTUYGpi8UzXXFq4YfW/KBwJf7AJ/9Mshh3FA==",
+      "shasum": "1d058878fcacd35698b045c8e528c77e029d8fbc",
+      "fileCount": 205,
+      "unpackedSize": 7723217,
+      "distAttestationsObserved": false,
+      "note": "Manual maintainer upload from post-release docs commit 4bc6f9e, not from GitHub Actions/OIDC workflow; registry artifact differs byte-wise from the official v3.9.1 Release tgz built from tag commit 9a9a41d. Registry metadata is authoritative for npm. See evidence/npm-publication-3.9.1.md section 0."
+    },
     "threeNineZeroNpm": {
       "publishedByMaintainer": true,
       "publishedAt": "2026-12-15T05:16:48.270Z",
@@ -99,8 +111,8 @@
     "per-pixel visual regression, full WCAG/accessibility audit, system-level drag gesture stress testing",
     "real model session skill auto-routing and slash invocation success rate, tool token measurement and real-model task success rate",
     "full rc.4 GUI write E2E (temp project bind/import/move/patch/undo/sync/unbind) was not rerun; rc.2 historical E2E evidence retained and write invariants covered by automation",
-    "3.9.1 npm publish, remote push, tag or GitHub Release (local candidate only by explicit user scope)",
+    "GitHub Actions/OIDC automatic publish and provenance attestation for 3.9.1: package was manually published by the maintainer; registry readback has no dist.attestations and the publish workflow has no run",
     "compatibility of every prerelease/future version admitted by engines range"
   ],
-  "evidenceBoundary": "Verification metrics were captured on the release commit content before tagging; GitHub main/tag/release readback and the official tgz digests are recorded in evidence/release-3.9.1.json/.md. npm 3.9.1 has not been published by the agent and awaits maintainer manual upload; npm 3.9.0 and its distinct provenance remain unchanged."
+  "evidenceBoundary": "Verification metrics were captured on the release commit content before tagging; GitHub main/tag/release readback and the official tgz digests are recorded in evidence/release-3.9.1.json/.md. npm 3.9.1 was subsequently published manually by the maintainer, not by the agent or the GitHub Actions workflow; its registry metadata is recorded separately in publication.threeNineOneNpm and npm-publication-3.9.1.md. npm 3.9.0 and its distinct provenance remain unchanged."
 }

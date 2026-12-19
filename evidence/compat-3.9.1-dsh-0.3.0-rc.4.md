@@ -1,6 +1,6 @@
 # 兼容与加固验证记录：3.9.1 / DSH 0.3.0-rc.4
 
-> 状态：**GitHub Release v3.9.1 已发布并回读；npm 待维护者手动上传**（agent 未执行 npm publish）。发布日期：2026-12-19（Asia/Shanghai）。发布/制品指纹见 [release-3.9.1.md](release-3.9.1.md)，上传交接见 [npm-publication-3.9.1.md](npm-publication-3.9.1.md)。
+> 状态：**GitHub Release v3.9.1 已发布并回读；npm 3.9.1 也已由维护者手动发布**（agent 未执行 npm publish，registry 回读无 attestations，不属于 OIDC 自动发布）。发布日期：2026-12-19（Asia/Shanghai）；npm 实际回读补记于 12:06。GitHub 发布/附件指纹见 [release-3.9.1.md](release-3.9.1.md)，npm 实际回读与来源差异见 [npm-publication-3.9.1.md](npm-publication-3.9.1.md) §0。
 > 机器可读副本：[compat-3.9.1-dsh-0.3.0-rc.4.json](compat-3.9.1-dsh-0.3.0-rc.4.json)。真机记录：[live-3.9.1-dsh-0.3.0-rc.4.md](live-3.9.1-dsh-0.3.0-rc.4.md)。
 
 ## 1. 实测环境
@@ -45,11 +45,12 @@
 
 > 结论：rc.4 未发现需要变更看板数据契约或客户端 API 用法的破坏性变化；需要适配的代码点是 host 工具 `ToolRunContext` 协作取消契约，已在 3.9.1 落地并验证。
 
-## 4. 发布状态与来源差异（2026-12-19 回读）
+## 4. 发布状态与来源差异（2026-12-19 回读；npm 状态于 12:06 补记）
 
-- **3.9.1**：已推送 `main` → `9a9a41d`，创建并推送 annotated tag `v3.9.1`（tag object `ea79dfa…`），GitHub Release 已发布并回读附件 `5775920 bytes` / `sha256:f2524aa3…`；**npm 尚未上传**（2026-12-19 回读 @3.9.1 E404、latest=3.9.0），由维护者按 [npm-publication-3.9.1.md](npm-publication-3.9.1.md) 手动发布；agent 本轮未运行 `npm publish`。
-- **3.9.0（维护者已手动发布到 npm）**：`latest = 3.9.0`、`legacy = 2.1.2`；registry `gitHead = 57aace57f0214c3906e7a863a421f92316490fc6`、`integrity = sha512-Y7JufUqPTyG2Eod9i64/hQ4SnOLu3JEcTI3oFfibTVQAu3Tkw8VDS/kP6uXsqNGWXkz5e4Qlqy7LNgCWLhErKw==`、`shasum = 2c6a816de193359554095f2eaa39994ddad25291`、发布时间 `2026-12-15T05:16:48.270Z`。
-- **来源差异**：GitHub Release v3.9.0 附件是从 tag commit `0a729df` 打的 190-file / 4188513-byte tgz（SHA-256 `52d66960…`、预备 integrity `sha512-vrGs…`）；npm registry 的 3.9.0 是维护者从 `57aace5` 口径（较 tag 多发布补录/截图，且在补写本指南前）打包上传的产物，integrity/shasum/gitHead 不同。两者都是 `3.9.0` 但非同一字节包；npm 侧以 registry 为准，GitHub 侧以 Release digest 为准。详情见 [npm-publication-3.9.0.md](npm-publication-3.9.0.md) §0。
+- **3.9.1 / GitHub**：已推送 `main` → `9a9a41d`，创建并推送 annotated tag `v3.9.1`（tag object `ea79dfa…`），GitHub Release 于 `2026-12-19T02:44:30Z` 发布并回读附件 `202 files / 5775920 bytes` / `sha256:f2524aa3…` / integrity `sha512-SMry8KbE…`。
+- **3.9.1 / npm（后续维护者手动发布）**：`version=3.9.1`、`dist-tags={"latest":"3.9.1"}`、`time["3.9.1"]=2026-12-19T02:56:07.775Z`；registry `gitHead=4bc6f9ea7de6f81ec5842b60bb1cb23c481b166c`、`dist.integrity=sha512-ZFA2e9O5eAXDvAXQ67Wipwl3XRqDmgPynnf5FMz7V7p5NQn7iwsTUYGpi8UzXXFq4YfW/KBwJf7AJ/9Mshh3FA==`、`shasum=1d058878fcacd35698b045c8e528c77e029d8fbc`、`fileCount=205`、`unpackedSize=7723217`；回读无 `dist.attestations`。agent 始终未运行 `npm publish`；发布 workflow 无运行记录，不能把此次上传写成 OIDC 可信发布或带 provenance。
+- **3.9.1 来源差异**：GitHub 附件从发布 tag `9a9a41d` 的 202-file 工作树打包；npm registry 制品的 `gitHead` 是之后的 docs/evidence 回填提交 `4bc6f9e`，`fileCount=205`、大小更大，integrity/shasum 亦不同。两者同为 `3.9.1` 但不是同一字节包；两类来源不可互套指纹，npm 以 registry 为准、GitHub 以 Release digest 为准。详见 [npm-publication-3.9.1.md](npm-publication-3.9.1.md) §0。
+- **3.9.0（历史；当时由维护者手动发布）**：当时回读 `latest = 3.9.0`、`legacy = 2.1.2`；registry `gitHead = 57aace5…`、integrity `sha512-Y7Ju…`、shasum `2c6a816d…`、发布时间 `2026-12-15T05:16:48.270Z`。GitHub Release v3.9.0 附件（tag `0a729df`，190 files / 4188513 bytes / `sha512-vrGs…`）与 npm registry 3.9.0（从 `57aace5` 口径打包）同样不是同一字节包，详情见 [npm-publication-3.9.0.md](npm-publication-3.9.0.md) §0。
 
 ## 5. 未验证 / 不外推
 
@@ -58,3 +59,4 @@
 - 未验证真实模型会话的技能自动路由与 slash 成功率、工具 token 实测、真实模型任务成功率。
 - 不对 `engines.dsh` 区间内每个版本或未来 rc 作自动兼容保证。
 - `exec.signal` 取消已由自动化测试覆盖；当前对话工具接口不能向真机调用主动注入已取消 signal，故未在真机模型调用中人为触发 abort。
+- 3.9.1 已手动发布到 npm，但 registry 回读无 `dist.attestations`；GitHub Actions OIDC 自动发布、自动 provenance 与 Socket 分数变化尚未发生/未验证，不在本记录背书范围。

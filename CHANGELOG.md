@@ -1,8 +1,8 @@
 # CHANGELOG
 
-## 3.9.1 — 2026-12-19（DSH 0.3.0-rc.4 适配；用户手册重构；GitHub Release，npm 由维护者手动上传）
+## 3.9.1 — 2026-12-19（DSH 0.3.0-rc.4 适配；用户手册重构；GitHub Release 已发布，npm 由维护者手动发布）
 
-**兼容校准 + host 工具协作取消 + 用户手册重构 patch。** 依据 DEC-023 / DEC-024；不新增看板契约/数据迁移，不开 4.0；版本 `3.9.0 → 3.9.1`。经维护者授权推送 `main`、创建 annotated tag `v3.9.1` 与 GitHub Release；**npm 未由 agent 上传**，由维护者用单独提供的 tgz/命令与回读判据手动发布。
+**兼容校准 + host 工具协作取消 + 用户手册重构 patch。** 依据 DEC-023 / DEC-024 / DEC-026；不新增看板契约/数据迁移，不开 4.0；版本 `3.9.0 → 3.9.1`。经维护者授权推送 `main`、创建 annotated tag `v3.9.1` 与 GitHub Release；**npm 未由 agent 上传**，维护者随后手动发布了 3.9.1，实际 registry 回读见下方发布记录。该次手动发布未产生 provenance attestation，也不是 GitHub Actions 工作流的运行结果。
 
 ### rc.4 检查与适配
 
@@ -17,7 +17,7 @@
 ### 验证与未验证
 
 - 本机 DSH `0.3.0-rc.4` / Node `24.22.3`：`node scripts/verify.mjs --json` exit 0（七步全过；单元 **353/353**、作者侧 2/2）；隔离 profile 烟测 exit 0（12 项）；当前会话真实 `project_board projects` 只读调用 ok；Computer Use 在 rc.4 真机验证插件详情 v3.9.0 徽标、侧栏看板只读（rev6/150/drift）、输入框面板、需求受理草稿插入未发送、Ctrl+Z 清空恢复原会话。完整证据见 `evidence/compat-3.9.1-dsh-0.3.0-rc.4.md` / `.json`、`evidence/live-3.9.1-dsh-0.3.0-rc.4.md`。
-- **未验证/未发布边界**：rc.4 桌面观察是在版本号/代码升为 3.9.1 前由工作区 3.9.0 源码加载的同一 UI 面完成；3.9.1 新增的 signal 取消由自动化回归验证，收尾时真实 rc.4 `project_board projects` 只读调用再次成功。未在 rc.4 上重跑完整临时项目绑定→写入→解绑 E2E（rc.2 历史全量 E2E 保留；写入/取消不变量由自动化覆盖）；逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力、真实模型技能路由与工具 token 未做。**npm 3.9.1 由维护者手动上传**，agent 未执行 npm publish；发布后回读与制品指纹在后续 evidence 记录（不写入已生成的 tgz 自身）。
+- **未验证/未发布边界**：rc.4 桌面观察是在版本号/代码升为 3.9.1 前由工作区 3.9.0 源码加载的同一 UI 面完成；3.9.1 新增的 signal 取消由自动化回归验证，收尾时真实 rc.4 `project_board projects` 只读调用再次成功。未在 rc.4 上重跑完整临时项目绑定→写入→解绑 E2E（rc.2 历史全量 E2E 保留；写入/取消不变量由自动化覆盖）；逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力、真实模型技能路由与工具 token 未做。**npm 3.9.1 已由维护者手动发布**，agent 未执行 npm publish；registry 回读为 `latest=3.9.1`、`gitHead=4bc6f9e…`、integrity `sha512-ZFA2e9O5…`，与 tag 附件指纹不同，且未返回 `dist.attestations`。发布后回读与制品指纹在后续 evidence 记录（不写入已生成的 tgz 自身）。
 
 ### 发布记录（2026-12-19，tag 后回读）
 
@@ -29,9 +29,9 @@
 | 制品指纹 | SHA-256 `f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1`；SHA-512 `48caf2f0a6c4da90be5f95ca93fcfb88642aeeb1e35310be1461cc5bcab93f911df3b950a31e218d2d0bbaeef29eadd94165a9d118ff5fcb3e3010db831f817d`；npm integrity `sha512-SMry8KbE2pC+X5XKk/z7iGQq7rHjUxC+FGHMW8q5P5Ed87lQox4hjS0Luu7ynq3ZQWWp0Rj/X8s+MBDbgx+BfQ==`；shasum `105da88efac267a9c065c56d067e528e762fda1f` |
 | GitHub 附件回读 | 同名同大小，state `uploaded`，digest `sha256:f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1`；与本地、npm pack 计算一致；Release 正文三项校验和已程序化比对一致（首次正文手写 SHA-256 有一字符笔误，已 `gh release edit` 更正并回读；附件未动） |
 | 升级/安装烟测 | 最终代码基础烟测 exit 0（12 项）；真实旧版 `3.9.0 tgz → 3.9.1 → 回滚 3.9.0 → 卸载` exit 0；正式 `3.9.1 tgz` 在隔离 home 成功安装、读到版本 `3.9.1` 且 preset 可见（`--upgrade-from` 同版本比较的“回滚版本应不同”不适用，详见 `evidence/release-3.9.1.md` §4） |
-| npm | **尚未发布，由维护者手动上传**：2026-12-19 回读 `@3.9.1` E404，dist-tags `latest=3.9.0`、`legacy=2.1.2`；agent 未执行 `npm publish`/未改 dist-tag。上传命令、正式 tgz 指纹与回读判据见 [evidence/npm-publication-3.9.1.md](evidence/npm-publication-3.9.1.md)；发布/回读详情见 [evidence/release-3.9.1.md](evidence/release-3.9.1.md) 与 `.json` |
+| npm | **维护者已手动发布（不是 agent 发布，也不是 workflow 自动发布）**：发布后回读 `version=3.9.1`、`dist-tags={"latest":"3.9.1"}`、`time["3.9.1"]=2026-12-19T02:56:07.775Z`、`gitHead=4bc6f9ea7de6f81ec5842b60bb1cb23c481b166c`（发布后 docs/evidence 提交，晚于 tag `9a9a41d`）；registry `dist.integrity=sha512-ZFA2e9O5eAXDvAXQ67Wipwl3XRqDmgPynnf5FMz7V7p5NQn7iwsTUYGpi8UzXXFq4YfW/KBwJf7AJ/9Mshh3FA==`、`shasum=1d058878fcacd35698b045c8e528c77e029d8fbc`、`fileCount=205`、`unpackedSize=7723217`；回读无 `dist.attestations`。**与上表 GitHub 正式附件（202 files / 5775920 bytes / SHA-256 `f2524aa3…` / integrity `sha512-SMry8KbE…`）不是同一字节包**，各自以 GitHub digest / npm registry 为准。上传命令、正式 tgz 指纹、实际回读与来源差异见 [evidence/npm-publication-3.9.1.md](evidence/npm-publication-3.9.1.md) §0；GitHub 发布详情见 [evidence/release-3.9.1.md](evidence/release-3.9.1.md) 与 `.json` |
 
-> 本次发布记录与 npm 交接文件是在 tag 生成后的 docs/evidence 提交中追加，不改变已上传的 tgz/附件或 tag；3.9.1 npm 的实际 registry 回读待维护者上传后补记。
+> 发布记录最初在 tag 生成后的 docs/evidence 提交中写入，当时 npm 仍待手动上传；维护者随后手动发布 3.9.1，registry 实际回读由 DEC-026 docs-only 更新补记。历史不改为“发布时已经上传”，也不改变已上传的 tgz/附件或 tag。
 
 ## 3.9.0 — 2026-12-15（GitHub Release 已发布；维护者已手动发布 npm）
 
