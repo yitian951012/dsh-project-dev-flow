@@ -1,8 +1,8 @@
 # CHANGELOG
 
-## 3.9.1 — 2026-12-19（DSH 0.3.0-rc.4 适配，本地候选未发布）
+## 3.9.1 — 2026-12-19（DSH 0.3.0-rc.4 适配；用户手册重构；GitHub Release，npm 由维护者手动上传）
 
-**兼容校准 + host 工具协作取消 patch。** 依据 DEC-023；不新增看板契约/数据迁移，不开 4.0；版本 `3.9.0 → 3.9.1`，仅本地验证，未 commit/push、未建 tag/Release、未执行 npm publish。
+**兼容校准 + host 工具协作取消 + 用户手册重构 patch。** 依据 DEC-023 / DEC-024；不新增看板契约/数据迁移，不开 4.0；版本 `3.9.0 → 3.9.1`。经维护者授权推送 `main`、创建 annotated tag `v3.9.1` 与 GitHub Release；**npm 未由 agent 上传**，由维护者用单独提供的 tgz/命令与回读判据手动发布。
 
 ### rc.4 检查与适配
 
@@ -12,11 +12,12 @@
 4. **兼容性声明与测试**：`compatibility.json` 的 verifiedRuntime 推进为 `0.3.0-rc.4`（Node 24.22.3），记录工具执行/取消/宿主模式契约；`engines.dsh` 范围不变；rc.2 历史证据不改；`tests/compatibility.test.mjs` / `contract-consistency.test.mjs` 改为 rc.4 口径，同时保留 rc.1/rc.2 历史接受断言。
 5. **文献与证据**：新增 rc.4 兼容证据 `evidence/compat-3.9.1-dsh-0.3.0-rc.4.json/.md` 与 Computer Use 真机记录 `evidence/live-3.9.1-dsh-0.3.0-rc.4.md`（5 张窗口原图 + 3 张放大裁切）；README / DETAIL / MIGRATION / 证据索引同步 3.9.1 与 rc.4 口径；工作区 DEC-023、交付说明与来源锁更新。
 6. **npm 3.9.0 实际状态纠偏**：维护者已将 3.9.0 发布到 npm，2026-12-19 回读 `latest = 3.9.0`、`legacy = 2.1.2`，registry `gitHead = 57aace5…`、integrity `sha512-Y7Ju…`、`shasum 2c6a…`、发布时间 `2026-12-15T05:16:48.270Z`；它与 tag `v3.9.0`（commit `0a729df`）的 GitHub 附件（190 files / 4188513 bytes / integrity `sha512-vrGs…`）不是同一字节包。`evidence/npm-publication-3.9.0.md` 追加 §0 实际回读与来源差异，registry 作为 npm 事实源；不篡改历史预备指纹。
+7. **面向用户的手册重构**：经 Technical Writer / DX Engineer 只读审计后重排为三份分工清晰的手册——`README.md` 是首次成功入口（选版本/安装、5 分钟会话上手、可选看板、数据安全速览、文档地图）；`detail/DETAIL.md` 是插件详情页完整使用手册（五技能、快捷面板逐状态、看板绑定/阅读/调卡备注/人工完成/6 秒撤销/文档同步/解绑/提示处置）；`MIGRATION.md` 是公开版升级、备份、回滚与恢复 runbook（用户可观察的升级结果、集成方迁移项）。内部实现/验证计数/指纹从用户主线移出：维护命令集中 `AUTHORING.md` §10，发布与兼容事实归 CHANGELOG/evidence，工作区 `交付说明.md` 缩为纯导航指针。手册按真实 UI 明示：绑定弹窗「自动创建 5 份基础台账（已存在不覆盖）」**默认已勾选**，仅缺文档目录触发，不想写盘须先取消；6 秒撤销只撤回刚才移列/备注保存，不等于版本回滚或恢复全部历史；移除绑定/卸载不删除项目文件。未改默认行为或数据契约，仅校准文档。
 
 ### 验证与未验证
 
 - 本机 DSH `0.3.0-rc.4` / Node `24.22.3`：`node scripts/verify.mjs --json` exit 0（七步全过；单元 **353/353**、作者侧 2/2）；隔离 profile 烟测 exit 0（12 项）；当前会话真实 `project_board projects` 只读调用 ok；Computer Use 在 rc.4 真机验证插件详情 v3.9.0 徽标、侧栏看板只读（rev6/150/drift）、输入框面板、需求受理草稿插入未发送、Ctrl+Z 清空恢复原会话。完整证据见 `evidence/compat-3.9.1-dsh-0.3.0-rc.4.md` / `.json`、`evidence/live-3.9.1-dsh-0.3.0-rc.4.md`。
-- **未验证/未执行**：rc.4 真机本轮只读看板+草稿，未重跑完整临时项目绑定→写入→解绑 E2E（rc.2 历史全量 E2E 保留；写入/取消不变量由自动化覆盖）；逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力、真实模型技能路由与工具 token 未做；3.9.1 未 commit/push/tag/Release/npm publish，由维护者决定后续发布。
+- **未验证/未发布边界**：rc.4 桌面观察是在版本号/代码升为 3.9.1 前由工作区 3.9.0 源码加载的同一 UI 面完成；3.9.1 新增的 signal 取消由自动化回归验证，收尾时真实 rc.4 `project_board projects` 只读调用再次成功。未在 rc.4 上重跑完整临时项目绑定→写入→解绑 E2E（rc.2 历史全量 E2E 保留；写入/取消不变量由自动化覆盖）；逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力、真实模型技能路由与工具 token 未做。**npm 3.9.1 由维护者手动上传**，agent 未执行 npm publish；发布后回读与制品指纹在后续 evidence 记录（不写入已生成的 tgz 自身）。
 
 ## 3.9.0 — 2026-12-15（GitHub Release 已发布；维护者已手动发布 npm）
 

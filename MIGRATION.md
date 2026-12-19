@@ -1,105 +1,127 @@
-# 升级与迁移指南（MIGRATION）
+# 升级、备份与回滚指南
 
-本文说明当前升级路径、环境要求与回滚方式。当前仓库版本为 **3.9.1（DSH `0.3.0-rc.4` 适配候选，未发布）**；公开的 `3.9.0` 已在 GitHub Release 与 npm（npm `latest = 3.9.0`）。
+这份指南帮你安全地换版本：先判断要不要升级，再备份、安装、确认结果；如果想退回旧版，也告诉你代码回滚和数据恢复各自能做什么。
 
----
+> 当前发布版：**3.9.1**，从 [GitHub Release v3.9.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1) 下载 `yitian951012-dsh-project-dev-flow-3.9.1.tgz`。npm 由维护者手动上传；上传前 npm 上最新是 `3.9.0`，以 `npm view @yitian951012/dsh-project-dev-flow version` 的当场回读为准。首次安装见 [README](README.md)；全部日常操作见 [用户使用手册](detail/DETAIL.md)。
 
-## 1. 环境要求与版本状态（截至 2026-12-19）
+## 1. 环境与版本选择
 
-- **DSH 版本**：`>=0.2.3-alpha.3 <0.4.0-0`（**已校验运行时：`0.3.0-rc.4`**，Node `24.22.3`）
-  - `0.2.3-alpha.2` 及更早低于下界，`0.4.0` 及预发布高于上界，会被版本门禁拒绝。
-  - 区间是准入范围，不等于区间内每个版本都通过实机验证；rc.1 / rc.2 的旧证据保留为历史。
-- **Node.js 版本**：`^24.22.3 || >=26.13.1`
-- **npm 实际状态（2026-12-19 回读）**：`latest = 3.9.0`、`legacy = 2.1.2`。3.9.0 由维护者发布到 npm，registry `gitHead = 57aace5…`、integrity `sha512-Y7Ju…`；GitHub Release v3.9.0 附件则是 tag commit `0a729df` 的 4188513-byte tgz（SHA-256 `52d66960…`），二者不是同一打包产物，npm 以 registry 回读为准。**当前仓库 3.9.1 是本地候选，未 push、未 tag/Release、未上传 npm**。
+- **DSH**：`>=0.2.3-alpha.3 <0.4.0-0`（**已校验运行时：`0.3.0-rc.4`**）。更旧的 `0.2.3-alpha.2` 及更早、`0.4.0` 及预发布会被版本门禁拒绝。
+- **Node.js**：`^24.22.3 || >=26.13.1`；已验证 Node `24.22.3`。
+- 区间是准入范围，不代表其中每个历史或未来预发布都经过逐版认证。rc.2 的历史验收继续保留在 [evidence](evidence/README.md)，但不代替 rc.4 的当前验证。
 
----
+| 你的起点 | 建议目标 | 怎么装 |
+| :--- | :--- | :--- |
+| 已在用 3.9.0，想适配 DSH `0.3.0-rc.4` | **3.9.1** | 下载 v3.9.1 Release 的 tgz 本地安装；npm 上传成功后也可精确安装 `@3.9.1` |
+| 在用 3.3.1 / 3.8.0 / 更早版本 | **3.9.1** | 先备份，再按下方升级到 3.9.1；不要跳过备份 |
+| 只想从 npm 安装且还没看到 3.9.1 | 暂用 npm 上的 `3.9.0` | `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9.0`（rc.2 口径，不含 3.9.1 的取消改进） |
 
-## 2. 升级到 3.9.1（DSH 0.3.0-rc.4 适配，从公开 3.9.0 或更早版本）
+## 2. 升级会带来什么变化？
 
-### 2.1 升级前
+### 3.9.0 → 3.9.1
 
-1. **备份项目看板**：复制目标项目的 `.dsh/project-board/board.json`（以及同目录 `.board.history/`）。其中含人工 `overlay`、备注、`rev` 与 `journal`，不是可随手删除的纯缓存；只删 `derived/source` 无法重建这些人工调整。
-2. 可选备份 `<profile>/plugin-data/yitian951012.dsh-project-dev-flow/projects.json`（面板绑定的项目注册表）。
-3. 确认 DSH 为 `0.3.0-rc.4`（`dsh --version`）与 Node 满足要求。rc.2 上验证过的记录保留为历史；3.9.1 的认证目标是 rc.4。
-4. 若项目使用自定义 `manifest.json`，确认 `schemaVersion:1`、`tables` 为对象数组、`stageMap` 的值为非空字符串；结构错误会在升级后明确报 `manifest_invalid`。
+- **对 rc.4 用户**：适配 DSH `0.3.0-rc.4`；看板操作、快捷面板和插件详情按 rc.4 契约工作。
+- **取消更干净**：当 Agent 的看板操作在等待写入锁时被取消，会及时停止，不会留下写了一半的看板、递增的版本号或多余历史快照。
+- **不需要迁移数据**：看板格式仍是 schema v1，已有项目绑定、人工备注、移列和 docs 文档保持不变。升级后新开会话即可。
 
-### 2.2 安装
+### 从更早版本升到 3.9.1（会继承 3.9.0 的加固）
 
-- **3.9.1（当前仓库候选，未发布）**：用 DSH Plugins 面板「本地目录安装」指向本仓库，或在一次性隔离 profile 运行 `npm run smoke:profile` / `node scripts/verify.mjs`。本轮未推送、未建 tag/Release、未写 npm。
-- **3.9.0（公开版本）**：`dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow@3.9.0`（npm latest = 3.9.0）；或从 [GitHub Release v3.9.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0) 下载 4188513-byte tgz（SHA-256 `52d66960…`）。3.9.0 在 rc.4 上基本界面/工具面已观察可用，但不含 3.9.1 的 `exec.signal` 协作取消；npm 与 GitHub 附件来源差异见 [npm-publication-3.9.0.md](evidence/npm-publication-3.9.0.md)。
-- 升级后**新开一个会话**，让 rc.4 客户端 slot 注册与 preset 使用新代码。
+日常用户不需要改操作方式，但以下变化会影响旧数据或自动化脚本：
 
-### 2.3 3.9.1 变化（rc.4 适配，无看板数据/契约变更）
+- 看板导入/同步更严格地校验文件结构。规范生成的旧看板仍可读；损坏、残缺或非规范的旧看板会明确报错，**不会被当成空看板直接覆盖**。遇到错误先备份、修复或从备份恢复。
+- 文档目录、看板文件、项目清单必须留在项目根目录内；旧配置若故意指向项目外路径，会被拒绝，请迁回项目内再绑定。
+- 自定义清单结构写错时会明确提示无效，不会静默按健康处理；修正 JSON 或恢复备份后再导入。
+- 命令行导入与界面同步走同一套安全写入：保留人工调整、写前快照，并在别人已修改看板时拒绝覆盖。
+- 直接调用看板工具或 HTTP 接口的**集成方/脚本**需要按下方第 7 节调整，普通界面用户不受影响。
 
-1. **工具协作取消**：`project_board.execute(args, exec)` 观察 rc.4 `ToolRunContext.signal`；已取消调用返回 `{ok:false,code:'aborted'}` 且不读写；等锁可由 `AbortSignal` 打断，取消前不写盘，原 rev/overlay/历史快照不变。
-2. **rc.4 契约复核**：`tools.register` 的 output.schema/render 与 guidance、tools.restrict 的 deny/scoped 语义、webServer 签名、dsh.client 清单、四个 slots.inject、startSession(void)、WorkspaceSnapshot/useSessions、input 只读阶段/insertText、profileContext 均保持；`host` 省略仅本机、`isConcurrencySafe` 省略独占，与本工具语义一致。
-3. **版本元数据与证据**：`verifiedRuntime` 从 rc.2 推进到 rc.4（Node 24.22.3、DSH 0.3.0-rc.4）；engines 范围不变；rc.2 历史证据不改；新增 rc.4 兼容与 Computer Use 真机证据。
-4. **npm 事实修正**：3.9.0 已由维护者发布到 npm，3.9.1 尚未发布。无 board schema 迁移，无需改动项目文档数据。
+## 3. 升级前：先备份
 
-### 2.3.1 3.9.0 行为变化（从更早版本升级仍需同步）
+升级程序本身通常不删数据，但回滚程序不会恢复数据，所以先留一份能恢复的副本。
 
-1. **导入强制 CAS**：`project_board` 与 HTTP `/project-board/import` 必须带 `ifRev`，首次导入传 `0`；过期返回 `409 conflict`。界面会自动携带；直接调用 API/脚本的集成方需更新。
-2. **Agent `undo` 守卫**：Agent 通过 `undo` 得到 `done` 的请求返回 `403 forbidden_done`；人工操作不变。
-3. **幂等冲突显式化**：同 `opId` 但目标/动作/内容不同返回 `409 idempotency_conflict`，不再误报成功；真正重放仍是幂等成功。
-4. **严格 board 契约**：`readBoardStrict` 与所有读写入口校验 `schema v1` 的字段类型（`rev` 非负整数、`items` 不可为 null、`derived.status` 等）。旧版非法/残缺 board 会返回 `schema_error`，不会被导入器当作空看板覆盖；应先从备份修复或人工确认后重建。规范生成的旧 board 仍兼容。
-5. **真实路径边界**：`docs`、`board`、清单路径经 canonical realpath 校验；越界 board 读写均 `422 manifest_path_outside_root`；显式越界 docs 拒绝校验/绑定/铺底。旧版依赖项目外 docs/board 的配置需迁回项目根内。
-6. **清单结构失败分级**：结构错误的 manifest 标为 `invalid`；导入返回 `422 manifest_invalid`，不会抛裸 `TypeError`，也不会静默按健康处理。`tables[].file` 现在正确支持 `docsRoot` 下的子目录相对路径。
-7. **CLI 与锁**：`import-board.mjs` 统一走存储层，成功后保存写前快照；`.board.lock` 由单文件改为带 owner.json/心跳的目录锁，存活写者不被抢占。文件锁目录在正常退出后移除。
-8. **rc.2 客户端**：四个入口都通过 `slots.inject` 声明感知注册；`startSession` 返回 `void` 时面板乐观收起，异步失败由宿主 Workspace notice 提示；`adjudicating` 阶段自动收起；多工作区无显式绑定时按当前查看会话所属 Workspace 回退，不读取不存在的 `activeWorkspaceId`；`profileContext` 独立于 webServer。
+1. **备份看板当前文件**：默认是 `<项目根>/.dsh/project-board/board.json`。它包含文档派生内容以及你的人工移列/备注、版本号和操作记录，不是可随手删除的缓存。
+   - 若项目用了自定义 `manifest.json`，以其中的 `boardPath`/实际绑定路径为准；不能确定时，把整个 `.dsh/project-board/` 目录一起复制。
+2. **一并备份** `.dsh/project-board/.board.history/`（如果存在；成功写入前最近最多 20 份快照）和可选的 `manifest.json`。它们有助于找回写前状态。
+3. 可选：备份 `<profile>/plugin-data/yitian951012.dsh-project-dev-flow/projects.json`，保留面板里的项目绑定列表。
+4. 把备份放到项目目录之外或版本库安全位置；备份前尽量不要同时让 Agent/多个浏览器页写看板。备份你的项目 `docs/` 依项目自身版本管理即可，插件不会改写它。
 
-### 2.4 升级后核对（维护者侧，插件包根目录）
+## 4. 升级到 3.9.1
+
+### 4.1 从 3.9.0 或更早版本升级
+
+1. 按第 3 节备份。若正在使用特别旧的版本，先记下当前版本号，必要时保留旧安装包以便回滚。
+2. 在 Plugins 面板卸载当前旧版，或直接安装新版，让 profile 只保留目标版本。推荐用下载的 GitHub Release 附件：
+
+   ```bash
+   dsh plugin --profile <你的 profile> add <下载的 yitian951012-dsh-project-dev-flow-3.9.1.tgz 绝对路径>
+   ```
+
+   也可以让 DSH Plugins 面板的本地安装入口指向下载的 tgz，或指向本机插件目录。`<你的 profile>` 是 DSH 使用的 profile 名称；不清楚时优先用 Plugins 面板。
+3. 若 npm 已能返回 3.9.1，也可精确安装：
+
+   ```bash
+   dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9.1
+   ```
+
+   **npm 由维护者手动上传**：上传前 `latest` 是 3.9.0，不带版本的命令不会得到 3.9.1。维护者可在 [evidence/README.md](evidence/README.md) 查看 3.9.1 的 npm 手动发布交接（打包指纹、命令与回读判据）。
+4. **新开一个会话**。会话模式在创建时绑定，旧会话不会热切换。
+
+### 4.2 从 1.x / 2.x / 早期 3.x 升级
+
+- 直接以 3.9.1 为目标：先备份看板和需保留的项目文档，再按 4.1 安装。建议在新会话中重新选择「项目开发流程」并打开原项目看板，确认绑定和人工调整可读。
+- 旧版生成的规范 schema v1 看板仍兼容；若新版提示看板或清单结构无效，不要强行重建覆盖，先保留原文件并根据提示修复/恢复。
+- 很早版本的 node/DSH 组合不再逐版保证，当前先满足第 1 节的环境要求。更早版本的逐条内部变更见 [CHANGELOG](CHANGELOG.md) 历史条目，本指南不重复。
+
+## 5. 升级后：你应该看到什么
+
+不需要记内部测试数字，按用户可见结果核对即可：
+
+- Plugins 的已安装列表/详情显示目标版本（若你看到旧的 3.9.0 徽标或界面没有更新，先确认 profile 已切到新包并重启/重开 DSH；旧会话不会自动切换）。
+- 新开一个会话，模式选择里有 **「项目开发流程」**；选中后输入框工具行出现流程图标，点开显示「本会话已启用」。
+- 左侧「更多」→ **「项目看板」** 能打开；原有绑定项目仍在，卡片、你的备注和移列保持，刷新或重开后仍可读。
+- 修改 `docs/` 后仍会提示过期并能同步；你仍可通过「调整 → 标记完成」人工确认完成。
+- 若 rc.4 下只看到旧版本号或入口缺失：确认安装命令用的包、新开/重启会话，再查 [evidence/README.md](evidence/README.md) 对应版本记录；不要直接删除看板来“修”。
+
+## 6. 回滚与数据恢复
+
+### 6.1 先分清两件事
+
+- **回滚插件代码**：把程序换回旧版本。它不会还原项目里的看板文件、人工移列/备注、绑定列表或已生成的初始台账。
+- **恢复项目数据**：用你第 3 节的备份把某个项目的看板文件放回去。代码回滚后若旧版能正常读当前数据，通常无需恢复数据；只有文件损坏、旧版不认字段或你想回到升级前状态时才恢复。
+
+### 6.2 回滚到上一个公开版 3.9.0
+
+3.9.0 在 rc.4 上基本界面与只读工具可用，但**不含 3.9.1 的取消改进**；它和 3.9.1 的看板数据格式同为 schema v1。
 
 ```bash
-dsh --version
-node scripts/verify.mjs
-node scripts/smoke-profile.mjs
-node scripts/doctor.mjs --root <目标项目绝对路径>
+# 先卸载/替换当前插件，再精确安装 3.9.0（不要省略版本号）
+dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9.0
 ```
 
-**rc.4 真机功能面**已通过 Computer Use 在当前桌面窗口检查：插件详情 v3.9.0 徽标、侧栏「项目看板」只读打开并显示 drift、输入框流程面板与五阶段/仅手动标签、点需求受理只插入草稿、聚焦编辑器 Ctrl+Z 清空且未发送；当前会话真实 `project_board projects` 只读调用成功。记录见 `evidence/live-3.9.1-dsh-0.3.0-rc.4.md` 与 `evidence/compat-3.9.1-dsh-0.3.0-rc.4.md`。
-**rc.2 历史全量 E2E**（绑定→铺底→导入、move/patch/undo、no-op/drift/sync、解绑、新建流程会话与模式选择器）保留在 `evidence/live-3.9.0-dsh-0.3.0-rc.2.md`；3.9.1 写入不变量由自动化回归覆盖。逐像素视觉回归、完整无障碍、真实模型技能路由、rc.4 完整写入 E2E、3.9.1 发布与最终人工签认仍属待验证/待执行项。
+也可用 [GitHub Release v3.9.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0) 的 tgz 本地安装；npm registry 的 3.9.0 与 GitHub tag 附件是两次来源不同的打包（npm 以 registry 为准），二者都是 3.9.0，回滚时选你能取得且信任的那一个即可。安装后新开会话验证模式与看板入口。
 
----
+### 6.3 回滚到更早版本
 
-## 3. 回滚方式
+- `@3.3.1` 等旧版本仍可能从 npm 精确取得，但它们早于 3.9.x 的加固与 rc.4 适配，**不推荐在 DSH rc.4 上日常使用**，也不保证能完整理解 3.9.x 之后的数据/行为；只在你明确需要旧行为并已备份时临时回退。
+- `3.8.0` 仅在你此前留存了其 Release 附件时可用；更早的 `2.x` 属于历史线，不建议作为当前通用回滚目标。旧历史见 [CHANGELOG](CHANGELOG.md)。
 
-回滚前先备份项目看板与 profile 注册表。插件版本回退不会回滚项目里已写入的 `overlay`、注册表绑定或新生成的文档。
+### 6.4 从备份恢复看板数据（需要时）
 
-- **回滚到 npm 当前已发布的 3.9.0**（注意：不含 3.9.1 的 `exec.signal` 协作取消；npm 与 GitHub 附件来源不同，以 npm registry 为准）：
-  1. 在 Plugins 面板卸载当前本地/新版本。
-  2. 精确安装 `dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow@3.9.0`。
-- **回滚到更早的 3.3.1**：精确安装 `@yitian951012/dsh-project-dev-flow@3.3.1`（不含 3.9.x 加固/rc.4 适配），或安装留存的 3.8.0 tgz。
-- **回滚到 2.1.3**：命令必须带版本号：`dsh plugin --profile <profile> add @yitian951012/dsh-project-dev-flow@2.1.3`；不要省略 `@2.1.3`。
-- 回滚到旧版后新开一个会话。3.9.x 生成的规范 `board.json` 保持 schema v1；旧版是否能读取新字段（如 `derived.note` / `role:unmapped`）取决于该旧版实现，出现问题先从备份恢复 board 再导入。
+1. 先退出 DSH，或至少关闭看板并停止任何 Agent/命令行写入，确保恢复期间没有程序改 `board.json`。把当前有问题的文件另存一份，避免二次损失。
+2. 找到该项目的看板路径（默认 `.dsh/project-board/board.json`；用了自定义清单则以清单/绑定路径为准），用备份中的 `board.json` 放回同一路径。只恢复 `derived` 而不恢复 `overlay` 会丢失人工调整，所以请复制整个备份文件。
+3. 如需恢复旧快照，可从 `.dsh/project-board/.board.history/` 的对应版本文件复制到看板路径，再保留一份当前文件；不要直接删除历史目录。
+4. 如绑定列表也丢了，可把备份的 `projects.json` 放回 `<profile>/plugin-data/yitian951012.dsh-project-dev-flow/projects.json`，或重新在「项目看板 → 绑定项目」登记；重新绑定不会重写已有台账。
+5. 重启 DSH、新开会话并打开看板，核对项目名、卡片、人工备注/移列和 `rev`。`docs/` 原文不会因恢复看板而被改写；若提示清单/结构无效，说明备份与该版本不匹配，先停在原文件并用项目文档版本/历史快照人工核对。
 
----
+> 回滚与恢复是“保留后路”的标准操作，不代表每次升级都需要做。最稳妥的做法始终是：升级前复制整个看板数据，出现异常先停写、另存当前文件，再恢复备份。
 
-## 4. 从 2.x 升级到 3.x 的旧说明（保留）
+## 7. 给集成方与自动化脚本的迁移项
 
-1. 先卸旧包再装新包；同一 profile 不能同时装两个版本。包名自 2.0.2 起为 `@yitian951012/dsh-project-dev-flow`。
-2. `3.0.0` 依赖 `sidebar.panellist`；`3.1.0` 起看板写通道只改 `overlay`；`3.3.0` 起支持 DSH 0.3 线。升级后必须新开会话。
-3. 自定义 `manifest.json` 项目升级后重跑导入，确认实际 board 路径；旧默认路径文件若成为孤儿，先检查其中是否有需保留的 `overlay`，备份确认后再手动清理，**不要直接删除**。
-4. 看板数据生成命令在插件包根目录运行，`--root` 指向目标项目。
+如果你只通过界面使用，可以跳过本节。直接调用 `project_board` 工具、HTTP 接口或导入脚本的调用方，从 3.9.0 起需要遵守：
 
----
+- `move` / `patch` / `undo` / `import` 必须带 `ifRev`（取自你上次读到的当前版本）；**首次导入传 `ifRev: 0`**。版本已变返回 `409 conflict`，不会覆盖别人修改。界面会自动携带版本。
+- 写操作可带 `opId` 用于幂等重试；同一个 `opId` 对应不同目标/内容返回 `409 idempotency_conflict`，真正重放才幂等成功。
+- `actor='agent'` 的 `move` 不能置 `done`，`undo` 也不能把卡恢复为 `done`；越权返回 `403 forbidden_done`。最终完成由人在界面确认。
+- 3.9.1 的工具执行观察 DSH rc.4 的 `exec.signal`：调用前已取消直接返回 `{ok:false,code:'aborted'}` 且不读写；等锁时取消会尽快返回 `aborted`，不写盘、不递增版本。调用方应把 `aborted` 当取消而非成功写入。
+- 看板/目录路径必须在项目真实根目录内；文档或配置指向项目外会被拒绝。数据格式仍是 schema v1，不存在需要批量改写的字段迁移。
 
-## 5. 历史版本迁移参考（1.x / 2.0 / 2.1.x）
-
-<details>
-<summary>展开查看 1.x → 2.0 及 2.1.x 各版本差异</summary>
-
-### 1.x → 2.0 主要变化
-
-- **包名变更**：由 `@local/dsh-project-dev-flow` 改为 `@yitian951012/dsh-project-dev-flow`（2.0.2 起），需先卸载旧包名再重装。
-- **内置技能与精简人格**：原先写在长人格段里的细则拆分为 5 个技能与按节读取的方法文档。
-- **显式调用边界**：`project-acceptance` 与 `project-case-distill` 改为仅用户通过 `/命令` 手动调用。
-- **不猜项目命令**：不再内置假示例命令，找不到项目配置时直接标注「未验证」。
-
-### 2.1.x 各补丁要点
-
-- **2.1.0**：精简人格段；方法文档改为通过 `scripts/section.mjs` 按节读取；默认禁用 `tool-schedule`。
-- **2.1.1**：锁定开发依赖 `yaml@2.9.1`；补充 `verify`、`smoke:profile`、`evidence`、`metrics` 脚本。
-- **2.1.2**：引入 `engines.node` 声明。
-- **2.1.3**：将 `engines.node` 收紧为 `^24.22.3 || >=26.13.1`，修正文档与版本边界说明。
-
-</details>
+接口细节与机器可读契约见 [compatibility.json](compatibility.json) 和 [3.9.1 rc.4 兼容证据](evidence/compat-3.9.1-dsh-0.3.0-rc.4.md)；维护者侧的验证命令在 [AUTHORING.md](AUTHORING.md#10-维护与验证维护者参考)。

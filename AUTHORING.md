@@ -157,3 +157,38 @@ disable-model-invocation: false
 - 内容提交前至少过一遍 `node scripts/validate-package.mjs`；
 - `validate-package` 的每条规则都必须有负向样本（`tests/`），否则视为「没验证的检查器」；
 - 方法类内容每季度复核一次，`review_after` 到期未复核视为过期。
+
+---
+
+## 10. 维护与验证（维护者参考）
+
+以下命令面向维护者，普通使用者不需要运行；它们不属于首次安装或日常操作步骤。
+
+### 10.1 用户手册与发布记录的分工
+
+- `README.md`：第一次来的用户，选版本/安装与最短首次成功；不堆测试计数、commit、字节数或源码契约。
+- `detail/DETAIL.md`：插件详情页展示的完整用户手册；写清可见操作、真实提示与预期结果，不写内部实现和维护命令。
+- `MIGRATION.md`：公开版升级、备份、回滚、用户可观察的升级检查；完整技术变更交 CHANGELOG/evidence。
+- `CHANGELOG.md`、`evidence/*`：版本改动、兼容证据、验证命令与计数、制品 tag/commit/哈希/发布回读。发布后的证据保存在后续 docs/evidence 提交，不塞回已生成的 tgz 自引用哈希。
+
+文案必须跟真实界面走。例如绑定弹窗的「自动创建 5 份基础台账」复选框默认已勾选，手册必须提醒不想生成文件要先取消，不能照抄“默认只读”副标题掩盖实际写盘行为；出现界面默认值与文案冲突时先登记并决定是否改产品，不能只把手册写成愿望。
+
+### 10.2 本地验证（插件包根目录）
+
+```bash
+dsh --version
+node scripts/verify.mjs --json     # validate / sources / lock / patch / tests / test:source / pack 七步
+node scripts/smoke-profile.mjs     # 真实 DSH CLI、一次性隔离 profile 安装/装配/卸载
+node scripts/doctor.mjs --root <目标项目绝对路径>
+```
+
+- `smoke-profile.mjs` 不应指向用户正在使用的 profile；建议复制包到一次性临时目录、清除继承的 `DSH_PROFILE` / `DSH_PROFILE_DIR` 后运行，并保留其隔离 `DSH_HOME` 的输出用于证据。
+- 修改 `docs/02` 等受来源锁约束的源文档后，先评审提炼内容再运行 `node scripts/gen-sources-lock.mjs --strict`，随后 `--check` 与完整 `verify`；不得手改哈希。
+- 改测试/判据必须与实际契约一致，保留上下界拒绝面和历史接受断言；不为了让红变绿而弱化断言。
+
+### 10.3 打包与发布交接
+
+1. 发布前确认工作树干净、`verify` 全绿；发布提交上打 annotated tag（版本号 `vX.Y.Z`）并推送 `main` 与 tag。
+2. 只从干净 tag 工作树执行 `npm pack --ignore-scripts` 生成正式 tgz；记录文件名、大小、文件数、sha256、sha512 与 sha1。不要把发布后补写的记录再塞回同一 tgz，否则会自引用改变指纹。
+3. 建 GitHub Release 时上传同一 tgz 并回读附件摘要；npm 由维护者手动执行 `npm publish <tgz> --access public`，agent 只写凭据/回读判据、不代发。实际 registry integrity 与 tag 附件或预备指纹可能因二次打包不同，**以 registry 回读为准并如实记录来源差异**，见 `evidence/npm-publication-*.md`。
+4. 发布后的回执、tag/commit 对应、GitHub/npm 实际回读写入 evidence 与 CHANGELOG；手册只保留对用户有用的当前可装版本和安装/升级路径。

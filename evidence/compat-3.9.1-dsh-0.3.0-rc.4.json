@@ -4,7 +4,7 @@
   "package": "@yitian951012/dsh-project-dev-flow",
   "version": "3.9.1",
   "status": "local-candidate-unreleased",
-  "verifiedAt": "2026-12-19T10:24:25+08:00",
+  "verifiedAt": "2026-12-19T10:41:09+08:00",
   "runtime": {
     "dsh": "0.3.0-rc.4",
     "node": "24.22.3",
@@ -30,7 +30,7 @@
         { "id": "patch", "exitCode": 0 },
         { "id": "test", "exitCode": 0, "tests": 353, "pass": 353, "fail": 0 },
         { "id": "test:source", "exitCode": 0, "tests": 2, "pass": 2, "fail": 0 },
-        { "id": "pack", "exitCode": 0, "files": 202, "size": 5771406 }
+        { "id": "pack", "exitCode": 0, "files": 202, "size": 5775914 }
       ]
     },
     "tests": {

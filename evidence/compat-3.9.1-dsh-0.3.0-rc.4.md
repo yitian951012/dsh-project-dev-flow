@@ -22,7 +22,7 @@
 | `node scripts/verify.mjs --json` | **0** | `ok:true`，`dshVersion:"0.3.0-rc.4"`，`node:"v24.22.3"`；validate / sources / lock / patch / test / test:source / pack 七步全过 |
 | `node scripts/run-tests.mjs` | **0** | **353 tests / 38 suites；pass 353、fail 0、cancelled/skipped/todo 0**（原 352 + 1 条 rc.4 ToolRunContext 协作取消回归） |
 | `verify` 的 `test:source` | **0** | 作者侧集成 2/2 |
-| `verify` 的 `pack` | **0** | 本轮验证树 dry-run `202 files / 5771406 bytes`（含 rc.4 证据截图与指南；不把该数当发布归档） |
+| `verify` 的 `pack` | **0** | 本轮验证树 dry-run `202 files / 5775914 bytes`（含 rc.4 证据截图与指南；不把该数当发布归档） |
 | `node scripts/smoke-profile.mjs`（一次性副本、清继承 profile 环境、隔离 `DSH_HOME`） | **0** | 真实 rc.4 CLI：安装 bundle、profile 记录依赖、dump-config、preset 装配、模式名、tool-schedule disabled、三簇未由本包声明且 base-only 根行存在、卸载、preset 消失；**12 项全过** |
 | `project_board action=projects`（当前运行中的 rc.4 会话真实工具调用） | 工具返回 ok:true | `configured:2, configReceived:true`；`项目管理` rev6/150、`计算器` rev12/32，available:true；notices/errors 空。只读，无写盘 |
 | Computer Use 真机功能面 | 通过 | 侧栏看板只读打开（rev6/150、drift 提示正常）、输入框流程面板、五阶段与仅手动标签、点需求受理只插入 `/project-intake` 未发送、聚焦编辑器 Ctrl+Z 清空、插件详情 v3.9.0 徽标/事实源标签正常；详见 live 记录与 8 个截图/裁切文件 |
