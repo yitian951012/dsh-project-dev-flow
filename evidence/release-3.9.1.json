@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "kind": "github-release-record",
+  "package": "@yitian951012/dsh-project-dev-flow",
+  "version": "3.9.1",
+  "verifiedAt": "2026-12-19T10:45:00+08:00",
+  "status": "github-released-npm-manual-pending",
+  "repository": "https://github.com/yitian951012/dsh-project-dev-flow",
+  "source": {
+    "branch": "main",
+    "tag": "v3.9.1",
+    "tagType": "annotated",
+    "tagObject": "ea79dfaaceddd4cdaa2a626cc63cdf0e8be084f1",
+    "commit": "9a9a41d4f3a5a740b0b398b05175cd3d04a81c29",
+    "previousPublicHead": "57aace57f0214c3906e7a863a421f92316490fc6",
+    "pushResult": "57aace5..9a9a41d main -> main; [new tag] v3.9.1 -> v3.9.1",
+    "worktreeCleanAtPack": true,
+    "headEqualsTagPeel": true,
+    "commits": [
+      { "sha": "d2450b12ff08a8c25abe1b7395cdd37c3c31fedf", "subject": "feat(3.9.1): adapt DSH rc.4 and honor tool cancellation" },
+      { "sha": "9a9a41d4f3a5a740b0b398b05175cd3d04a81c29", "subject": "docs(3.9.1): rewrite user manuals for onboarding and upgrades" }
+    ]
+  },
+  "githubRelease": {
+    "tagName": "v3.9.1",
+    "name": "v3.9.1 — DSH 0.3.0-rc.4 适配与用户手册更新",
+    "url": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1",
+    "targetCommitish": "main",
+    "draft": false,
+    "prerelease": false,
+    "createdAt": "2026-12-19T02:42:33Z",
+    "publishedAt": "2026-12-19T02:44:30Z",
+    "notesChecks": {
+      "sha256MatchedLocalAndAssetDigest": true,
+      "sha512IntegrityMatchedLocalTgz": true,
+      "sha1MatchedLocalTgz": true,
+      "initialTypoSha256CorrectedByReleaseEdit": true
+    },
+    "asset": {
+      "name": "yitian951012-dsh-project-dev-flow-3.9.1.tgz",
+      "size": 5775920,
+      "state": "uploaded",
+      "digest": "sha256:f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1"
+    }
+  },
+  "artifact": {
+    "generatedFrom": "clean annotated-tag working tree; HEAD == v3.9.1^{commit}",
+    "command": "npm pack --json --ignore-scripts --pack-destination ..\\release-assets",
+    "exitCode": 0,
+    "filename": "yitian951012-dsh-project-dev-flow-3.9.1.tgz",
+    "size": 5775920,
+    "unpackedSize": 7702756,
+    "entryCount": 202,
+    "files": 202,
+    "sha256": "f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1",
+    "sha512Hex": "48caf2f0a6c4da90be5f95ca93fcfb88642aeeb1e35310be1461cc5bcab93f911df3b950a31e218d2d0bbaeef29eadd94165a9d118ff5fcb3e3010db831f817d",
+    "integrity": "sha512-SMry8KbE2pC+X5XKk/z7iGQq7rHjUxC+FGHMW8q5P5Ed87lQox4hjS0Luu7ynq3ZQWWp0Rj/X8s+MBDbgx+BfQ==",
+    "shasum": "105da88efac267a9c065c56d067e528e762fda1f",
+    "integrityDerivedFromLocalSha512": true,
+    "releaseAssetDigestMatchedLocal": true
+  },
+  "verification": {
+    "verify": {
+      "command": "node scripts/verify.mjs --json",
+      "exitCode": 0,
+      "ok": true,
+      "dshVersion": "0.3.0-rc.4",
+      "node": "v24.22.3",
+      "tests": 353,
+      "testsPassed": 353,
+      "sourceIntegrationPassed": 2,
+      "sourceIntegrationTotal": 2,
+      "packDryRunFiles": 202,
+      "packDryRunBytes": 5775920
+    },
+    "smokeBaseline": "node scripts/smoke-profile.mjs on final 3.9.1 code: exit 0, 12 assertions passed; disposable copy/isolated DSH_HOME/real rc.4 CLI",
+    "smokeOfficialTgzSelfVersion": {
+      "command": "node scripts/smoke-profile.mjs --upgrade-from release-assets/yitian951012-dsh-project-dev-flow-3.9.1.tgz",
+      "exitCode": 1,
+      "passed": ["安装旧版本包 from official tgz", "旧版本已就位 3.9.1", "旧版本的 preset 可见"],
+      "failed": ["回滚后版本回到旧版本"],
+      "diagnosis": "harness --upgrade-from expects a different old version to prove rollback version changes; passing current 3.9.1 tgz makes old==new, so rollback version-difference assertion is not applicable. It is not an artifact install failure."
+    },
+    "smokeRealUpgrade": {
+      "command": "node scripts/smoke-profile.mjs --upgrade-from release-assets/yitian951012-dsh-project-dev-flow-3.9.0.tgz",
+      "exitCode": 0,
+      "result": "✓ old 3.9.0 installed + preset visible; ✓ upgraded to 3.9.1 + preset visible; ✓ rollback installed 3.9.0 and version returned 3.9.0; ✓ uninstall removed preset",
+      "temporaryProfilesCleaned": true
+    },
+    "userDocsReview": "Technical Writer + DX Engineer read-only audits; manuals rewritten with real UI labels and default-checkbox warning; no product behavior changed by docs task"
+  },
+  "npm": {
+    "status": "manual-publication-pending",
+    "agentExecutedPublish": false,
+    "latestObserved": "3.9.0",
+    "legacyObserved": "2.1.2",
+    "versionProbe": "npm view @yitian951012/dsh-project-dev-flow@3.9.1 version --json -> E404 No match found for version 3.9.1 (exit 1, expected while unpublished)",
+    "handoffGuide": "evidence/npm-publication-3.9.1.md",
+    "expectedIntegrityIfPublishingProvidedTgz": "sha512-SMry8KbE2pC+X5XKk/z7iGQq7rHjUxC+FGHMW8q5P5Ed87lQox4hjS0Luu7ynq3ZQWWp0Rj/X8s+MBDbgx+BfQ==",
+    "actualRegistryReadback": null
+  },
+  "postTagDocsNote": "Release evidence and npm publication handoff are recorded in docs/evidence commits after the tag; they are intentionally not inside the already generated tgz. Release facts above were read back from GitHub API, local filesystem digests and git refs."
+}

@@ -19,6 +19,20 @@
 - 本机 DSH `0.3.0-rc.4` / Node `24.22.3`：`node scripts/verify.mjs --json` exit 0（七步全过；单元 **353/353**、作者侧 2/2）；隔离 profile 烟测 exit 0（12 项）；当前会话真实 `project_board projects` 只读调用 ok；Computer Use 在 rc.4 真机验证插件详情 v3.9.0 徽标、侧栏看板只读（rev6/150/drift）、输入框面板、需求受理草稿插入未发送、Ctrl+Z 清空恢复原会话。完整证据见 `evidence/compat-3.9.1-dsh-0.3.0-rc.4.md` / `.json`、`evidence/live-3.9.1-dsh-0.3.0-rc.4.md`。
 - **未验证/未发布边界**：rc.4 桌面观察是在版本号/代码升为 3.9.1 前由工作区 3.9.0 源码加载的同一 UI 面完成；3.9.1 新增的 signal 取消由自动化回归验证，收尾时真实 rc.4 `project_board projects` 只读调用再次成功。未在 rc.4 上重跑完整临时项目绑定→写入→解绑 E2E（rc.2 历史全量 E2E 保留；写入/取消不变量由自动化覆盖）；逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力、真实模型技能路由与工具 token 未做。**npm 3.9.1 由维护者手动上传**，agent 未执行 npm publish；发布后回读与制品指纹在后续 evidence 记录（不写入已生成的 tgz 自身）。
 
+### 发布记录（2026-12-19，tag 后回读）
+
+| 项 | 实际值 |
+| :--- | :--- |
+| GitHub `main` | 本地 `d2450b1`（rc.4 适配/取消）→ `9a9a41d`（用户手册重构/发布说明）→ 推送到 `origin/main`（`57aace5..9a9a41d`，exit 0，回读一致） |
+| tag / Release | annotated `v3.9.1` → tag object `ea79dfaaceddd4cdaa2a626cc63cdf0e8be084f1` → commit `9a9a41d4f3a5a740b0b398b05175cd3d04a81c29`；[GitHub Release v3.9.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1) 非 draft/非 prerelease，published_at `2026-12-19T02:44:30Z` |
+| 正式 tgz | 从干净 tag 工作树 `npm pack --ignore-scripts` 生成 `yitian951012-dsh-project-dev-flow-3.9.1.tgz`（工作区 `release-assets/`，不提交库）；**202 files / 5775920 bytes / unpacked 7702756** |
+| 制品指纹 | SHA-256 `f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1`；SHA-512 `48caf2f0a6c4da90be5f95ca93fcfb88642aeeb1e35310be1461cc5bcab93f911df3b950a31e218d2d0bbaeef29eadd94165a9d118ff5fcb3e3010db831f817d`；npm integrity `sha512-SMry8KbE2pC+X5XKk/z7iGQq7rHjUxC+FGHMW8q5P5Ed87lQox4hjS0Luu7ynq3ZQWWp0Rj/X8s+MBDbgx+BfQ==`；shasum `105da88efac267a9c065c56d067e528e762fda1f` |
+| GitHub 附件回读 | 同名同大小，state `uploaded`，digest `sha256:f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1`；与本地、npm pack 计算一致；Release 正文三项校验和已程序化比对一致（首次正文手写 SHA-256 有一字符笔误，已 `gh release edit` 更正并回读；附件未动） |
+| 升级/安装烟测 | 最终代码基础烟测 exit 0（12 项）；真实旧版 `3.9.0 tgz → 3.9.1 → 回滚 3.9.0 → 卸载` exit 0；正式 `3.9.1 tgz` 在隔离 home 成功安装、读到版本 `3.9.1` 且 preset 可见（`--upgrade-from` 同版本比较的“回滚版本应不同”不适用，详见 `evidence/release-3.9.1.md` §4） |
+| npm | **尚未发布，由维护者手动上传**：2026-12-19 回读 `@3.9.1` E404，dist-tags `latest=3.9.0`、`legacy=2.1.2`；agent 未执行 `npm publish`/未改 dist-tag。上传命令、正式 tgz 指纹与回读判据见 [evidence/npm-publication-3.9.1.md](evidence/npm-publication-3.9.1.md)；发布/回读详情见 [evidence/release-3.9.1.md](evidence/release-3.9.1.md) 与 `.json` |
+
+> 本次发布记录与 npm 交接文件是在 tag 生成后的 docs/evidence 提交中追加，不改变已上传的 tgz/附件或 tag；3.9.1 npm 的实际 registry 回读待维护者上传后补记。
+
 ## 3.9.0 — 2026-12-15（GitHub Release 已发布；维护者已手动发布 npm）
 
 > 发布后回读修正：npm registry 实际 `latest = 3.9.0`，registry integrity/shasum/gitHead 与 GitHub Release tag 附件不同；详见 `evidence/npm-publication-3.9.0.md` §0。

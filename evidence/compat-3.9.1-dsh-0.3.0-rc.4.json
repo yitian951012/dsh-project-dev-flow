@@ -3,8 +3,8 @@
   "kind": "rc4-compatibility-and-tool-cancellation",
   "package": "@yitian951012/dsh-project-dev-flow",
   "version": "3.9.1",
-  "status": "local-candidate-unreleased",
-  "verifiedAt": "2026-12-19T10:41:09+08:00",
+  "status": "github-released-npm-manual-pending",
+  "verifiedAt": "2026-12-19T10:46:00+08:00",
   "runtime": {
     "dsh": "0.3.0-rc.4",
     "node": "24.22.3",
@@ -30,7 +30,7 @@
         { "id": "patch", "exitCode": 0 },
         { "id": "test", "exitCode": 0, "tests": 353, "pass": 353, "fail": 0 },
         { "id": "test:source", "exitCode": 0, "tests": 2, "pass": 2, "fail": 0 },
-        { "id": "pack", "exitCode": 0, "files": 202, "size": 5775914 }
+        { "id": "pack", "exitCode": 0, "files": 202, "size": 5775920 }
       ]
     },
     "tests": {
@@ -84,7 +84,7 @@
     "liveToolCall": "project_board action=projects on rc.4 returned ok:true, configured:2, available projects 项目管理 rev6/150 and 计算器 rev12/32"
   },
   "publication": {
-    "current": { "version": "3.9.1", "published": false, "tag": null, "githubRelease": null, "npmPublishExecutedByAgent": false },
+    "current": { "version": "3.9.1", "published": false, "githubReleased": true, "tag": "v3.9.1", "tagObject": "ea79dfaaceddd4cdaa2a626cc63cdf0e8be084f1", "commit": "9a9a41d4f3a5a740b0b398b05175cd3d04a81c29", "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1", "publishedAt": "2026-12-19T02:44:30Z", "assetSize": 5775920, "assetDigest": "sha256:f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1", "npmPublishExecutedByAgent": false, "npmStatus": "manual-publication-pending" },
     "npmDistTagsObserved": { "latest": "3.9.0", "legacy": "2.1.2" },
     "threeNineZeroNpm": {
       "publishedByMaintainer": true,
@@ -102,5 +102,5 @@
     "3.9.1 npm publish, remote push, tag or GitHub Release (local candidate only by explicit user scope)",
     "compatibility of every prerelease/future version admitted by engines range"
   ],
-  "evidenceBoundary": "Metrics are captured on the local 3.9.1 candidate before any commit; no remote or npm publication is performed for 3.9.1. GitHub Release v3.9.0 and npm 3.9.0 remain separate published artifacts with distinct provenance described above."
+  "evidenceBoundary": "Verification metrics were captured on the release commit content before tagging; GitHub main/tag/release readback and the official tgz digests are recorded in evidence/release-3.9.1.json/.md. npm 3.9.1 has not been published by the agent and awaits maintainer manual upload; npm 3.9.0 and its distinct provenance remain unchanged."
 }
