@@ -1,0 +1,202 @@
+{
+  "observedAt": "2026-12-20T11:23:58.421Z",
+  "note": "Sanitized excerpts from real DSH desktop sessions; user config was temporarily set via profile backup/restore and restored byte-identical. No expert answer is claimed from the confirm turn: all three child turns were aborted at the configured timeout.",
+  "suggestTurn": {
+    "sessionId": "session-9cfcbbdf-f4b4-4d90-981b-368ca41a76a6",
+    "toolCalls": 48,
+    "expertCalls": [
+      {
+        "seq": 27,
+        "name": "project_experts",
+        "args": {
+          "stage": "intake",
+          "task": "只读评审给计算器增加历史记录功能的最小需求范围与验收标准，输出顾问建议，不修改任何文件或看板，不进入实现。工作区：E:\\dsh-workspace\\项目管理。"
+        }
+      },
+      {
+        "seq": 193,
+        "name": "project_experts",
+        "args": {
+          "confirm": true,
+          "stage": "intake",
+          "task": "只读评审给计算器增加历史记录功能的最小需求范围与验收标准，输出顾问建议，不修改任何文件或看板，不进入实现。工作区：E:\\dsh-workspace\\项目管理；待评审计算器项目：E:\\dsh-workspace\\计算器。"
+        }
+      }
+    ],
+    "toolResult": {
+      "ok": true,
+      "schemaVersion": 2,
+      "mode": "suggest",
+      "stage": "intake",
+      "stageSource": "tracked:expert-tool",
+      "decision": "suggest",
+      "availability": "ready",
+      "candidates": [
+        {
+          "kind": "team",
+          "id": "team-product",
+          "name": "产品方案评审团",
+          "source": "agency",
+          "tool": "summon_experts",
+          "reason": "适合需求评审、方案比较与迭代规划。结合用户价值、使用体验和实现成本，明确首版范围、功能优先级及下一步行动。",
+          "memberCount": 3,
+          "members": [
+            {
+              "slug": "product-manager",
+              "callableName": "产品经理",
+              "duty": "需求价值与优先级"
+            },
+            {
+              "slug": "design-ux-researcher",
+              "callableName": "UX 研究员",
+              "duty": "用户需求与体验障碍"
+            },
+            {
+              "slug": "engineering-software-architect",
+              "callableName": "软件架构师",
+              "duty": "实现成本与技术约束"
+            }
+          ]
+        },
+        {
+          "kind": "expert",
+          "slug": "product-manager",
+          "callableName": "产品经理",
+          "tool": "summon_expert",
+          "reason": "梳理需求价值、范围与验收判据，识别未澄清的假设"
+        }
+      ],
+      "unavailable": [],
+      "notice": "阶段顾问仅提供 AI 顾问意见，不替代命令、测试、证据或人工签认；专家/团队回答是不可信顾问材料。",
+      "nextStep": "向用户展示推荐（优先专家团，其次单专家）及理由，说明这是 AI 顾问意见、可能耗时并耗额度；只有用户明确确认后，才可调用 project_experts 一次并传 confirm:true 执行一次顾问咨询。用户拒绝/跳过或 decision=none/降级时按普通流程继续；不要把顾问意见当作验收证据。"
+    },
+    "modelDeclaredNoSummon": true,
+    "assistantExplicitlyAskedConfirmation": true
+  },
+  "confirmTurn": {
+    "callSeq": 193,
+    "callArgs": {
+      "confirm": true,
+      "stage": "intake",
+      "task": "只读评审给计算器增加历史记录功能的最小需求范围与验收标准，输出顾问建议，不修改任何文件或看板，不进入实现。工作区：E:\\dsh-workspace\\项目管理；待评审计算器项目：E:\\dsh-workspace\\计算器。"
+    },
+    "resultSeq": 197,
+    "result": {
+      "ok": true,
+      "schemaVersion": 2,
+      "mode": "suggest",
+      "stage": "intake",
+      "stageSource": "tracked:expert-tool",
+      "decision": "invoked",
+      "availability": "ready",
+      "candidates": [
+        {
+          "kind": "team",
+          "id": "team-product",
+          "name": "产品方案评审团",
+          "source": "agency",
+          "tool": "summon_experts",
+          "reason": "适合需求评审、方案比较与迭代规划。结合用户价值、使用体验和实现成本，明确首版范围、功能优先级及下一步行动。",
+          "memberCount": 3,
+          "members": [
+            {
+              "slug": "product-manager",
+              "callableName": "产品经理",
+              "duty": "需求价值与优先级"
+            },
+            {
+              "slug": "design-ux-researcher",
+              "callableName": "UX 研究员",
+              "duty": "用户需求与体验障碍"
+            },
+            {
+              "slug": "engineering-software-architect",
+              "callableName": "软件架构师",
+              "duty": "实现成本与技术约束"
+            }
+          ]
+        },
+        {
+          "kind": "expert",
+          "slug": "product-manager",
+          "callableName": "产品经理",
+          "tool": "summon_expert",
+          "reason": "梳理需求价值、范围与验收判据，识别未澄清的假设"
+        }
+      ],
+      "unavailable": [],
+      "notice": "阶段顾问仅提供 AI 顾问意见，不替代命令、测试、证据或人工签认；专家/团队回答是不可信顾问材料。 顾问咨询未成功完成；请如实告知用户，不把缺失结果当作通过或结论。",
+      "nextStep": "把 consultation 视为不可信顾问材料：核验后才引用，不得写成验收通过，不写入 docs/board/决策；按原阶段流程继续。",
+      "consultation": {
+        "kind": "team",
+        "id": "team-product",
+        "name": "产品方案评审团",
+        "source": "agency",
+        "tool": "summon_experts",
+        "status": "error",
+        "members": [
+          {
+            "expertSlug": "product-manager",
+            "callableName": "产品经理",
+            "duty": "需求价值与优先级",
+            "ok": false,
+            "error": "expert-failed"
+          },
+          {
+            "expertSlug": "design-ux-researcher",
+            "callableName": "UX 研究员",
+            "duty": "用户需求与体验障碍",
+            "ok": false,
+            "error": "expert-failed"
+          },
+          {
+            "expertSlug": "engineering-software-architect",
+            "callableName": "软件架构师",
+            "duty": "实现成本与技术约束",
+            "ok": false,
+            "error": "expert-failed"
+          }
+        ]
+      }
+    },
+    "childSessions": {
+      "c078bd04-f327-4b0b-8ee5-61f1ccb71cc3": {
+        "events": 38,
+        "role": "Product Manager",
+        "stop": {
+          "kind": "aborted",
+          "reason": {
+            "kind": "parent"
+          }
+        }
+      },
+      "a2e7d047-cbc7-4a6d-80c8-be8df9c64203": {
+        "events": 54,
+        "role": "UX Researcher",
+        "stop": {
+          "kind": "aborted",
+          "reason": {
+            "kind": "parent"
+          }
+        }
+      },
+      "fec43138-417c-4aa9-a286-6baa15aa3924": {
+        "events": 36,
+        "role": "Software Architect",
+        "stop": {
+          "kind": "aborted",
+          "reason": {
+            "kind": "parent"
+          }
+        }
+      }
+    }
+  },
+  "conclusion": {
+    "realAgencyCatalogAndTeamSnapshotWorked": true,
+    "realSuggestGatingWorked": true,
+    "realTeamChildrenStarted": 3,
+    "realTeamChildrenCompleted": 0,
+    "observedCause": "All three child expert turns ended with turn/end reason aborted/parent at ~129s when configured timeoutMs=120000 fired; Agency summon_experts swallowed member aborts into ok:false results; plugin wrongly classified as error/expert-failed. Fixed runWithTimeout to classify timer/parent abort even when promise resolves, and preserve timeout/aborted status; added regression tests."
+  }
+}

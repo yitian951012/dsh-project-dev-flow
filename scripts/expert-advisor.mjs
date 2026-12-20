@@ -532,6 +532,7 @@ export function createExpertAdvisor(ctx, config, options = {}) {
   async function runWithTimeout(promiseFactory, { signal, timeoutMs }) {
     const controller = new AbortController()
     let timedOut = false
+    const parentAborted = () => Boolean(signal && signal.aborted)
     const onAbort = () => controller.abort()
     if (signal) {
       if (signal.aborted) controller.abort()
@@ -541,9 +542,13 @@ export function createExpertAdvisor(ctx, config, options = {}) {
     if (typeof timer.unref === 'function') timer.unref()
     try {
       const value = await promiseFactory(controller.signal)
+      // 真实 Agency summon_experts 会在成员层吞掉 AbortError 并返回 ok:false 结果；
+      // 因此必须在返回后仍按计时器/父取消信号归类，不能把被中止的批次误报成普通 error 或 ok。
+      if (timedOut) return { status: 'timeout', value }
+      if (parentAborted()) return { status: 'aborted', value }
       return { status: 'ok', value }
     } catch (error) {
-      const status = signal?.aborted ? 'aborted' : (timedOut || isAbortError(error, controller.signal)) ? 'timeout' : 'error'
+      const status = timedOut ? 'timeout' : parentAborted() ? 'aborted' : isAbortError(error, controller.signal) ? 'aborted' : 'error'
       return { status, error }
     } finally {
       clearTimeout(timer)
@@ -597,13 +602,16 @@ export function createExpertAdvisor(ctx, config, options = {}) {
         const status = okCount === members.length ? 'ok' : (okCount === 0 ? 'error' : 'partial')
         consultation = { kind: 'team', id: target.id, name: target.name, source: target.source, tool: toolName, status, members }
       } else {
-        consultation = { kind: 'team', id: target.id, name: target.name, source: target.source, tool: toolName, status: run.status, members }
+        // 保留真实失败类别（timeout/aborted/error）；run.status=ok 但结果形状异常时按 error 处理。
+        const failure = run.status === 'ok' ? 'error' : run.status
+        for (const member of members) member.error = failure
+        consultation = { kind: 'team', id: target.id, name: target.name, source: target.source, tool: toolName, status: failure, members }
       }
     } else {
       if (run.status === 'ok' && isPlainObject(run.value) && typeof run.value.answer === 'string') {
         consultation = { kind: 'expert', expert: run.value.expert || plan.expertTarget.candidate.callableName, slug: plan.expertTarget.candidate.slug, tool: toolName, status: 'ok', answer: run.value.answer }
       } else {
-        consultation = { kind: 'expert', expert: plan.expertTarget.candidate.callableName, slug: plan.expertTarget.candidate.slug, tool: toolName, status: run.status }
+        consultation = { kind: 'expert', expert: plan.expertTarget.candidate.callableName, slug: plan.expertTarget.candidate.slug, tool: toolName, status: run.status === 'ok' ? 'error' : run.status }
       }
     }
     const statusNote = consultation.status === 'ok'

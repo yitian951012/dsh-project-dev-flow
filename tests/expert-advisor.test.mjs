@@ -568,6 +568,41 @@ test('auto 团队部分失败/全部失败/抛错/超时/取消：类型化状�
   setTimeout(() => controller.abort(), 10)
   const ab = await pending
   assert.equal(ab.decision, 'invoked'); assert.equal(ab.consultation.status, 'aborted')
+  assert.ok(ab.consultation.members.every((m) => m.ok === false))
+
+  // 真实 Agency summon_experts 回归：它会在成员层吞掉 AbortError 并正常 resolve ok:false 结果；
+  // 即使 promise 正常 resolve，只要超时/父取消触发过，也必须归类为 timeout/aborted，而不是 error 或 ok。
+  const swallowedTimeout = mk(async (args, exec) => {
+    await new Promise((resolve) => exec.signal.addEventListener('abort', resolve, { once: true }))
+    return { results: args.experts.map((s) => ({ expert: s.expert, ok: false, answer: '', error: 'aborted' })) }
+  }, { timeoutMs: 25 })
+  const st = await swallowedTimeout.advisor.advise({ stage: 'design', exec: rootExec('r-swallow-timeout') })
+  assert.equal(st.decision, 'invoked'); assert.equal(st.consultation.status, 'timeout')
+  assert.ok(st.consultation.members.every((m) => m.ok === false && m.error === 'timeout'))
+  assert.equal(JSON.stringify(st).includes('aborted'), false, '不泄露成员原始错误')
+
+  const controller2 = new AbortController()
+  const swallowedAbort = mk(async (args, exec) => {
+    await new Promise((resolve) => exec.signal.addEventListener('abort', resolve, { once: true }))
+    return { results: args.experts.map((s) => ({ expert: s.expert, ok: false, answer: '' })) }
+  }, { timeoutMs: 1000 })
+  const pending2 = swallowedAbort.advisor.advise({ stage: 'design', exec: { agent: rootAgent('r-swallow-abort'), signal: controller2.signal } })
+  setTimeout(() => controller2.abort(), 10)
+  const sa = await pending2
+  assert.equal(sa.decision, 'invoked'); assert.equal(sa.consultation.status, 'aborted')
+  assert.ok(sa.consultation.members.every((m) => m.ok === false && m.error === 'aborted'))
+
+  // 单专家：工具正常 resolve 但没有 answer 文本 → error，不得误报 ok；被中止则保留类别。
+  const singleNoAnswer = fakeToolRecorder(async () => ({ expert: '产品经理' }))
+  const hSingle = fakeCtx({ get: makeGet({ library, teamsLibrary: teamsLib }), toolImplementations: { summon_expert: singleNoAnswer.fn } })
+  const aSingle = createExpertAdvisor(hSingle.ctx, { expertAdvisor: { mode: 'auto', includeTeams: false, timeoutMs: 30 } })
+  const sNo = await aSingle.advise({ stage: 'intake', exec: rootExec('r-single-empty') })
+  assert.equal(sNo.consultation.status, 'error')
+  const singleSwallow = fakeToolRecorder((args, exec) => new Promise((resolve) => exec.signal.addEventListener('abort', () => resolve({ expert: '产品经理', answer: '' }), { once: true })))
+  const hSingle2 = fakeCtx({ get: makeGet({ library, teamsLibrary: teamsLib }), toolImplementations: { summon_expert: singleSwallow.fn } })
+  const aSingle2 = createExpertAdvisor(hSingle2.ctx, { expertAdvisor: { mode: 'auto', includeTeams: false, timeoutMs: 25 } })
+  const sTo = await aSingle2.advise({ stage: 'intake', exec: rootExec('r-single-timeout') })
+  assert.equal(sTo.consultation.status, 'timeout')
 })
 
 test('auto：工具缺失/预算耗尽/无 agent/无追踪阶段都类型化不调用；stage:auto 从事件追踪解析', async () => {

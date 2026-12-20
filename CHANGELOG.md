@@ -15,6 +15,11 @@
 7. **项目级自定义专家团**：`expertAdvisor.customTeams` 校验 `name`(1–40)、`description`/`goal`/`constraints`/`deliveryRequirements`、非空合法 `stages`、2–8 个唯一 `expertSlug` 成员（`duty`≤100、`instructions`≤2000）、可选 `id: team-project-*`（否则自动生成）；非法条目 warning 并忽略；支持 `enabled:false` 显式禁用。Agency 已启用的自定义团（`team-custom-*`）可参与；`expertAdvisor.stageTeams` 可将阶段映射到指定团 ID（覆盖默认团）。不写 Agency 设置。
 8. **文档与技能更新**：五个 `SKILL.md` 顾问步骤升级为 suggest/confirm/auto + 专家团 + 非证据边界；`README.md`、`detail/DETAIL.md`、`MIGRATION.md`、`compatibility.json`、证据索引/新证据同步；`compatibility.json` 的 `hostContracts.expertAdvisor` 记录完整契约与残余权限风险。
 
+### 真实桌面验证发现并修复
+
+- 真实 DSH 桌面 + 真实模型 suggest E2E 通过（真实 catalog/team 候选、无 summon 调用、面板显示候选、插入草稿不发送、Ctrl+Z 清空）。
+- 真实确认后 `project_experts({confirm:true})` 成功触发真实 Agency `summon_experts` 并启动 3 个真实专家子会话；临时 `timeoutMs=120000` 到期时三个子会话均被父取消。Agency 在成员层吞掉 AbortError 并以普通 `ok:false` resolve，修复前被误归为 `consultation.status:"error"` / `expert-failed`；现 `runWithTimeout` 即使 promise resolve 也按计时器/父取消归类 `timeout`/`aborted`，成员 error 保留真实失败类别，单专家/形状异常不误报 ok；新增 swallowed-abort 回归测试。修复后的真机重测与 auto 真机流程仍待更长 `timeoutMs` 复测。证据见 `evidence/live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json`。
+
 ### 安全与残余风险
 
 - 保留 `off` 默认不注册；`suggest` 未确认零召唤；`auto` 仅用户显式配置启用。

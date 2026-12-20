@@ -45,7 +45,29 @@
   - Computer Use 在真实 DSH 桌面点击输入框工具行的流程图标：4.0 客户端流程面板正常打开，出现「阶段顾问」区块，显示默认关闭文案「未启用（默认 off）；可在插件配置设置 expertAdvisor.mode 为 suggest 或 auto」，**不再显示读取失败错误**；这证明客户端经鉴权 GET `/project-board/advisor` 成功取得 mode=off 响应并完成渲染。截图：[ui-02-advisor-panel-default-off.webp](live-4.0.0-dsh-0.3.0-rc.4/ui-02-advisor-panel-default-off.webp)。
   - 随后再次点击流程图标关闭面板，恢复原会话视图；全程未发送消息、未调用专家、未改动用户/Agency 配置或文件。
   - **验收范围边界**：真实桌面 GUI 已验证“新版客户端+重载后 host 路由+默认 off 面板渲染与关闭”这一端到端只读状态；用户桌面 profile 仍为默认 `mode:off`，因此**未在真实桌面中启用 suggest/auto 去实测候选列表、插入顾问请求草稿、自动召唤/自动团队**。这些交互与执行路径由自动化单测（advisor 22 条 + composer 3 条）+ 真实 rc.4 CLI 配置组合探针（mode=auto/customTeams/stageTeams dump-config 通过）覆盖；真实模型咨询的质量/成本/延迟仍未测量，不宣称实测通过。
-- **后续真实验证尝试（2026-12-20 17:29–17:50，被桌面锁定与凭据隔离阻塞，未取得新通过证据）**：
+## 5. 真实桌面 E2E 复测（用户要求“真实验证”，Computer Use 实际操作）
+
+> 以下均为真实 DSH 桌面 + 真实模型 + 真实 Agency 1.6.0 会话；临时 profile 配置已按备份恢复（SHA-256 `81B99CBE1C315F48DBA03440DF16358752B2FFCBAF47D0C52D37025FC3C3A2B0` 一致）。脱敏的会话日志节选与子会话状态见 [real-e2e-observation.json](live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json)。
+
+### 5.1 suggest 模式：通过（真实模型 + 真实 GUI）
+
+- **环境**：备份桌面 profile 后临时写入 `expertAdvisor: {mode: suggest, includeTeams: true, maxExpertsPerSession: 4, maxTeamsPerSession: 1, timeoutMs: 120000}`；DSH 热重载后出现 4.0 `project_experts` guidance。用 Computer Use 新建流程会话（项目开发流程模式）并发送真实输入：`/project-intake 请评审给计算器增加历史记录功能的最小需求范围与验收标准，不要修改任何文件或看板；只输出顾问建议。`
+- **真实调用**：会话 `session-9cfcbbdf-f4b4-4d90-981b-368ca41a76a6` 日志共 48 次工具调用，其中专家相关只有 `project_experts` 一次（seq 27，参数 `stage:"intake"` + task 摘要）；结果（seq 28）为 `mode:"suggest"`、`stage:"intake"`、`stageSource:"tracked:expert-tool"`、`decision:"suggest"`、`availability:"ready"`：
+  - `team-product`（产品方案评审团，source agency，tool summon_experts，memberCount 3）：`product-manager` 产品经理（需求价值与优先级）、`design-ux-researcher` UX 研究员（用户需求与体验障碍）、`engineering-software-architect` 软件架构师（实现成本与技术约束）；
+  - 备选单专家 `product-manager` 产品经理；
+  - 无 `summon_expert` / `summon_experts` / `summon_expert_team` 调用（真实日志核对）。
+  - 模型最终明确写“工具本次只返回推荐，未实际召唤……只有你明确确认后才会调用”，并要求用户确认。证明确实读取了真实已安装 Agency 的 catalog/teams 快照，真实 team ID/成员字段/本地化名称可用。
+- **真实 GUI**：Computer Use 打开流程面板，实时显示「阶段顾问 / 只建议：确认后才咨询 / 需求受理 / 专家团 · 产品方案评审团（3 位成员）/ 专家 · 产品经理」及理由，按钮「插入顾问请求」「刷新」；截图 [real-e2e-01-advisor-panel-suggest.webp](live-4.0.0-dsh-0.3.0-rc.4/real-e2e-01-advisor-panel-suggest.webp)。点击「插入顾问请求」后：草稿末尾出现请求文本，底部显示「已插入顾问请求（未发送）」，右上仍为停止按钮、没有新消息产生；截图 [real-e2e-02-insert-draft-not-sent.webp](live-4.0.0-dsh-0.3.0-rc.4/real-e2e-02-insert-draft-not-sent.webp)。点击输入框后 Ctrl+Z 清空草稿，输入框恢复占位文案，会话仍停在原回答（未发送、未新增工具调用）；截图 [real-e2e-03-draft-cleared-and-response.webp](live-4.0.0-dsh-0.3.0-rc.4/real-e2e-03-draft-cleared-and-response.webp)。
+
+### 5.2 suggest 确认 → 真实 expert team 调用：真实触发但超时，发现并修复分类缺陷
+
+- 在同一真实会话发送明确确认：“确认。请实际咨询产品方案评审团，给出针对最小需求范围和验收标准的三位专家意见；仍然不要修改任何文件或看板。”截图 [real-e2e-04-confirm-sent.webp](live-4.0.0-dsh-0.3.0-rc.4/real-e2e-04-confirm-sent.webp)。
+- 真实日志 seq 193：模型调用 `project_experts({confirm:true, stage:"intake", task:"…"})`。插件通过宿主工具实际调用了 Agency `summon_experts`，DSH 为该次团队咨询启动 3 个真实专家子会话：`c078bd04…` Product Manager、`a2e7d047…` UX Researcher、`fec43138…` Software Architect；它们分别执行了真实的 skill/文件读取/工具步骤（各自 38/54/36 条事件）。
+- 本次临时配置 `timeoutMs=120000`（2 分钟）到期时，3 个子会话的 `turn/end` 均为 `aborted/parent`；它们当时仍在执行分析，未返回最终答案。**覆盖 0/3，未取得任何专家意见**；主会话模型如实报告咨询失败，没有伪造或代替专家意见。
+- **真实缺陷发现**：Agency `summon_experts` 在成员层捕获 AbortError 并以普通 `ok:false` 结果正常 resolve；修复前插件 `runWithTimeout` 只看 promise 是否 reject，于是把超时误判为 `consultation.status:"error"`，成员统一 `expert-failed`。已在 `scripts/expert-advisor.mjs` 修复：计时器触发或父 signal 取消时，即便底层 promise 正常 resolve 也分别归类为 `timeout` / `aborted`；成员错误保留真实类别（不泄露原始异常），单专家/形状异常也不得误报 ok；`tests/expert-advisor.test.mjs` 增加“swallowed abort”回归用例并通过。**此修复后的真实团队重测尚未完成**：运行中的 DSH 桌面 host 仍加载旧模块（且临时 profile 已恢复、随后模型出现 429 重试），需重启 host 后用更大 `timeoutMs`（如 600000）复测；不宣称真实团队回答已取得。`auto` 模式的真实模型桌面运行同样未完成（仅自动化 + 真实 Agency catalog/team 候选已实测）。
+- **结论**：真实 suggest 生成/确认门槛/不召唤/面板候选/插入草稿不发送与 Ctrl+Z 清空已通过；真实 Agency `summon_experts` 调用与 3 个真实子代理启动已发生，但因 120 秒超时未完成；找到并修复了状态分类缺陷，真实完成答案的上限验证待后续更长超时重测。
+
+### 5.3 早前被阻塞的真实验证尝试（2026-12-20 17:29–17:50）
   - 计划：备份桌面 profile → 临时设 `suggest`（includeTeams/budgets/timeout）→ 用真实模型会话走 `/project-intake` 验证 suggest 候选/确认、客户端面板数据与插入草稿；再设 `auto` 验证真实自动单专家/自动产品团；最后恢复 profile。
   - 实际：先备份 `desktop/cordis.patch.yml`（SHA-256 `81B99CBE…`），写入 `expertAdvisor.mode=suggest`；DSH 热重载出现 4.0 guidance 注入，但随即 `cua.getCapabilities()` 返回 `sessionLocked:true`，无法创建/操作测试会话或取得候选面板/自动召唤 GUI 证据；已立即恢复 profile 并核对 SHA-256 一致（`advisor-config` 为 null，配置已还原；退场 guidance 也回读为失效）。
   - 尝试用真实 headless 临时 profile 复用桌面模型设置做无 GUI 真实工具调用：复制 `llm-pi-ai`/`agent-default-model` 配置（无内联凭据打印），`dsh --profile advisorlive --json` 在模型启动前因 `MISSING_CREDENTIAL`（provider route `tokenrouter` 的 `TOKENROUTER_API_KEY` 未对该 profile 解析）退出；未发生工具调用，不计为通过；临时 profile `advisorlive` 已删除，桌面 profile 哈希复验未变。

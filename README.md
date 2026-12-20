@@ -78,7 +78,7 @@
         includeTeams: true   # 默认 true；阶段入口可推荐/自动使用团队
         maxExpertsPerSession: 8   # 按实际专家人数计（团队按成员数）
         maxTeamsPerSession: 2
-        timeoutMs: 180000
+        timeoutMs: 180000    # 团队/慢模型可按需提高，如 600000；超时归类为 timeout 且不自动重试
         # customTeams:       # 可选：项目级自定义专家团（见用户手册）
         #   - id: team-project-release
         #     name: 发布评审团
