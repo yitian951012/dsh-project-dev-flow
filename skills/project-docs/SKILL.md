@@ -21,6 +21,10 @@ review_after: 2027-06-01
 - {{doc:index}} 现状与生命周期登记现状。
 - 代码与命令入口（用于当场核对文档声称，不作判据替代）。
 
+## 阶段顾问（可选，只建议不召唤）
+
+仅当 `project_experts` 工具存在且可用时，用显式阶段 `docs` 调用一次 `project_experts({ stage: "docs", task: "<目标、约束、相关路径的最小摘要>" })`。若返回 `decision: "suggest"`：向用户展示推荐专家、理由，并说明这是 AI 顾问意见、非验收证据、可能耗时并耗额度；**只有用户明确确认后**主会话才可调用 `summon_expert` 一次（仅传目标/约束/路径摘要，不传凭据或大段源码）。`decision: "none"`、降级、或用户拒绝/跳过时直接按本技能继续。不得自动召唤、自动启用专家或改动本技能其余判据与停止条件。
+
 ## 步骤
 
 1. 方法按节读：`node <技能base>/../../scripts/section.mjs truth-and-lifecycle 2 3`（不要用读文件工具整份读，同一文件本会话不重复读）；层级判定细则见 `references/doc-lifecycle-map.md`，归属或层级变更需登记时用同法读 `intake-and-decision` 的 §3。

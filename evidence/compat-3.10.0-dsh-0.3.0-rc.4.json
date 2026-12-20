@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "kind": "stage-advisor-m0-m2",
+  "package": "@yitian951012/dsh-project-dev-flow",
+  "version": "3.10.0",
+  "status": "local-candidate-unreleased",
+  "verifiedAt": "2026-12-20T13:39:05+08:00",
+  "authorizedBy": "DEC-027 / 用户 goal「使用对应专家按规划路线逐步实施直至完成」+ 8 位专家评审 v2",
+  "runtime": {
+    "dsh": "0.3.0-rc.4",
+    "node": "24.22.3",
+    "npm": "11.19.1"
+  },
+  "verifiedRuntime": {
+    "dsh": "0.3.0-rc.4",
+    "node": "24.22.3",
+    "evidence": "evidence/compat-3.10.0-dsh-0.3.0-rc.4.json",
+    "historicalLiveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md"
+  },
+  "deliveredScope": {
+    "M1_readonly_router": {
+      "module": "scripts/expert-advisor.mjs",
+      "tool": "project_experts(stage, task?)",
+      "mode": "single expertAdvisor.mode enum off|suggest|auto; default off; suggest only registers tool; auto/invalid fail closed to off",
+      "stages": ["intake", "design", "implementation", "docs", "acceptance", "retro"],
+      "mapping": {
+        "intake": "product-manager (产品经理（PM）)",
+        "design": "engineering-software-architect (软件架构师)",
+        "implementation": "conditional on task keywords: codebase-onboarding-engineer | database-optimizer | devops-automator | frontend-developer | backend-architect | code-reviewer; none by default",
+        "docs": "engineering-technical-writer (技术文档工程师)",
+        "acceptance": "testing-reality-checker (现实检验者)",
+        "retro": "testing-workflow-optimizer (工作流优化师)"
+      },
+      "adapter": "ctx.get('agencyAgentsLibrary') -> only catalog() query; no write methods; no caching; no raw exception/profile path/task echo; localized callableName from runtime catalog; slug-based matching",
+      "degradation": ["agency-unavailable", "agency-incompatible", "agency-error", "none-enabled", "no-match", "caller-not-root", "off"],
+      "decision": "only suggest or none; never invoke"
+    },
+    "M2_skill_protocol": {
+      "skillsUpdated": ["project-intake", "project-dev-flow", "project-docs", "project-acceptance", "project-case-distill"],
+      "behavior": "when project_experts tool is available, call with explicit stage; on suggest show candidate/reason and ask user; only after explicit user confirmation may main session call summon_expert once; on none/degraded/refusal continue normal flow; no auto summon/enable; advisory is untrusted and not evidence; no docs/board writes",
+      "toolGuidance": "project-expert-advisor section / TOOL_REPORT; retirement text present; only registered in mode suggest"
+    },
+    "M0_security_contracts": {
+      "delegatedCaller": "session.header.origin==='subagent' or delegationDepth>0",
+      "project_experts": "delegated caller receives caller-not-root; does not read roster",
+      "tools_pre_execute_guard": "delegated caller denied Agency summon/manage tools (summon_expert, summon_experts, summon_expert_team, get_expert_team, list_experts, list_expert_teams, propose_custom_expert, propose_expert_team)",
+      "project_board": "delegated caller may read/list/projects but write move/patch/undo/import returns 403 forbidden_delegated without touching board file",
+      "agency_contract_notes": "Agency team ids are team-product/team-technical and members use expertSlug; EXPERT_TOOL_DENY only covers six Agency tools; these are not used in MVP auto/teams",
+      "residualPermissionGap": "Generic subagent/subagent_fork and general filesystem/shell write tools are not globally blocked for delegated/expert agents; expert subagents inherit host file/shell permissions. 'Advisory/read-only' is a protocol plus partial guards, not a full sandbox; therefore auto summon/teams remain closed."
+    },
+    "deferred": ["auto summoning", "automatic expert teams", "event-driven stage tracking/stage:auto", "client advisor panel", "custom expert/team creation", "host-level invocation ledger/timeouts"]
+  },
+  "agencyProbe": {
+    "installedPackage": "@michengai/dsh-agency-agents@1.6.0",
+    "installedPath": "C:/Users/TBQ/.dsh/profiles/desktop/node_modules/@michengai/dsh-agency-agents",
+    "zhPersonaFiles": 331,
+    "mappedSlugsFound": 11,
+    "mappedSlugsTotal": 11,
+    "serviceStaticEvidence": "lib/src-*.js provides agencyAgentsLibrary with catalog() returning experts/enabled/revision; service also has write methods (saveCustom/setEnabled/remove) which this adapter never calls",
+    "liveModelInvocation": "not run in 3.10.0 (no real model-session trigger/acceptance-rate/latency/cost evidence; no live ctx.get probe in isolated DSH profile; static contract + unit fixtures + real asset catalog check only). A temporary probe profile was created with both plugins and mode=suggest but headless model bootstrap failed before any tool call with MISSING_CREDENTIAL for provider route deepseek-official (no API key configured in that custom profile); probe profile/temp homes were removed afterward."
+  },
+  "verification": {
+    "verify": {
+      "command": "node scripts/verify.mjs --json",
+      "exitCode": 0,
+      "dshVersion": "0.3.0-rc.4",
+      "tests": 365,
+      "testsPassed": 365,
+      "testsFailed": 0,
+      "sourceIntegrationPassed": 2,
+      "sourceIntegrationTotal": 2,
+      "packDryRunFiles": 209,
+      "note": "node scripts/verify.mjs --json exit 0 at working-tree candidate after final doc evidence edits; pack dry-run exit 0 with 209 files. Exact dry-run byte size is intentionally not frozen here because evidence text updates change it; it is not a published tgz."
+    },
+    "newUnitTests": "tests/expert-advisor.test.mjs (11 tests): config/matrix/delegated caller/catalog enabled/disabled/conflict/missing/invalid/shape/error/abort/no-cache/no-writes/off registration/tool execute/guards",
+    "newTestsStress": "node --test tests/expert-advisor.test.mjs run 10 times consecutively: 0 failures",
+    "smokeProfile": {
+      "command": "node scripts/smoke-profile.mjs on disposable copy with isolated DSH_HOME/real rc.4 CLI",
+      "exitCode": 0,
+      "assertionsPassed": 12,
+      "scope": "install bundle, profile records dependency, dump-config, preset assembled, mode name, tool-schedule disabled, three clusters not declared + base-only root rows, uninstall, preset disappears",
+      "notCovered": "does not exercise real session model/tool invocation; temp copy and smoke profile cleaned"
+    },
+    "knownUntested": [
+      "real model sessions obeying skill advisor protocol and user confirmation flow",
+      "real DSH runtime ctx.get from this plugin to Agency service in an actual composed profile",
+      "3.10.0 GUI/live tools; only historical 3.9.1/3.9.0-source rc.4 GUI evidence exists",
+      "auto summoning/teams/provenance not in scope"
+    ]
+  },
+  "publication": {
+    "current": { "version": "3.10.0", "published": false, "tag": null, "githubRelease": null, "npmPublishExecutedByAgent": false },
+    "previous": { "version": "3.9.1", "githubReleased": true, "npmPublishedByMaintainer": true }
+  }
+}

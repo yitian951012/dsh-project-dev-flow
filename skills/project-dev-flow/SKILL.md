@@ -21,6 +21,10 @@ review_after: 2027-06-01
 - 用户口述的目标与约束。
 - 已有 profile（若有）与 {{doc:status}} 当前投影。
 
+## 阶段顾问（可选，只建议不召唤）
+
+仅当 `project_experts` 工具存在且可用时，按当前任务明确处于设计定型或实现阶段，传显式阶段 `design` 或 `implementation`（不得传 `auto`；阶段不确定时不调用）调用一次 `project_experts({ stage, task: "<目标、约束、相关路径/技术领域的最小摘要>" })`。若返回 `decision: "suggest"`：向用户展示推荐专家、理由，并说明这是 AI 顾问意见、非验收证据、可能耗时并耗额度；**只有用户明确确认后**主会话才可调用 `summon_expert` 一次（仅传目标/约束/路径摘要，不传凭据或大段源码）。`decision: "none"`、降级、或用户拒绝/跳过时直接按本技能继续。不得自动召唤、自动启用专家或改动本技能其余判据与停止条件。
+
 ## 步骤
 
 1. 方法按节读：`node <技能base>/../../scripts/section.mjs truth-and-lifecycle 2 3` 与 `node <技能base>/../../scripts/section.mjs intake-and-decision 2 3`（不要用读文件工具整份读；§1/§4/§5 只在对应场景读，同一文件本会话不重复读）；本技能不复述其判据，profile 字段见 `references/project-profile.md`。目标项目为本地优先应用（单机运行、数据落本地、无多租户）时，另读 `../../references/adapters/local-first-app.md`。

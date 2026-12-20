@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 3.10.0 — 2026-12-20（阶段顾问 M0–M2，本地候选未发布）
+
+**新能力（minor）：可选阶段顾问 / 只读专家路由。** 依据 DEC-027 与 8 位专家评审后的 v2 规划；默认关闭，只建议不自动召唤、不组队；未推送、未建 tag/Release、未执行 npm publish，公开可装版本仍为 3.9.1。
+
+### 新增
+
+1. **只读路由工具 `project_experts(stage, task?)`**：仅 `expertAdvisor.mode=suggest` 时注册并注入 `project-expert-advisor` guidance；默认 `off` 不注册不注入。支持 6 个显式阶段：`intake`、`design`、`implementation`、`docs`、`acceptance`、`retro`；每阶段至多返回 1 位已启用单专家建议、理由、运行时本地化可召唤名（`callableName`）与 `decision: suggest|none`；不调用专家工具、不写盘、不改设置。`mode: auto` 本版未开放并按 `off` 失败关闭；非法 mode 同样关闭并告警。
+2. **可选 Agency 1.6.0 窄适配器**：`scripts/expert-advisor.mjs` 每次 `advise` 通过 `ctx.get('agencyAgentsLibrary')` 重读，只调用 `catalog()` 查询子集，按稳定 slug 匹配并校验 `enabled`、缺失、冲突、无效条目；类型化降级 `agency-unavailable` / `agency-incompatible` / `agency-error` / `none-enabled` / `no-match` / `caller-not-root`；异常原文、路径、完整名册、task 明文不回显；不调用 `saveCustom`/`setEnabled`/`remove` 等写方法。
+3. **阶段映射**：需求受理→产品经理（PM）；设计定型→软件架构师；文档治理→技术文档工程师；验收/交付→现实检验者；复盘/案例蒸馏→工作流优化师；实现阶段不默认推荐，仅在任务摘要命中领域时建议一位（代码库入职引导工程师/数据库优化师/DevOps 自动化师/前端开发者/后端架构师/代码审查员）。
+4. **五个技能接入人工确认协议**：`skills/*/SKILL.md` 增加「阶段顾问（可选，只建议不召唤）」段落；仅工具可用时调用；`decision=suggest` 时向用户展示推荐与理由（说明顾问意见、非证据、可能耗时/耗额度）；只有用户明确确认后主会话才可调用既有 `summon_expert` 一次；`none`/降级/拒绝时按原流程继续；专家回答是不可信顾问材料，不能代替命令/测试/CI/证据/人工签认，不写 docs/board/决策。
+5. **权限边界守卫**：子代理/专家会话（`session.header.origin=subagent` 或 `delegationDepth>0`）调用 `project_experts` 得 `caller-not-root`；`tools/pre-execute` 拒绝其调用 Agency 召唤/团队管理工具；`project_board` 对委托调用者只读，写操作返回 `403 forbidden_delegated` 且不改看板文件/rev。主会话行为保持。
+6. **测试与文档**：新增 `tests/expert-advisor.test.mjs`（11 条：配置/矩阵/降级/无写方法/不缓存/取消/权限守卫等）；更新 compatibility 契约与测试、README/DETAIL/MIGRATION、证据 `evidence/compat-3.10.0-dsh-0.3.0-rc.4.json/.md`。
+
+### 验证与未验证边界
+
+- 本地 `node scripts/verify.mjs --json` 与测试计数见 [compat-3.10.0-dsh-0.3.0-rc.4.md](evidence/compat-3.10.0-dsh-0.3.0-rc.4.md) / [JSON](evidence/compat-3.10.0-dsh-0.3.0-rc.4.json)（最终以实跑回填）。
+- 已核对真实安装的 Agency 1.6.0 资产：331 份中文 persona，11/11 映射 slug 与本地化名称存在。
+- **未验证**：3.10.0 真实模型会话中的阶段顾问触发/确认/采纳/帮助度/延迟与成本；隔离 profile 内真实 `ctx.get` 活体调用；3.10.0 GUI 真机；团队/自动/事件阶段/面板等后置能力。
+- 这是本地候选；不改变 GitHub v3.9.1 tag/附件或 npm 3.9.1。
+
 ## 3.9.1 — 2026-12-19（DSH 0.3.0-rc.4 适配；用户手册重构；GitHub Release 已发布，npm 由维护者手动发布）
 
 **兼容校准 + host 工具协作取消 + 用户手册重构 patch。** 依据 DEC-023 / DEC-024 / DEC-026；不新增看板契约/数据迁移，不开 4.0；版本 `3.9.0 → 3.9.1`。经维护者授权推送 `main`、创建 annotated tag `v3.9.1` 与 GitHub Release；**npm 未由 agent 上传**，维护者随后手动发布了 3.9.1，实际 registry 回读见下方发布记录。该次手动发布未产生 provenance attestation，也不是 GitHub Actions 工作流的运行结果。

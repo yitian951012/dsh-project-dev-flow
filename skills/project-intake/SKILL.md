@@ -21,6 +21,10 @@ review_after: 2027-06-01
 - 项目 profile（验证、测试、端到端命令；未配置即「未验证」）。
 - 相关约束：撞车风险、依赖、不可动区域（禁用操作）。
 
+## 阶段顾问（可选，只建议不召唤）
+
+仅当 `project_experts` 工具存在且可用时，用显式阶段 `intake` 调用一次 `project_experts({ stage: "intake", task: "<目标、约束、相关路径的最小摘要>" })`。若返回 `decision: "suggest"`：向用户展示推荐专家、理由，并说明这是 AI 顾问意见、非验收证据、可能耗时并耗额度；**只有用户明确确认后**主会话才可调用 `summon_expert` 一次（仅传目标/约束/路径摘要，不传凭据或大段源码）。`decision: "none"`、降级、或用户拒绝/跳过时直接按本技能继续。不得自动召唤、自动启用专家或改动本技能其余判据与停止条件。
+
 ## 步骤
 
 1. 方法按节读：`node <技能base>/../../scripts/section.mjs intake-and-decision 2 3`（不要用读文件工具整份读，同一文件本会话不重复读）；判据写法与受理单字段见 `references/intake-checklist.md`。

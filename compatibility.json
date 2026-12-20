@@ -9,9 +9,9 @@
   "verifiedRuntime": {
     "dsh": "0.3.0-rc.4",
     "node": "24.22.3",
-    "evidence": "evidence/compat-3.9.1-dsh-0.3.0-rc.4.json",
-    "liveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md",
-    "scope": "包校验 + 全量自动化测试 + 隔离 profile 装配/卸载烟测 + Computer Use 真机功能面检查（详情徽标、侧栏看板只读、输入框面板、草稿插入/Ctrl+Z 清空）+ 当前会话真实 project_board 工具只读调用；逐像素视觉、完整无障碍、真实模型路由与 rc.4 全量写入 E2E 未重跑（写入语义由自动化套件覆盖）"
+    "evidence": "evidence/compat-3.10.0-dsh-0.3.0-rc.4.json",
+    "historicalLiveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md",
+    "scope": "3.10.0：包校验 + 自动化单测（含阶段顾问只读路由与权限守卫）+ 可选的真实 Agency 1.6.0 目录资产核对 + 隔离 profile 装配/卸载烟测；3.9.1 的 rc.4 真机只读证据保留为历史（当时工作区 3.9.0 源码）。3.10.0 尚未在真实模型会话中实测阶段顾问遵守率/推荐质量/成本，也未做新的 GUI 真机或自动召唤/团队验证"
   },
   "verificationScope": {
     "verified": [
@@ -19,20 +19,31 @@
       "node scripts/smoke-profile.mjs（一次性副本 + 隔离 DSH_HOME，在真实 rc.4 CLI 上安装、dump-config、卸载；12 项）",
       "rc.4 契约复核：ToolDefinition.execute(args, exec.signal)/output.schema+render/host 省略本地/isConcurrencySafe 省略独占、tools.restrict deny 任意非保留名；webServer 签名、client 清单、slots.inject、startSession void、WorkspaceSnapshot/useSessions、input phases、profileContext 均保持",
       "rc.4 工具协作取消回归：预取消 signal 返回 aborted 且不写盘；等锁期间 abort 及时返回 aborted，文件/rev 不变",
-      "Computer Use 在真实运行的 rc.4 桌面窗口验证（evidence/live-3.9.1-dsh-0.3.0-rc.4.md）：插件详情 v3.9.0 与事实源徽标、侧栏「项目看板」打开并只读显示 rev6/150 条与 drift、输入框流程面板打开并显示已启用/五阶段/仅手动、点需求受理只插入未发送、聚焦编辑器 Ctrl+Z 清空恢复占位；真实 project_board projects 调用成功。rc.2 全量写入 E2E 证据保留在 evidence/live-3.9.0-dsh-0.3.0-rc.2.md 作为历史"
+      "Computer Use 在真实运行的 rc.4 桌面窗口验证（证据保留：evidence/live-3.9.1-dsh-0.3.0-rc.4.md，属 3.9.1/工作区 3.9.0 源码历史）：插件详情 v3.9.0 与事实源徽标、侧栏「项目看板」只读显示 rev6/150 条与 drift、输入框流程面板显示已启用/五阶段/仅手动、点需求受理只插入未发送、Ctrl+Z 清空恢复占位；真实 project_board projects 调用成功。rc.2 全量写入 E2E 证据保留在 evidence/live-3.9.0-dsh-0.3.0-rc.2.md 作为历史",
+      "3.10.0 阶段顾问（DEC-027）：只读 project_experts 工具 + 单专家矩阵 + 模式默认 off（仅 suggest 可用，auto 失败关闭）；只调用 Agency 查询子集、异常/缺失/零启用/禁用/冲突/无效条目类型化降级；显式阶段与实现关键词匹配；不回显凭据/任务原文、不调用写方法；子代理/专家会话 caller-not-root 且不能写 project_board/不能管理召唤专家；skills 已接入人工确认才可 summon_expert 的顾问步骤；详见 evidence/compat-3.10.0-dsh-0.3.0-rc.4.json/.md",
+      "真实已安装 Agency 1.6.0 目录资产核对：331 份中文 persona；映射的 11 个专家 slug 与本地化名称全部存在"
     ],
     "notVerified": [
       "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
       "真实模型会话中的技能自动路由与 slash 调用成功率、工具 token 实测",
       "rc.4 上重新执行完整临时项目绑定→写入→解绑 E2E（本轮真机只读+草稿；写入不变量由自动化覆盖）",
-      "3.9.1 的 GitHub Actions/OIDC 自动发布与 provenance attestation（3.9.1 已由维护者手动发布，registry 回读无 dist.attestations；发布 workflow 尚无运行记录）"
+      "3.9.1 的 GitHub Actions/OIDC 自动发布与 provenance attestation（3.9.1 已由维护者手动发布，registry 回读无 dist.attestations；发布 workflow 尚无运行记录）",
+      "3.10.0 阶段顾问在真实模型会话中的触发准确率、用户确认率、推荐帮助度与真实成本/延迟；也未做 3.10.0 的真实 GUI 真机或隔离 profile 内 Agency 1.6.0 的活体 ctx.get 工具调用（当前以单测夹具 + 真实目录资产核对 + 源码静态核对为证）",
+      "3.10.0 的自动召唤、自动专家团、事件驱动阶段追踪、客户端阶段顾问面板与自定义专家团（DEC-027 明确后置/不在本版范围）"
     ]
   },
   "release": {
     "current": {
+      "version": "3.10.0",
+      "status": "local-candidate-unreleased",
+      "npmPublishExecutedByAgent": false,
+      "tag": null,
+      "githubRelease": null,
+      "note": "DEC-027 阶段顾问 M0–M2 本地候选；未推送、未建 tag/Release、未 npm publish"
+    },
+    "previous": {
       "version": "3.9.1",
       "status": "github-released-and-npm-published-manually-by-maintainer",
-      "npmPublishExecutedByAgent": false,
       "tag": "v3.9.1",
       "tagObject": "ea79dfaaceddd4cdaa2a626cc63cdf0e8be084f1",
       "commit": "9a9a41d4f3a5a740b0b398b05175cd3d04a81c29",
@@ -50,39 +61,24 @@
         "fileCount": 205,
         "unpackedSize": 7723217,
         "attestationsObserved": false,
-        "provenanceNote": "manual maintainer upload; gitHead points to post-release docs commit 4bc6f9e, not a GitHub Actions run. Registry artifact is not byte-identical to the v3.9.1 Release asset built from tag commit 9a9a41d; registry metadata is authoritative for npm.",
+        "provenanceNote": "manual maintainer upload; registry artifact not byte-identical to v3.9.1 GitHub tag asset; registry authoritative for npm",
         "guide": "evidence/npm-publication-3.9.1.md"
-      }
-    },
-    "previous": {
-      "version": "3.9.0",
-      "status": "github-released-and-npm-published-by-maintainer",
-      "githubTag": "v3.9.0",
-      "tagObject": "ef04fd2537774d062fa6ae93cdc25dbe802b93bf",
-      "commit": "0a729df78e324404c0b0d0a186935828393d4f8a",
-      "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.0",
-      "publishedAt": "2026-12-15T05:03:50Z",
-      "asset": {
-        "name": "yitian951012-dsh-project-dev-flow-3.9.0.tgz",
-        "size": 4188513,
-        "fileCount": 190,
-        "sha256": "52d66960ccac6f4f01cbc39489b064bf97a1edf0824fa946b46f7dc32c9ca5a6"
-      },
-      "npm": {
-        "status": "published-by-maintainer",
-        "distTagsObserved": { "latest": "3.9.0", "legacy": "2.1.2" },
-        "publishedAt": "2026-12-15T05:16:48.270Z",
-        "gitHead": "57aace57f0214c3906e7a863a421f92316490fc6",
-        "integrity": "sha512-Y7JufUqPTyG2Eod9i64/hQ4SnOLu3JEcTI3oFfibTVQAu3Tkw8VDS/kP6uXsqNGWXkz5e4Qlqy7LNgCWLhErKw==",
-        "shasum": "2c6a816de193359554095f2eaa39994ddad25291",
-        "provenanceNote": "registry artifact was published from/packed at gitHead 57aace5 and is not byte-identical to the GitHub Release tgz from tag commit 0a729df; registry metadata is authoritative for npm",
-        "guide": "evidence/npm-publication-3.9.0.md"
       }
     }
   },
   "hostContracts": {
     "hostServices": ["tools", "webServer"],
-    "optionalHostServices": ["profileContext（主上下文 ctx.get 读取；缺失时回退 DSH_PROFILE_DIR / DSH_HOME / ~/.dsh）"],
+    "optionalHostServices": ["profileContext（主上下文 ctx.get 读取；缺失时回退 DSH_PROFILE_DIR / DSH_HOME / ~/.dsh）", "Agency 专家路由（可选第三方 @michengai/dsh-agency-agents@1.6.0 的内部服务 agencyAgentsLibrary 查询子集；只调用 catalog() 读取名册，不调用其写方法；缺失/异常/不兼容类型化降级，不改用户设置）"],
+    "expertAdvisor": {
+      "tool": "project_experts(stage, task?) — 只读阶段顾问；仅 expertAdvisor.mode=suggest 时注册，off 不注册不注入 guidance",
+      "mode": "单一枚举 expertAdvisor.mode: off | suggest | auto；默认 off；auto 本版未开放并按 off 失败关闭；suggest 只建议、绝不自动调用",
+      "stages": ["intake", "design", "implementation", "docs", "acceptance", "retro"],
+      "singleExpertOnly": "MVP 每阶段最多返回 1 位已启用单专家；implementation 无明确任务关键词时不推荐；不返回专家团",
+      "matching": "按稳定 slug 匹配，返回运行时目录里的本地化可召唤名称（callableName）；不使用硬编码中文名，不静默替换未启用专家",
+      "callerGuard": "子代理/专家会话（session.header.origin=subagent 或 delegationDepth>0）调用 project_experts 返回 caller-not-root；tools/pre-execute 拒绝其调用 Agency 召唤/管理工具；project_board 对委托调用者只读、写入返回 403 forbidden_delegated",
+      "humanConfirm": "返回 decision=suggest 时主会话只展示候选与理由并询问；仅用户明确确认后才可调用既有 summon_expert 一次；专家回答为不可信顾问材料，不能作验收证据、不能写 docs/board/决策、不代替人工签认",
+      "deferred": "自动召唤、自动专家团、事件驱动阶段追踪、客户端推荐面板、自定义专家团均不在 3.10.0 范围"
+    },
     "tool": "ctx.tools.register({ name, description, guidance, parameters, output, execute(args, exec) })",
     "toolExecution": "rc.4 execute(args, exec)；output.schema + render 经注册校验；host 省略 = 仅本地主机（本工具只读写本机 profile/项目路径）；isConcurrencySafe 省略 = 独占调度；观察 exec.signal：预取消返回 aborted 不读写，等锁期间可被 AbortSignal 打断，取消前不写盘",
     "toolRestriction": "rc.4 tools.restrict({ deny }) 必须在 scoped context；deny 接受尚未提供的非保留名，allow 必须命中继承工具；preset-budget 保留 deny 并仅对 requires a scoped context 降级",
