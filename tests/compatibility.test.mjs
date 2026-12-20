@@ -79,7 +79,7 @@ test('compatibility.json：4.0.0 阶段顾问契约与实现/skill 一致（off/
   assert.ok(c, '必须登记 expertAdvisor 契约')
   assert.equal(pkg.version, '4.0.0')
   assert.equal(compat.release.current.version, '4.0.0')
-  assert.match(compat.release.current.status, /^github-(release-prepared|released-npm-not-published)$/)
+  assert.match(compat.release.current.status, /^github-(release-prepared|released-npm-not-published|released-and-npm-published-automatically)$/)
   assert.equal(compat.release.current.npmPublishExecutedByAgent, false)
   assert.equal(compat.release.current.tag, 'v4.0.0')
   assert.equal(compat.release.current.githubRelease, 'https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0')

@@ -1,9 +1,10 @@
 name: Publish to npm
 
-# 发布路径（本轮仅配置，不执行发布）：
+# 发布路径（当前生效）：
 # GitHub Release 以正式版 published 后触发 → 校验 → 用 OIDC 可信发布到 npm。
 # 不存储 NPM_TOKEN；npmjs.com 的 Trusted Publisher 需匹配本仓库与该文件名 publish.yml，
 # 并为直接 `npm publish` 明确开启 Allow npm publish。预发布版本不走此工作流。
+# 必须直接创建正式 Release；不要把 prerelease 再改成正式版来企图触发发布。
 
 on:
   release:

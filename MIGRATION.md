@@ -2,7 +2,7 @@
 
 这份指南帮你安全地换版本：先判断要不要升，再备份、安装、确认结果；要退回旧版时，也告诉你“换回程序”和“恢复数据”各自能做什么。
 
-> 当前 GitHub 版本：**4.0.0**，从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 下载 `yitian951012-dsh-project-dev-flow-4.0.0.tgz` 安装。npm 当前仍是 **3.9.1**（维护者此前手动发布；不含 4.0.0 的阶段顾问），npm 安装请写精确版本 `@yitian951012/dsh-project-dev-flow@3.9.1`。第一次安装看 [README](README.md)；日常操作看 [用户使用手册](detail/DETAIL.md)。
+> 当前版本：**4.0.0**，[GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 提供 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`；**npm 上也已是 4.0.0（`latest`）**，由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 可信发布并生成来源证明（不需要本地手动 `npm publish`）。第一次安装看 [README](README.md)；日常操作看 [用户使用手册](detail/DETAIL.md)；自动发布回读见 [自动发布记录](evidence/npm-publication-4.0.0.md)。
 
 ## 1. 先看：我该用哪个版本？
 
@@ -11,7 +11,7 @@
 | 你现在的情况 | 建议装什么 | 怎么装 |
 | :--- | :--- | :--- |
 | 在用 3.9.1 或更早的 3.x，DSH 是 `0.3.0-rc.4` | **4.0.0** | 下载 v4.0.0 Release 的 tgz，本地安装（见第 4 节） |
-| 想继续用 npm 自动安装 | **3.9.1** | `@yitian951012/dsh-project-dev-flow@3.9.1`；npm 当前没有 4.0.0 |
+| 想用 npm 自动安装 | **4.0.0** | `@yitian951012/dsh-project-dev-flow@4.0.0`（当前 `latest`，由正式 Release 自动发布并带来源证明） |
 | 还在用 DSH `0.3.0-rc.2`，暂时不升级宿主 | 可以继续用 `3.9.0` | 从 npm 精确安装 `@yitian951012/dsh-project-dev-flow@3.9.0`；它更旧，不含之后的适配和改进 |
 
 ## 2. 从 3.9.1 升到 4.0.0，有什么变化？
@@ -42,11 +42,13 @@
    ```
 
    不熟悉命令的话，可以在 DSH 的 Plugins 面板里用本地安装，指向下载好的 tgz。`<你的 profile>` 是你在 DSH 使用的配置档名称；不确定时用 Plugins 面板最省事。建议让 profile 里只保留目标版本，必要时先卸载旧版。
-3. **npm 当前没有 4.0.0**。如果你习惯 npm，只想先拿到最新 GitHub 版，请用上面的 tgz；如果暂时不升级，继续用 npm 上的 `3.9.1`：
+3. **也可以直接用 npm 安装 4.0.0**（当前 `latest`，由 GitHub Release 自动触发可信发布并带来源证明）：
 
    ```bash
-   dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9.1
+   dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.0
    ```
+
+   想继续留在旧版的话，`@yitian951012/dsh-project-dev-flow@3.9.1` 仍可精确安装，但它不含 4.0.0 的阶段顾问。
 
 4. **升级完以后新开一个会话。** 会话模式在创建时确定，旧会话不会自动切换。
 

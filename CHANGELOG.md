@@ -2,7 +2,7 @@
 
 ## 4.0.0 — 2026-12-20（阶段顾问大更新 + 用户文档通俗化；GitHub Release 发布）
 
-**Major update（DEC-028 覆盖 DEC-020 的 3.x 限制；DEC-029 发布）。** 依据用户 4.0.0 大更新授权，将 DEC-027 后置能力落地；默认仍为 `off`。4.0.0 已发布到 **GitHub Release v4.0.0**（tag `v4.0.0`，含正式 tgz 附件）；**npm 仍为维护者此前手动发布的 `3.9.1`**，agent 未执行 npm publish，发布时避免触发现有 OIDC 自动发布工作流。用户手册与证据见 `README.md`、`detail/DETAIL.md`、`MIGRATION.md`、`evidence/compat-4.0.0-dsh-0.3.0-rc.4.*`、`evidence/release-4.0.0.*`。
+**Major update（DEC-028 覆盖 DEC-020 的 3.x 限制；DEC-029/030 发布）。** 依据用户 4.0.0 大更新授权，将 DEC-027 后置能力落地；默认仍为 `off`。4.0.0 已发布到 **GitHub Release v4.0.0**（tag `v4.0.0`，含正式 tgz 附件）；**npm 上的 4.0.0（`latest`）由 GitHub Actions 工作流 `publish.yml` 在正式 Release 发布时通过 OIDC Trusted Publishing 自动发布成功**（run 50623313112，`_npmUser=GitHub Actions`，带 SLSA provenance v1 来源证明；没有本地/手动 `npm publish`）。维护者旧的手动发布规则已按用户指示取消；以后正式版只走自动发布。用户手册与证据见 `README.md`、`detail/DETAIL.md`、`MIGRATION.md`、`evidence/compat-4.0.0-dsh-0.3.0-rc.4.*`、`evidence/release-4.0.0.*`、`evidence/npm-publication-4.0.0.md`。
 
 ### 新增能力
 
@@ -15,6 +15,8 @@
 7. **项目级自定义专家团**：`expertAdvisor.customTeams` 校验 `name`(1–40)、`description`/`goal`/`constraints`/`deliveryRequirements`、非空合法 `stages`、2–8 个唯一 `expertSlug` 成员（`duty`≤100、`instructions`≤2000）、可选 `id: team-project-*`（否则自动生成）；非法条目 warning 并忽略；支持 `enabled:false` 显式禁用。Agency 已启用的自定义团（`team-custom-*`）可参与；`expertAdvisor.stageTeams` 可将阶段映射到指定团 ID（覆盖默认团）。不写 Agency 设置。
 8. **文档与技能更新**：五个 `SKILL.md` 顾问步骤升级为 suggest/confirm/auto + 专家团 + 非证据边界；`README.md`、`detail/DETAIL.md`、`MIGRATION.md`、`compatibility.json`、证据索引/新证据同步；`compatibility.json` 的 `hostContracts.expertAdvisor` 记录完整契约与残余权限风险。
 9. **用户文档通俗化重构（DEC-029）**：把用户最直接使用的 README、用户使用手册（detail/DETAIL.md）和升级/备份/回滚指南（MIGRATION.md）改写成更短的步骤、表格和日常说法：先说明“能做什么/怎么装/5 分钟怎么上手”，再解释阶段顾问三模式、看板默认勾选写入、6 秒撤销、三种恢复的区别。删除面向维护者的内部计数与实现细节，保留环境口径（已校验运行时 0.3.0-rc.4 / Node 24.22.3）、真实界面提示与安全边界；维护细节继续留在 AUTHORING/CHANGELOG/evidence。同步更新安装版本（GitHub 4.0.0；npm 仍 3.9.1）与文档地图。
+
+10. **自动 npm 发布真实通过（DEC-030）**：按用户新指示，取消“npm 由维护者手动发布”的旧规则，改为正式 GitHub Release 触发 `publish.yml` 自动 OIDC 发布。真实运行 [run 50623313112](https://github.com/yitian951012/dsh-project-dev-flow/actions/runs/50623313112)：`release` 事件、`conclusion=success`，8 个业务步骤（checkout、setup-node、npm 11.19.1、npm ci、可移植检查、tag/package 版本校验、OIDC publish）全部成功；发布日志含 `Publishing to https://registry.npmjs.org/ with tag latest and public access`、`publish Signed provenance statement`、`+ @yitian951012/dsh-project-dev-flow@4.0.0`。registry 回读：`version=4.0.0`、`dist-tags.latest=4.0.0`、`_npmUser=GitHub Actions`、`gitHead=9d6f00f…`、`integrity=sha512-7UuWRfaRMC0fmG+Av8GQlIEmSVdjXsc4kMqOizWYKi2/WoRMdjujNDWeJhot/MkiBZbBMDT2RR4roKGukZ0dnQ==`、`shasum=8a64eec1…`、`fileCount=222`、`attestations` 2 份（npm publish 证明 + SLSA provenance v1，工作流 `refs/tags/v4.0.0` / `.github/workflows/publish.yml` / GitHub-hosted builder / run 50623313112）。全新临时 `DSH_HOME` 中 `dsh plugin add @yitian951012/dsh-project-dev-flow@4.0.0` exit 0 并读回 4.0.0。没有在本地或手动执行 `npm publish`。详见 `evidence/npm-publication-4.0.0.md`。
 
 ### 真实桌面验证发现并修复
 

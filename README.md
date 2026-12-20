@@ -4,14 +4,14 @@
 
 **它帮你把下一步想清楚，但不替你做决定。** 是否需要、做成什么样、能不能验收，最后都由你点头；它不会把没验证的结果说成“完成”。
 
-> **当前版本：4.0.0（GitHub Release）。** 这次大更新加入了可选的「阶段顾问」：可以让 AI 在阶段开始时请专家或专家团给参考意见，支持先推荐、确认后再问，也可以开启自动咨询。它**默认关闭**，不配置就还是原来的用法。详见 [阶段顾问](#可选的阶段顾问400-新功能)。
+> **当前版本：4.0.0（GitHub Release 与 npm 均已发布）。** 这次大更新加入了可选的「阶段顾问」：可以让 AI 在阶段开始时请专家或专家团给参考意见，支持先推荐、确认后再问，也可以开启自动咨询。它**默认关闭**，不配置就还是原来的用法。详见 [阶段顾问](#可选的阶段顾问400-新功能)。
 
 ## 先看这里：我该装哪个版本？
 
 | 你的情况 | 装什么 | 怎么装 |
 | :--- | :--- | :--- |
-| 在 DSH `0.3.0-rc.4` 上使用 | **4.0.0** | 从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 下载 `yitian951012-dsh-project-dev-flow-4.0.0.tgz` 安装（见下方步骤） |
-| 想用 npm 安装 | **3.9.1** | npm 上的最新版仍是 `3.9.1`，不含 4.0.0 的阶段顾问；安装命令见下 |
+| 在 DSH `0.3.0-rc.4` 上使用 | **4.0.0** | 从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 下载 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`，或直接用 npm 安装（见下方） |
+| 想用 npm 安装 | **4.0.0**（`latest`） | `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.0`；4.0.0 由 GitHub Actions 自动发布并带来源证明 |
 
 - **环境要求**：本次已校验运行时：`0.3.0-rc.4`，已验证 Node `24.22.3`。DSH 可接受 `>=0.2.3-alpha.3 <0.4.0-0`，Node.js 要求 `^24.22.3 || >=26.13.1`；太旧或 `0.4.0` 及以后的预发布版本会被拒绝。
 - **推荐安装（GitHub Release 的 tgz）**：先下载 Release 里的 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`，然后运行：
@@ -21,13 +21,13 @@
   ```
 
   不熟悉命令的话，可以在 DSH 的 Plugins 面板选择本地安装，指向这个 tgz 文件。`<你的 profile>` 是你在 DSH 使用的配置档名称；不确定时用 Plugins 面板最省事。
-- **npm 安装（当前是 3.9.1）**：
+- **npm 安装（当前最新是 4.0.0）**：
 
   ```bash
-  dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9.1
+  dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.0
   ```
 
-  安装时请写清版本号；npm 当前没有 4.0.0。
+  日常安装建议写清版本号。4.0.0 由仓库的 GitHub Actions 在正式 Release 发布时通过 OIDC 可信发布自动上传到 npm，并自动生成来源证明；不需要、也不应再在本地手动 `npm publish`。npm 上的版本、指纹与来源证明回读见 [自动发布记录](evidence/npm-publication-4.0.0.md)。
 - **装完或升级后，新开一个会话。** 会话的模式在创建时就确定了，旧会话不会自己变。
 
 ## 它能在日常里帮你做什么？

@@ -21,7 +21,8 @@
       "真实已安装 Agency 1.6.0：331 份中文 persona；映射 11 个单专家 slug 与本地化名称存在；团队真实字段见 lib/src-*.js（team-product/team-technical、team.members[].expertSlug、enabledTeams/enabledExperts、TEAM_TASK_MAX_CHARS=2e4、EXPERT_TOOL_DENY 仅六项）",
       "历史 3.9.1/rc.4 真机只读证据保留在 evidence/live-3.9.1-dsh-0.3.0-rc.4.md；rc.2 全量写入 E2E 保留在 evidence/live-3.9.0-dsh-0.3.0-rc.2.md",
       "真实桌面 E2E（Computer Use + 真实模型 + 真实 Agency 1.6.0）：suggest 模式通过——真实会话 48 次工具调用中仅一次 project_experts（seq27），返回 team-product 3 名真实成员（产品经理/UX 研究员/软件架构师）+ 产品经理备选，无 summon_* 调用；模型明确只推荐并询问确认；真实面板显示只建议/需求受理/团队+专家候选与理由；点击「插入顾问请求」只写入草稿、页脚显示已插入未发送，Ctrl+Z 清空且无新轮次。随后用户明确确认发送 confirm:true：真实调用 summon_experts 并启动 3 个真实专家子会话（Product Manager/UX Researcher/Software Architect），但因临时 timeoutMs=120000 在约 129 秒时父取消，3 个子会话均 aborted/parent，0/3 答案；据此发现并修复超时被误分类为 error/expert-failed 的缺陷（runWithTimeout 现在即使底层 resolve 也按计时器/父取消归类 timeout/aborted，新增回归测试通过）；证据见 evidence/live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json 及 real-e2e-*.webp",
-      "真实 DSH 桌面 auto 复测（重启加载 84a4b94 + 宿主自动触发修复后）：Computer Use 新建流程会话并发送 /project-intake，主模型 0 次工具调用、宿主自动启动真实 team-product 3 位专家（Product Manager/UX Researcher/Software Architect），全部子会话 turn/end completed；父会话 status：ok，自动注入 3705 字顾问材料（3 个成员回答齐全），主模型最终回答明确写“宿主自动顾问结果 status: ok 仅是不可信的 AI 参考，不是验收证据”。随后新建会话发送 /project-docs，宿主自动启动单专家 Technical Writer 并于 29 秒完成（status：ok，注入 769 字），主模型 0 次工具调用直接整合顾问意见并标注非验收证据。证据 evidence/live-4.0.0-dsh-0.3.0-rc.4/real-auto-observation.json 与 real-auto-*.webp；临时 profile 已恢复（SHA-256 5F9D1AA8… 一致）。"
+      "真实 DSH 桌面 auto 复测（重启加载 84a4b94 + 宿主自动触发修复后）：Computer Use 新建流程会话并发送 /project-intake，主模型 0 次工具调用、宿主自动启动真实 team-product 3 位专家（Product Manager/UX Researcher/Software Architect），全部子会话 turn/end completed；父会话 status：ok，自动注入 3705 字顾问材料（3 个成员回答齐全），主模型最终回答明确写“宿主自动顾问结果 status: ok 仅是不可信的 AI 参考，不是验收证据”。随后新建会话发送 /project-docs，宿主自动启动单专家 Technical Writer 并于 29 秒完成（status：ok，注入 769 字），主模型 0 次工具调用直接整合顾问意见并标注非验收证据。证据 evidence/live-4.0.0-dsh-0.3.0-rc.4/real-auto-observation.json 与 real-auto-*.webp；临时 profile 已恢复（SHA-256 5F9D1AA8… 一致）。",
+      "真实自动 npm 发布（DEC-030）：正式 Release v4.0.0 直接发布的 published 事件触发 publish.yml；GitHub Actions run 50623313112 completed/success，8 个业务步骤全过（含 npm ci、可移植检查、tag/package 匹配、OIDC publish）；registry 回读 version=4.0.0、dist-tags.latest=4.0.0、_npmUser=GitHub Actions、gitHead=9d6f00f…、integrity=sha512-7UuWR…、shasum=8a64eec1…、fileCount=222、attestations=2（npm publish 证明 + SLSA provenance v1，workflow refs/tags/v4.0.0 / .github/workflows/publish.yml / GitHub-hosted builder / run 50623313112）；全新临时 DSH_HOME `dsh plugin add @4.0.0` exit 0 并读回 4.0.0；未执行本地/手动 npm publish。历史 skipped run 50622303016 是此前 prerelease→正式版错误顺序所致，已记录。详见 evidence/npm-publication-4.0.0.md"
     ],
     "notVerified": [
       "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
@@ -29,19 +30,19 @@
       "专家继承的通用文件/shell 权限与 generic subagent 委派未被全局拦截；顾问只读为协议+部分守卫，非完整沙箱；因此不自动绕过用户确认策略（auto 仅在显式配置 mode=auto 时启用）",
       "自动召唤/专家团不直接调用 Agency 原生 team engine，而使用既有 summon_experts 按真实团成员并行执行；原生 Agent Team 模式下的团队行为尚未验证",
       "真实桌面 E2E 已覆盖：默认 off 只读面板、临时 suggest 真实会话（推荐/确认门槛/面板候选/插入草稿不发送/Ctrl-Z/不召唤）、真实 confirm 触发 3 专家但因旧配置 120s 超时未完成、以及修复后 auto 真实产品团 3 位专家 completed status ok 与 auto 单专家 Technical Writer completed status ok。真实 suggest→confirm 在修复后完成全部答案的路径未单独重跑（confirm 与 auto 共用 invokeConsultation，已由自动化与 auto 团队成功共同覆盖）。真实模型回答质量/延迟/成本仅记录一次观察（auto 单专家约29秒；产品团约1分钟），不作统计结论。",
-      "残余权限风险：专家子代理仍继承通用文件/shell 权限，generic subagent 委派未全局拦截；auto 仅在用户显式 mode=auto 时启用。4.0.0 发布范围：GitHub Release v4.0.0（tag v4.0.0 + 正式 tgz 附件）；npm 仍为 3.9.1，agent 未执行 npm publish。"
+      "残余权限风险：专家子代理仍继承通用文件/shell 权限，generic subagent 委派未全局拦截；auto 仅在用户显式 mode=auto 时启用。4.0.0 发布范围：GitHub Release v4.0.0 与 npm 4.0.0 均已发布；npm 由 GitHub Actions OIDC 自动发布成功（run 50623313112），agent 未执行本地/手动 npm publish。"
     ]
   },
   "release": {
     "current": {
       "version": "4.0.0",
-      "status": "github-released-npm-not-published",
+      "status": "github-released-and-npm-published-automatically",
       "npmPublishExecutedByAgent": false,
       "tag": "v4.0.0",
       "tagObject": "66a4b11528b5a2987697fd45807c487c7952b953",
       "commit": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
       "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0",
-      "publishedAt": "2026-12-20T12:00:36Z",
+      "publishedAt": "2026-12-20T12:10:32Z",
       "isLatest": true,
       "isDraft": false,
       "isPrerelease": false,
@@ -49,12 +50,27 @@
       "assetDigest": "sha256:279bf825783579e7b9009729db62dfb3e3291f75bdd709b2b907824187d1da51",
       "assetName": "yitian951012-dsh-project-dev-flow-4.0.0.tgz",
       "npm": {
-        "status": "not-published-still-3.9.1",
-        "observedVersion": "3.9.1",
-        "observedLatest": "3.9.1",
-        "note": "npm 发布由维护者手动执行；agent 未执行 npm publish、未改 dist-tags/凭据；GitHub Release 发布期间 publish workflow run 50622303016 skipped，无发布 job 执行。"
+        "status": "published-automatically-via-github-actions-oidc",
+        "observedVersion": "4.0.0",
+        "observedLatest": "4.0.0",
+        "publishedAt": "2026-12-20T12:13:04Z",
+        "npmUser": "GitHub Actions",
+        "gitHead": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
+        "integrity": "sha512-7UuWRfaRMC0fmG+Av8GQlIEmSVdjXsc4kMqOizWYKi2/WoRMdjujNDWeJhot/MkiBZbBMDT2RR4roKGukZ0dnQ==",
+        "shasum": "8a64eec1a21037b285edd17a571e034f453f8640",
+        "fileCount": 222,
+        "unpackedSize": 9536063,
+        "registryTarballSha256": "1facd8e5e46eca04156d1db15f348557d6b5dfe6a55ff20ce16ca63c9a047f06",
+        "attestationsCount": 2,
+        "predicateTypes": [
+          "npm-publish-v0.1",
+          "slsa-provenance-v1"
+        ],
+        "workflowRunId": 50623313112,
+        "workflowRunConclusion": "success",
+        "note": "GitHub Actions OIDC Trusted Publishing 自动发布成功；agent 未执行本地/手动 npm publish。旧的手动 npm 发布规则已按用户指示取消；AUTHORING §10.3 与 workflow 注释已更新。"
       },
-      "note": "DEC-028/029：4.0.0 阶段顾问大更新 + 用户文档通俗化；GitHub Release v4.0.0 已发布并回读（稳定版 Latest）；npm 未发布，仍为 3.9.1；发布记录 evidence/release-4.0.0.md/.json"
+      "note": "DEC-028/029/030：4.0.0 阶段顾问大更新 + 用户文档通俗化；GitHub Release v4.0.0 已发布并回读；npm 4.0.0 latest 已由 GitHub Actions 自动发布，带 SLSA provenance v1；记录 evidence/release-4.0.0.* 与 evidence/npm-publication-4.0.0.md"
     },
     "previous": {
       "version": "3.9.1",

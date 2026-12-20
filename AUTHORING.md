@@ -190,5 +190,5 @@ node scripts/doctor.mjs --root <目标项目绝对路径>
 
 1. 发布前确认工作树干净、`verify` 全绿；发布提交上打 annotated tag（版本号 `vX.Y.Z`）并推送 `main` 与 tag。
 2. 只从干净 tag 工作树执行 `npm pack --ignore-scripts` 生成正式 tgz；记录文件名、大小、文件数、sha256、sha512 与 sha1。不要把发布后补写的记录再塞回同一 tgz，否则会自引用改变指纹。
-3. 建 GitHub Release 时上传同一 tgz 并回读附件摘要；npm 由维护者手动执行 `npm publish <tgz> --access public`，agent 只写凭据/回读判据、不代发。实际 registry integrity 与 tag 附件或预备指纹可能因二次打包不同，**以 registry 回读为准并如实记录来源差异**，见 `evidence/npm-publication-*.md`。
-4. 发布后的回执、tag/commit 对应、GitHub/npm 实际回读写入 evidence 与 CHANGELOG；手册只保留对用户有用的当前可装版本和安装/升级路径。
+3. 建 GitHub Release 时上传同一 tgz 并回读附件摘要；**npm 发布由 `.github/workflows/publish.yml` 自动完成，不再由维护者手动 `npm publish`，也不在本地执行 `npm publish`。** 工作流在 GitHub Release 正式发布事件（`release: published` 且 `prerelease=false`）上运行：校验 tag 必须等于 `v`+package.json 版本、执行可移植检查，然后用 npm OIDC Trusted Publishing（不存 `NPM_TOKEN`）执行 `npm publish --access public` 并自动生成 provenance 来源证明。发布时直接创建**正式非 prerelease** Release；不要把 prerelease 再改成正式版来触发——前者 publish job 会因 `prerelease=true` 被跳过，后者只会发送 `released`/`edited` 事件，不会重新触发只监听 `published` 的工作流。实际 npm registry 制品由发布时的 Linux 环境重新打包，字节数/指纹可能与 GitHub Release 附件或本地 tgz 略有不同；**以 npm registry 回读为准，并在发布证据中记录两边各自的指纹**，见 `evidence/npm-publication-4.0.0.md`。
+4. 发布后的回执、tag/commit 对应、GitHub/npm 实际回读（版本、dist-tags、integrity、shasum、gitHead、来源证明）写入 evidence 与 CHANGELOG；手册只保留对用户有用的当前可装版本和安装/升级路径。

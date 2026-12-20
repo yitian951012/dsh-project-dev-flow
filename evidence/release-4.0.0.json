@@ -3,9 +3,9 @@
   "kind": "github-release-readback",
   "package": "@yitian951012/dsh-project-dev-flow",
   "version": "4.0.0",
-  "verifiedAt": "2026-12-20T12:00:36Z",
-  "postReleaseStatusUpdatedAt": "2026-12-20T20:02:00+08:00",
-  "status": "github-released-npm-not-published",
+  "verifiedAt": "2026-12-20T12:13:04Z",
+  "postReleaseStatusUpdatedAt": "2026-12-20T20:20:00+08:00",
+  "status": "github-released-and-npm-published-automatically",
   "repository": "https://github.com/yitian951012/dsh-project-dev-flow",
   "source": {
     "releaseCommit": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
@@ -19,7 +19,16 @@
   },
   "docsRefactorCommit": {
     "commit": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
-    "files": ["README.md", "detail/DETAIL.md", "MIGRATION.md", "CHANGELOG.md", "compatibility.json", "evidence/README.md", "sources.lock.json", "tests/compatibility.test.mjs"],
+    "files": [
+      "README.md",
+      "detail/DETAIL.md",
+      "MIGRATION.md",
+      "CHANGELOG.md",
+      "compatibility.json",
+      "evidence/README.md",
+      "sources.lock.json",
+      "tests/compatibility.test.mjs"
+    ],
     "summary": "用户最直接使用的 README / 用户使用手册 / 升级回滚指南改写为通俗步骤与表格；内部细节保留在 AUTHORING/CHANGELOG/evidence；保留环境口径与真实 UI 警告。"
   },
   "githubRelease": {
@@ -30,9 +39,9 @@
     "isPrerelease": false,
     "isLatest": true,
     "createdAt": "2026-12-20T11:59:10Z",
-    "publishedAt": "2026-12-20T12:00:36Z",
+    "publishedAt": "2026-12-20T12:10:32Z",
     "targetCommitish": "main",
-    "promotionNote": "为避免触发 .github/workflows/publish.yml 的自动 npm 发布（AUTHORING §10.3 规定 npm 由维护者手动发布、agent 不代发），先创建 prerelease 并上传 tgz，再编辑为正式 release 并设为 latest；最终回读 isDraft=false、isPrerelease=false、Latest。"
+    "releaseRecreationNote": "首次发布为避免自动 npm 采用了 prerelease→正式版，导致 workflow publish job skipped；用户澄清手动发布旧规则已取消并要求真实验证自动发布后，删除旧 Release（保留同一 annotated tag 与同一 tgz 资产）并在 2026-12-20T12:10:32Z 直接重建为非 prerelease 正式 Latest Release，真实触发 release:published，run 50623313112 success。"
   },
   "artifact": {
     "name": "yitian951012-dsh-project-dev-flow-4.0.0.tgz",
@@ -81,14 +90,50 @@
       "installedPackage": "@yitian951012/dsh-project-dev-flow",
       "tempHomeCleaned": true
     },
-    "realDesktopEvidence": "evidence/compat-4.0.0-dsh-0.3.0-rc.4.md §5-§6; evidence/live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json and real-auto-observation.json"
+    "realDesktopEvidence": "evidence/compat-4.0.0-dsh-0.3.0-rc.4.md §5-§6; evidence/live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json and real-auto-observation.json",
+    "formalNpmInstallSmoke": {
+      "command": "dsh plugin --profile smoke add @yitian951012/dsh-project-dev-flow@4.0.0 in disposable DSH_HOME (installs already auto-published registry artifact; no local publish)",
+      "exitCode": 0,
+      "installedVersion": "4.0.0",
+      "installedPackage": "@yitian951012/dsh-project-dev-flow",
+      "tempHomeCleaned": true
+    }
   },
   "npm": {
     "publishedByAgent": false,
-    "status": "not-published-still-3.9.1",
-    "observedVersion": "3.9.1",
-    "observedLatest": "3.9.1",
-    "note": "npm 发布由维护者手动执行（AUTHORING §10.3）；本次只做 GitHub tag/Release，不执行 npm publish，不改 dist-tags/凭据。"
+    "publishedLocallyOrManually": false,
+    "publishedAutomaticallyViaGithubActions": true,
+    "status": "published-automatically-oidc",
+    "observedVersion": "4.0.0",
+    "observedLatest": "4.0.0",
+    "registryTime": "2026-12-20T12:13:04Z",
+    "npmUser": "GitHub Actions",
+    "gitHead": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
+    "integrity": "sha512-7UuWRfaRMC0fmG+Av8GQlIEmSVdjXsc4kMqOizWYKi2/WoRMdjujNDWeJhot/MkiBZbBMDT2RR4roKGukZ0dnQ==",
+    "shasum": "8a64eec1a21037b285edd17a571e034f453f8640",
+    "fileCount": 222,
+    "unpackedSize": 9536063,
+    "registryTarballUrl": "https://registry.npmjs.org/@yitian951012/dsh-project-dev-flow/-/dsh-project-dev-flow-4.0.0.tgz",
+    "registryTarballSize": 7341412,
+    "registryTarballSha256": "1facd8e5e46eca04156d1db15f348557d6b5dfe6a55ff20ce16ca63c9a047f06",
+    "registryTarballSha1": "8a64eec1a21037b285edd17a571e034f453f8640",
+    "githubAssetVsRegistryNote": "同 tag/同版本/同 222 文件但不是同一字节包：GitHub 附件 7,341,425 bytes sha256 279bf825…；npm registry 发布时重新打包 7,341,412 bytes sha256 1facd8e5…；npm 安装以 registry integrity 为准，GitHub 附件以 Release digest 为准。",
+    "attestations": {
+      "count": 2,
+      "predicateTypes": [
+        "https://github.com/npm/attestation/tree/main/specs/publish/v0.1",
+        "https://slsa.dev/provenance/v1"
+      ],
+      "subjectPackage": "pkg:npm/%40yitian951012/dsh-project-dev-flow@4.0.0",
+      "subjectSha512Hex": "ed4b9645f691302d1f986f80bfc1909481264957635ec73890ca8e8b35982a2dbf5a844c763ba334359e261a2dfcc9220596c13034f6451e2ba0a1ae919d1d9d",
+      "slsaWorkflowRef": "refs/tags/v4.0.0",
+      "slsaWorkflowPath": ".github/workflows/publish.yml",
+      "slsaRepository": "https://github.com/yitian951012/dsh-project-dev-flow",
+      "slsaBuilder": "https://github.com/actions/runner/github-hosted",
+      "slsaInvocationId": "https://github.com/yitian951012/dsh-project-dev-flow/actions/runs/50623313112/attempts/1",
+      "sigstoreLogIndex": 4510311549
+    },
+    "guide": "evidence/npm-publication-4.0.0.md"
   },
   "workflow": {
     "name": "Publish to npm",
@@ -96,16 +141,28 @@
     "trigger": "release: types: [published], job if !prerelease",
     "runsObserved": [
       {
+        "databaseId": 50623313112,
+        "event": "release",
+        "status": "completed",
+        "conclusion": "success",
+        "headSha": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
+        "createdAt": "2026-12-20T12:10:34Z",
+        "updatedAt": "2026-12-20T12:10:59Z",
+        "url": "https://github.com/yitian951012/dsh-project-dev-flow/actions/runs/50623313112",
+        "note": "checkout tag v4.0.0 → Node 24.22.3 → npm 11.19.1 → npm ci → portable checks → tag/package match → OIDC npm publish success"
+      },
+      {
         "databaseId": 50622303016,
         "event": "release",
         "status": "completed",
         "conclusion": "skipped",
         "headSha": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
-        "createdAt": "2026-12-20T12:00:41Z"
+        "createdAt": "2026-12-20T12:00:41Z",
+        "note": "historical: first prerelease publication skipped publish job (prerelease=true); superseded by direct stable release run 50623313112"
       }
     ],
-    "publishRunOrJobExecuted": false,
-    "note": "run from the temporary prerelease publication event was skipped; promoting to stable latest did not produce a publish run within the readback window; npm registry still 3.9.1. No npm credentials or workflow settings touched."
+    "publishRunOrJobExecuted": true,
+    "note": "真实自动发布成功：run 50623313112 conclusion=success，Publish to npm with trusted publishing 步骤成功；npm registry version 4.0.0 / latest 4.0.0 / _npmUser GitHub Actions / attestations 2 份。未执行本地/手动 npm publish，未使用 NPM_TOKEN，未改 dist-tags/凭据。"
   },
-  "postTagDocsNote": "本证据文件及兼容状态回填为发布后的 docs-only 提交，不属于已打 tag 的 tgz 内容；tag v4.0.0 仍指向发布提交 9d6f00f…。"
+  "postTagDocsNote": "evidence/release-4.0.0.*、evidence/npm-publication-4.0.0.md、README/MIGRATION/CHANGELOG/AUTHORING/compatibility 的发布后更新为 docs-only 提交，不在已打 tag v4.0.0 的 tgz / 已发布 npm 4.0.0 包内；tag 仍指向发布提交 9d6f00f…。已发布的 4.0.0 包内 README 仍保留发布当时“npm 尚未上架”的旧文案；main 已更正，若需 npm 包内文档同步需未来发新版。"
 }
