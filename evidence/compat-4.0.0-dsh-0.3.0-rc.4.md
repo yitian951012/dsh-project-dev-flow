@@ -1,0 +1,39 @@
+# 兼容与实现证据：4.0.0 / 阶段顾问大更新（本地候选，未发布）
+
+> 日期：2026-12-20（Asia/Shanghai）。依据 DEC-028（覆盖 DEC-020 的 3.x 限制）与用户 goal「完成自动召唤、自动专家团、事件驱动阶段追踪/stage:auto、客户端推荐面板、自定义专家团；专家团的真实 ID/字段修正等剩余功能，该版本为大更新，版本号更新至4.0.0，如果在测试阶段遇到真实性校验，则使用computer use完成该项任务」。**当前为本地候选，未推送、未建 tag/Release、未 npm 发布**。机器可读副本：[compat-4.0.0-dsh-0.3.0-rc.4.json](compat-4.0.0-dsh-0.3.0-rc.4.json)。
+
+## 1. 已交付范围
+
+| 能力 | 实现要点 | 主要位置 |
+| :--- | :--- | :--- |
+| 三模式顾问 | `expertAdvisor.mode: off(默认)|suggest|auto`；off 不注册/不注入；非法值失败关闭；`suggest` 只建议，用户确认后 `project_experts({confirm:true})` 执行一次；`auto` 由宿主自动执行 | `scripts/expert-advisor.mjs`、`index.js`、`skills/*/SKILL.md` |
+| 自动召唤单专家 | `auto` 下 `project_experts` 通过 `ctx.tools.get('summon_expert', agent)` 调用既有工具；组织≤2800字简报（阶段/任务摘要/角色/非证据要求）；返回 `decision:'invoked'` + `consultation{kind:'expert',expert,slug,status,answer?}`；不指定 provider/model | `scripts/expert-advisor.mjs` |
+| 自动专家团（真实 ID/字段） | 真实 `team-product`（intake）与 `team-technical`（design、acceptance）；校验 `enabledTeams`、`enabledExperts`、名册启用/无冲突、`members[].expertSlug` 2–8 唯一；通过既有 `summon_experts` 按成员 `duty`/`instructions` 组任务并行执行；`consultation{kind:'team',id,name,members:[{expertSlug,callableName,duty,ok,answer?,error?}]}`；不重写团队引擎、不依赖原生团队仅启动回执 | 同上；真实字段从 Agency `lib/src-*.js` 核对 |
+| 预算/超时/失败 | `includeTeams` 默认 true；`maxExpertsPerSession` 默认8（团队按实际成员数计）、`maxTeamsPerSession` 默认2、`timeoutMs` 默认180000；auto 每会话每阶段只自动咨询一次（`force:true` 可显式再问但仍受预算）；团队预算不足回退单专家；`budget-exhausted`/`agency-tools-unavailable`/`agent-required`；`consultation.status=ok|partial|error|timeout|aborted`，不自动重试；通过派生 AbortSignal 取消 | `scripts/expert-advisor.mjs` |
+| 事件驱动阶段追踪 / `stage:"auto"` | `createStageTracker()`；`tools/pre-execute` 读取 `skill` 工具 `arguments.name`，`agent/pre-step` 读取 `source.kind='skill-invocation'` 消息；映射 `project-intake→intake`、`project-dev-flow→design`、`project-docs→docs`、`project-acceptance→acceptance`、`project-case-distill→retro`；按根会话隔离，子代理不记录，`agent/disposed` 清理；无阶段 `no-stage` 不猜不召唤 | `scripts/expert-advisor.mjs`、`index.js`、`tests/expert-advisor.test.mjs` |
+| 客户端推荐面板 | 流程输入框面板新增「阶段顾问」区块（有 sessionId 的流程会话）：打开/刷新 GET `/project-board/advisor?sessionId=…`；展示模式、追踪阶段、推荐专家团（名称/成员数）或单专家与理由；「插入顾问请求」仅向草稿末尾插入文本（`insertText` with draftRev CAS），不 submit/setDraft、不调用专家；off/no-stage/error/非流程会话安全降级；GET only，POST 405；HTTP 路由 `auth:'required'` | `client/client.js`、`index.js`、`tests/composer-entry.test.mjs` |
+| 自定义专家团 | `expertAdvisor.customTeams` 校验 2–8 唯一成员、真实 `expertSlug`/`duty`/`instructions`、非空合法 `stages`、名称/描述/目标/交付要求、可选 `id:team-project-*`；非法条目 warning 并忽略；`enabled:false` 禁用；`stageTeams` 覆盖阶段→团；支持已启用 Agency 自定义团 `team-custom-*`；不写 Agency 设置 | `scripts/expert-advisor.mjs`、`tests/expert-advisor.test.mjs`、README/DETAIL |
+| 权限/安全守卫 | 保留委托调用者 `caller-not-root`、8 个 Agency 工具 deny、`project_board` 写 `403 forbidden_delegated`；不回显 task/异常原文/路径/完整名册；每次 `ctx.get` 重读不缓存；不调用 Agency 写方法 | `scripts/expert-advisor.mjs`、`index.js` |
+
+## 2. 真实 Agency 1.6.0 契约核对
+
+已安装 `@michengai/dsh-agency-agents@1.6.0`（`assets/agency-agents-zh` 共 **331** 份中文 persona）。修正并采用真实契约：
+
+- 内置团稳定 ID 为 **`team-product`**、**`team-technical`**（`define()` 自动加 `team-` 前缀），不再是 `product`/`technical`。
+- 团队成员字段为 **`expertSlug`**（另 `duty`、`instructions`），最多 8 人、最少 2 人；团队快照字段 `teams` / `enabledTeams` / `enabledExperts` / `revision`。
+- 单专家工具任务长度默认 3000 字符；团队工具内部 `TEAM_TASK_MAX_CHARS = 2e4`；本实现仍把单专家/成员任务限制在约 2800 字符的简报内。
+- `EXPERT_TOOL_DENY` 仅含 `summon_expert`/`summon_experts`/`list_experts`/`list_expert_teams`/`get_expert_team`/`summon_expert_team` 六项；通用 `subagent` 委托、专家继承的文件/shell 权限仍未全局拦截，是本候选的**残余权限风险**，不能把顾问称为完整沙箱。
+- 11 个阶段映射单专家 slug 在真实目录中全部存在（产品经理（PM）、软件架构师、技术文档工程师、现实检验者、工作流优化师、代码库入职引导工程师、数据库优化师、DevOps 自动化师、前端开发者、后端架构师、代码审查员）。
+
+## 3. 自动化验证与边界
+
+- 新增/更新单测：`tests/expert-advisor.test.mjs` **22** 条（配置/自定义团校验、真实团 ID/字段 readiness 及降级、事件阶段追踪、suggest/auto 单专家、auto 专家团、confirm 执行、部分失败/全部失败/抛错/超时/取消、预算、工具缺失、无 agent、无阶段、preview/HTTP GET/POST405、apply 注册/卸载/事件/权限守卫）；`tests/composer-entry.test.mjs` 新增 **3** 条客户端面板测试（只读 GET 展示、插入草稿不发送、off/no-stage/error/非流程会话降级）。
+- 全量 `node scripts/verify.mjs --json`（工作树候选）：**exit 0**，`dshVersion=0.3.0-rc.4`、`node=v24.22.3`；validate / sources(39) / lock / patch / test **379/379**（fail 0）/ test:source **2/2** / pack **211 files** 全过。
+- `tests/expert-advisor.test.mjs` + `tests/composer-entry.test.mjs` 连续运行 5 次：**0 失败**。
+- 隔离 profile 烟测（一次性副本 + 临时 `DSH_HOME` + 真实 rc.4 CLI）：**exit 0，12 项通过**；副本与临时环境已清理。
+- **未验证/不能宣称**：真实模型会话中 auto 咨询的触发准确率、成本/延迟与质量；真实 `ctx.get` 活体组合 profile（仅单测夹具 + 真实目录/源码静态核对）；原生 Agent Team 模式；专家继承通用权限的完整沙箱。
+- **Computer Use 真实性校验尝试（未取得 GUI 证据）**：本轮调用 `cua.getCapabilities()` 返回 `sessionLocked: true`、`permissions.accessibility: false / screenRecording: false`，随后 `listApps()` 抛出 `SESSION_LOCKED`。按 computer-use 技能要求已停止 UI 操作，需要用户解锁 Windows 交互桌面后才能继续；因此 **4.0.0 面板/自动咨询的真实桌面验证未执行**，不记为通过，也不把锁屏当作产品失败。此前的 3.9.1 真机证据只适用于历史版本。
+
+## 4. 验证记录
+
+（由本轮最终命令输出回填）

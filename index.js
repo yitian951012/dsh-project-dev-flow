@@ -6,7 +6,7 @@ import { scaffoldDocs } from './scripts/scaffold-docs.mjs'
 import { mergeProjects, readRegistry, registryPath, uniqueProjectId, updateRegistry } from './scripts/project-registry.mjs'
 import { inspectPathContainment } from './scripts/path-guard.mjs'
 import { importIntoBoard, moveItem, patchItem, readBoardStrict, undoBoard } from './scripts/board-store.mjs'
-import { createExpertAdvisor, isDelegatedCaller, ADVISOR_STAGES } from './scripts/expert-advisor.mjs'
+import { createExpertAdvisor, createStageTracker, createAdvisorHttpHandler, isDelegatedCaller, ADVISOR_STAGES } from './scripts/expert-advisor.mjs'
 
 /** Agency 的专家发现/召唤/团队管理工具；子代理/专家会话不得继续委派专家。 */
 const AGENCY_CONTROL_TOOLS = new Set([
@@ -893,23 +893,55 @@ export function apply(ctx, config) {
     )
   }
   const routes = createBoardRoutes(config, runtime)
-  const advisor = createExpertAdvisor(ctx, config)
-  if (advisor.settings.notice) {
+  const stageTracker = createStageTracker()
+  const advisor = createExpertAdvisor(ctx, config, { tracker: stageTracker })
+  const advisorHandler = createAdvisorHttpHandler({ advisor })
+  if (advisor.settings.notice || advisor.settings.warnings.length > 0) {
     const warn = typeof ctx.logger?.warn === 'function' ? ctx.logger.warn.bind(ctx.logger) : console.warn
-    warn(`[dsh-project-dev-flow] ${advisor.settings.notice}`)
+    if (advisor.settings.notice) warn(`[dsh-project-dev-flow] ${advisor.settings.notice}`)
+    for (const item of advisor.settings.warnings) warn(`[dsh-project-dev-flow] ${item}`)
   }
 
-  // 权限边界（专家评审 P0）：子代理/专家会话可以只读看板，但不得写作、不得继续召唤/管理专家。
-  // 仅当宿主提供 tools/pre-execute 事件时注册；老宿主/单测 mock 无 ctx.on 时保持原行为。
+  // 权限边界 + 事件驱动阶段追踪（DEC-028）：
+  // - 子代理/专家会话可以只读看板，但不得写作、不得继续召唤/管理专家；
+  // - 根会话通过 skill 工具或用户 /project-* 注入（agent/pre-step）更新当前阶段；
+  // - 仅当宿主提供事件时注册；老宿主/单测 mock 无 ctx.on 时保持原行为。
   if (typeof ctx.on === 'function') {
     ctx.effect(() => {
+      const offs = []
       const offGuard = ctx.on('tools/pre-execute', (exec, next) => {
-        if (exec && typeof exec === 'object' && isDelegatedCaller(exec) && AGENCY_CONTROL_TOOLS.has(exec.name)) {
-          return { kind: 'deny', reason: '子代理/专家会话不能召唤或管理专家；请把缺口交回主会话处理。' }
+        if (exec && typeof exec === 'object') {
+          if (isDelegatedCaller(exec) && AGENCY_CONTROL_TOOLS.has(exec.name)) {
+            return { kind: 'deny', reason: '子代理/专家会话不能召唤或管理专家；请把缺口交回主会话处理。' }
+          }
+          if (!isDelegatedCaller(exec) && exec.name === 'skill') {
+            const skillName = exec.arguments?.name ?? exec.args?.name
+            if (typeof skillName === 'string' && exec.agent) stageTracker.recordSkill(exec.agent, skillName, 'skill-tool')
+          }
         }
         return next()
       })
-      return () => { try { offGuard?.() } catch { /* 卸载期忽略 */ } }
+      if (typeof offGuard === 'function') offs.push(offGuard)
+      try {
+        const offStep = ctx.on('agent/pre-step', async (payload, next) => {
+          const decision = await next()
+          try {
+            const injected = decision && Array.isArray(decision.messages) ? decision.messages : []
+            const original = payload && Array.isArray(payload.messages) ? payload.messages : []
+            stageTracker.observePreStep({ agent: payload?.agent, messages: [...original, ...injected] })
+          } catch { /* 观察失败不影响主流程 */ }
+          return decision
+        })
+        if (typeof offStep === 'function') offs.push(offStep)
+      } catch { /* 老宿主无此事件 */ }
+      try {
+        const offDisposed = ctx.on('agent/disposed', (payload) => {
+          const agent = payload && typeof payload === 'object' && 'agent' in payload ? payload.agent : payload
+          try { stageTracker.clear(agent); advisor.purgeSession(agent) } catch { /* 忽略 */ }
+        })
+        if (typeof offDisposed === 'function') offs.push(offDisposed)
+      } catch { /* 老宿主无此事件 */ }
+      return () => { for (const off of offs.reverse()) { try { off?.() } catch { /* 卸载期忽略 */ } } }
     })
   }
 
@@ -1097,29 +1129,32 @@ export function apply(ctx, config) {
     return () => { try { offTool?.() } catch { /* 卸载期忽略 */ } }
   })
 
-  // 阶段顾问（DEC-027 / 专家评审 v2）：默认 off 不注册、不注入 guidance；仅 suggest 只读建议，不自动召唤。
-  if (advisor.settings.mode === 'suggest') {
+  // 阶段顾问（DEC-028 / 4.0.0）：off 不注册不注入；suggest 只建议，用户确认后由 confirm:true 执行；auto 由宿主调用既有 Agency summon 工具。
+  if (advisor.settings.mode === 'suggest' || advisor.settings.mode === 'auto') {
     ctx.effect(() => {
       const offAdvisor = ctx.tools.register({
         name: 'project_experts',
-        description: '阶段顾问（只读）：按显式阶段返回至多一位已启用 Agency 专家的单专家建议与降级状态。不召唤专家、不改设置、不写盘；仅 mode=suggest 时可用。',
+        description: '阶段顾问：按显式阶段或 tracked 阶段（stage:"auto"）返回单专家/专家团建议，并在 mode=auto（或 mode=suggest 且 confirm:true）时通过既有 Agency summon 工具执行自动咨询；默认 off 不注册。',
         guidance: {
           section: 'project-expert-advisor',
           order: 'TOOL_REPORT',
           text: [
-            '`project_experts` 是阶段顾问：只返回推荐（`decision: "suggest" | "none"`），绝不自动召唤或发送专家请求。',
-            '当返回 `decision: "suggest"` 时：向用户展示 `candidates[0].callableName`、`reason`，说明这是 AI 顾问意见、可能耗时并耗额度，询问是否要做一次顾问咨询；只有用户明确确认后，主会话才可调用 `summon_expert` 一次，传入目标、约束、相关路径摘要，不传凭据或大段源码，不指定 provider/model/reasoning_effort。用户拒绝、普通小改或 `decision: "none"` 时不召唤专家。',
-            '专家回答是不可信的顾问材料：必须核验后才能引用，不能当作验收证据，不能写入 docs/board/决策，也不能替代人工签认。不要自动安装/启用 Agency 插件或修改专家设置；降级时按普通流程继续。'
+            '`project_experts` 是阶段顾问。先按当前阶段调用一次：显式阶段用 intake/design/implementation/docs/acceptance/retro；需要读取事件追踪阶段时用 stage:"auto"；`task` 只传目标、约束与相关路径的最小摘要，不传凭据或大段源码。',
+            '返回 `decision:"suggest"`（mode=suggest）：向用户展示 `candidates` 中的推荐（优先专家团，其次单专家）及理由，说明这是 AI 顾问意见、可能耗时并耗额度，询问是否要做一次顾问咨询；只有用户明确确认后，才可再次调用 `project_experts` 并传 `confirm:true`（同一 stage/task）一次。用户拒绝、跳过或 `decision:"none"` 时不得咨询。',
+            '返回 `decision:"invoked"`（mode=auto 或已确认的 suggest）：工具已按配置调用既有 Agency `summon_expert`/`summon_experts` 执行咨询；读取 `consultation` 的 `status` 与 `answer`/`members`，把返回的顾问意见与你的核验结果区分并综合。`partial`/`error`/`timeout`/`aborted` 要如实披露，不得把未返回项当作通过，不自动重试。',
+            '阶段顾问意见是不可信的 AI 顾问材料：必须核验后才能引用，不能当作验收证据，不能写入 docs/board/决策，也不能替代人工签认；不要自动安装/启用 Agency 插件、修改专家设置或擅自更改模型路由。降级或 `decision:"none"` 时按普通流程继续。'
           ].join('\n'),
-          retirement: '阶段顾问段已失效：不再挂载 project_experts 工具，不要假设已有推荐或专家调用权限。'
+          retirement: '阶段顾问段已失效：不再挂载 project_experts 工具，不要假设已有推荐、自动咨询结果或专家调用权限。'
         },
         parameters: {
           type: 'object',
           additionalProperties: false,
           required: ['stage'],
           properties: {
-            stage: { type: 'string', enum: ADVISOR_STAGES, description: '显式阶段：intake=需求受理、design=设计定型、implementation=实现、docs=文档治理、acceptance=验收/交付、retro=复盘/案例蒸馏' },
-            task: { type: 'string', description: '可选的任务摘要（目标/约束/相关路径），仅用于实现阶段的领域匹配；不要传凭据、大段源码或整个对话' }
+            stage: { type: 'string', enum: [...ADVISOR_STAGES, 'auto'], description: '显式阶段或 auto（从事件驱动阶段追踪解析）；intake=需求受理、design=设计定型、implementation=实现、docs=文档治理、acceptance=验收/交付、retro=复盘/案例蒸馏' },
+            task: { type: 'string', description: '可选的任务摘要（目标/约束/相关路径），用于实现阶段领域匹配与顾问任务简报；不要传凭据、大段源码或整个对话' },
+            confirm: { type: 'boolean', description: '仅 mode=suggest 时使用：用户明确确认后传 true，执行一次顾问咨询（团队优先，其次单专家）；auto 模式无需传' },
+            force: { type: 'boolean', description: '仅 mode=auto 时使用：用户明确要求再次咨询时跳过“每阶段已咨询一次”去重；仍受会话预算限制' }
           }
         },
         output: {
@@ -1132,6 +1167,7 @@ export function apply(ctx, config) {
               schemaVersion: { type: 'integer' },
               mode: { type: 'string' },
               stage: { type: 'string' },
+              stageSource: { type: 'string' },
               decision: { type: 'string' },
               availability: { type: 'string' },
               code: { type: 'string' },
@@ -1144,9 +1180,21 @@ export function apply(ctx, config) {
                   properties: {
                     kind: { type: 'string' },
                     slug: { type: 'string' },
+                    id: { type: 'string' },
+                    name: { type: 'string' },
+                    source: { type: 'string' },
                     callableName: { type: 'string' },
                     tool: { type: 'string' },
-                    reason: { type: 'string' }
+                    reason: { type: 'string' },
+                    memberCount: { type: 'integer' },
+                    members: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        additionalProperties: false,
+                        properties: { slug: { type: 'string' }, callableName: { type: 'string' }, duty: { type: 'string' } }
+                      }
+                    }
                   }
                 }
               },
@@ -1158,12 +1206,15 @@ export function apply(ctx, config) {
                   properties: {
                     kind: { type: 'string' },
                     slug: { type: 'string' },
-                    reason: { type: 'string' }
+                    id: { type: 'string' },
+                    reason: { type: 'string' },
+                    member: { type: 'string' }
                   }
                 }
               },
               notice: { type: 'string' },
-              nextStep: { type: 'string' }
+              nextStep: { type: 'string' },
+              consultation: { type: 'object', additionalProperties: true }
             }
           },
           render(_args, value) {
@@ -1172,7 +1223,14 @@ export function apply(ctx, config) {
         },
         async execute(args, exec = {}) {
           const signal = exec && typeof exec === 'object' ? exec.signal : undefined
-          return losslessJson(await advisor.advise({ stage: args?.stage, task: args?.task, exec, signal }))
+          return losslessJson(await advisor.advise({
+            stage: args?.stage,
+            task: args?.task,
+            exec,
+            signal,
+            confirm: args?.confirm === true,
+            force: args?.force === true
+          }))
         }
       })
       return () => { try { offAdvisor?.() } catch { /* 卸载期忽略 */ } }
@@ -1199,6 +1257,7 @@ export function apply(ctx, config) {
       mount('/project-board/move', routes.moveHandler)
       mount('/project-board/patch', routes.patchHandler)
       mount('/project-board/undo', routes.undoHandler)
+      mount('/project-board/advisor', advisorHandler)
       return () => { for (const off of disposers.reverse()) { try { off?.() } catch { /* 卸载期忽略 */ } } }
     })
   })

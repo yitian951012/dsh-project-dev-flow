@@ -764,3 +764,121 @@ test('rc.2 槽位声明生命周期：声明前不 register、折叠后重挂、
   for (const off of cleanups.reverse()) assert.doesNotThrow(() => off())
   assert.equal(active.length, 0, '插件卸载必须释放全部槽位注册')
 })
+
+/* -------------------------------------------------------------------------- *
+ * 4.0.0 阶段顾问推荐面板（只读 HTTP、只插入草稿、不发送、不调用专家）
+ * -------------------------------------------------------------------------- */
+async function flushAdvisor() {
+  await new Promise((resolve) => setImmediate(resolve))
+  await new Promise((resolve) => setImmediate(resolve))
+}
+
+function advisorHarness(payloadOrError) {
+  const harness = createHarness({
+    preset: PRESET,
+    draft: '已有草稿',
+    hostProps: {
+      useSession: (select) => select({ blank: false, sessionId: 'root-advisor' })
+    }
+  })
+  const requests = []
+  const prevFetch = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    requests.push(String(url))
+    if (payloadOrError instanceof Error) throw payloadOrError
+    return { ok: true, status: 200, json: async () => payloadOrError }
+  }
+  return { harness, requests, restore: () => { globalThis.fetch = prevFetch } }
+}
+
+const ADVISOR_PAYLOAD = {
+  ok: true, schemaVersion: 2, mode: 'suggest', stage: 'design', stageSource: 'tracked:pre-step',
+  decision: 'suggest', availability: 'ready',
+  candidates: [
+    { kind: 'team', id: 'team-technical', name: '技术方案评审团', source: 'agency', tool: 'summon_experts', reason: '检查架构、安全与验收边界', memberCount: 3, members: [] },
+    { kind: 'expert', slug: 'engineering-software-architect', callableName: '软件架构师', tool: 'summon_expert', reason: '独立评审架构' }
+  ],
+  unavailable: [], notice: '顾问意见', nextStep: '向我确认'
+}
+
+test('4.0 阶段顾问面板：打开时只读 GET /project-board/advisor，展示阶段/模式/专家团候选与理由', async () => {
+  const { harness, requests, restore } = advisorHarness(ADVISOR_PAYLOAD)
+  try {
+    openPanel(harness)
+    await flushAdvisor()
+    assert.equal(requests.length, 1, '打开面板只应请求一次顾问状态')
+    assert.match(requests[0], /\/project-board\/advisor\?sessionId=root-advisor$/)
+    const tree = harness.tree()
+    const section = findAll(tree, (n) => n.props && n.props['data-advisor'] === 'true')[0]
+    assert.ok(section, '流程会话面板应展示阶段顾问区块')
+    const text = textOf(section)
+    assert.match(text, /阶段顾问/)
+    assert.match(text, /设计定型/)
+    assert.match(text, /只建议：确认后才咨询/)
+    assert.match(text, /专家团 · 技术方案评审团/)
+    assert.match(text, /3 位成员/)
+    assert.match(text, /检查架构、安全与验收边界/)
+    assert.match(text, /仅作 AI 顾问意见，不替代证据与签认/)
+    assert.deepEqual(harness.calls.submit, [])
+    assert.deepEqual(harness.calls.startSession, [])
+  } finally { restore() }
+})
+
+test('4.0 阶段顾问面板：“插入顾问请求”只向草稿末尾插入文本，不发送、不调用专家；刷新重新 GET', async () => {
+  const { harness, requests, restore } = advisorHarness(ADVISOR_PAYLOAD)
+  try {
+    openPanel(harness)
+    await flushAdvisor()
+    const insert = findAll(harness.tree(), (n) => n.type === 'button' && textOf(n) === '插入顾问请求')[0]
+    assert.ok(insert, '有候选时应提供插入顾问请求按钮')
+    click(insert)
+    assert.equal(harness.calls.insertText.length, 1)
+    const [inserted, target] = harness.calls.insertText[0]
+    assert.match(inserted, /^\n\n请就「设计定型」阶段咨询专家团「技术方案评审团」/)
+    assert.match(inserted, /不替代证据与人工签认/)
+    assert.equal(target.start, '已有草稿'.length)
+    assert.equal(target.end, '已有草稿'.length)
+    assert.equal(target.draftRev, 7)
+    assert.equal(textOf(footerOf(harness.tree())), '已插入顾问请求（未发送）')
+    assert.deepEqual(harness.calls.submit, [])
+    assert.deepEqual(harness.calls.setDraft, [])
+    const refresh = findAll(harness.tree(), (n) => n.type === 'button' && textOf(n) === '刷新')[0]
+    assert.ok(refresh)
+    click(refresh)
+    await flushAdvisor()
+    assert.equal(requests.length, 2, '点刷新重新读取只读状态')
+  } finally { restore() }
+})
+
+test('4.0 阶段顾问面板：off/未追踪阶段/读取失败显示降级文案，不提供插入按钮；非流程会话不请求', async () => {
+  const off = advisorHarness({ ok: true, schemaVersion: 2, mode: 'off', stage: null, stageSource: null, decision: 'none', availability: 'off', candidates: [], unavailable: [], notice: '', nextStep: '' })
+  try {
+    openPanel(off.harness); await flushAdvisor()
+    const text = textOf(off.harness.tree())
+    assert.match(text, /未启用（默认 off）/)
+    assert.equal(findAll(off.harness.tree(), (n) => n.type === 'button' && textOf(n) === '插入顾问请求').length, 0)
+  } finally { off.restore() }
+
+  const noStage = advisorHarness({ ok: true, schemaVersion: 2, mode: 'auto', stage: null, stageSource: null, decision: 'none', availability: 'no-stage', candidates: [], unavailable: [], notice: '', nextStep: '' })
+  try {
+    openPanel(noStage.harness); await flushAdvisor()
+    assert.match(textOf(noStage.harness.tree()), /尚未检测到阶段/)
+    assert.equal(findAll(noStage.harness.tree(), (n) => n.type === 'button' && textOf(n) === '插入顾问请求').length, 0)
+  } finally { noStage.restore() }
+
+  const failed = advisorHarness(new Error('network down'))
+  try {
+    openPanel(failed.harness); await flushAdvisor()
+    assert.match(textOf(failed.harness.tree()), /无法读取阶段顾问状态（不影响流程）/)
+  } finally { failed.restore() }
+
+  const plain = createHarness({ preset: 'standard' })
+  const prevFetch = globalThis.fetch
+  let fetched = 0
+  globalThis.fetch = async () => { fetched += 1; return { ok: true, json: async () => ({}) } }
+  try {
+    openPanel(plain); await flushAdvisor()
+    assert.equal(fetched, 0, '非流程会话不应读取阶段顾问')
+    assert.equal(findAll(plain.tree(), (n) => n.props && n.props['data-advisor'] === 'true').length, 0)
+  } finally { globalThis.fetch = prevFetch }
+})

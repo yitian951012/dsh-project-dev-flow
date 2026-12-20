@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "kind": "stage-advisor-4.0.0-expansion",
+  "package": "@yitian951012/dsh-project-dev-flow",
+  "version": "4.0.0",
+  "status": "local-candidate-unreleased",
+  "verifiedAt": "2026-12-20T16:18:29+08:00",
+  "authorization": "DEC-028 / user goal round: complete auto summon, auto teams, event-driven stage tracking/stage:auto, client recommendation panel, custom expert teams, real team ID/field fixes; major version 4.0.0; use Computer Use if authenticity validation is encountered",
+  "runtime": { "dsh": "0.3.0-rc.4", "node": "24.22.3", "npm": "11.19.1" },
+  "verifiedRuntime": {
+    "dsh": "0.3.0-rc.4",
+    "node": "24.22.3",
+    "evidence": "evidence/compat-4.0.0-dsh-0.3.0-rc.4.json",
+    "historicalLiveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md"
+  },
+  "deliveredFeatures": {
+    "modes": "expertAdvisor.mode off(default)|suggest|auto; off no registration/guidance; invalid fail closed to off",
+    "autoSingleExpert": "project_experts auto mode calls existing registered summon_expert tool with expert callableName + stage/task/role brief (<=2800 chars); returns decision invoked + consultation{kind:'expert',expert,slug,tool,status,answer?}; no provider/model overrides",
+    "autoTeam": "project_experts auto mode prioritizes ready expert teams; real Agency IDs team-product (intake) and team-technical (design, acceptance); validation enabledTeams + enabledExperts + catalog enabled/no conflict + members[].expertSlug (2-8 unique); executes via existing summon_experts with per-member duty/instructions tasks; returns consultation{kind:'team',id,name,source,members:[{expertSlug,callableName,duty,ok,answer?,error?}]}; native Agent Team engine not invoked",
+    "suggestConfirm": "mode suggest returns candidates only; confirm:true invokes one consultation via same host execution path (team first, then single expert); user confirmation required by skill/guidance; no auto call without confirm",
+    "stageTracking": "createStageTracker; tools/pre-execute observes skill tool arguments.name; agent/pre-step observes messages source.kind='skill-invocation'; mapping project-intake->intake, project-dev-flow->design, project-docs->docs, project-acceptance->acceptance, project-case-distill->retro; root-session keyed; delegated callers ignored; agent/disposed clears stage and budget state; stage:'auto' resolves tracked stage else no-stage",
+    "clientPanel": "PdFlowComposer adds Stage Advisor section when bound flow session with sessionId; GET /project-board/advisor?sessionId=... read-only preview; shows mode/stage/team or expert candidates/reason; refresh button; insert request button appends advisor request to draft only (no submit/setDraft, no expert invocation); off/no-stage/error/plain session degrade safely; route rejects non-GET with 405; auth required mount",
+    "customTeams": "expertAdvisor.customTeams validated (team-project-* id or generated team-project-N, name<=40, stages nonempty valid, members 2-8 unique expertSlug with duty<=100/instructions<=2000, enabled default true); invalid entries ignored with warnings; stageTeams maps stage->team id; enabled Agency custom teams team-custom-* supported via snapshot/stageTeams; no Agency settings writes",
+    "budgets": "includeTeams default true; maxExpertsPerSession default 8 counted by actual members for teams; maxTeamsPerSession default 2; timeoutMs default 180000; auto consult once per stage per session unless force:true; suggests confirm consumes shared budget; team budget shortfall falls back to single expert; exhaustion budget-exhausted no call; timeout/aborted/partial/error result statuses no automatic retry",
+    "security": "caller-not-root for delegated callers; tools/pre-execute denies delegated caller use of Agency summon/manage tools; project_board writes forbidden_delegated for delegated callers; task not echoed in suggestions; raw error/path/roster not exposed; Agency write methods never called; read services via ctx.get each time and not cached",
+    "residualRisk": "Expert subagents still inherit general filesystem/shell tools; generic subagent/subagent_fork delegation is not globally blocked; advisory 'read-only' is protocol plus partial guards, not a complete sandbox. Auto teams use summon_experts composition, not native team engine."
+  },
+  "agencyContractProbe": {
+    "installedPackage": "@michengai/dsh-agency-agents@1.6.0",
+    "zhPersonaFiles": 331,
+    "mappedSingleExpertSlugs": 11,
+    "teamIdCorrection": "team-product / team-technical (define() prefixes team-)",
+    "teamMemberFields": "members[].expertSlug + duty + instructions",
+    "teamSnapshotFields": "teams, enabledTeams, enabledExperts, revision",
+    "teamTaskMaxChars": 20000,
+    "expertToolDenyNote": "EXPERT_TOOL_DENY covers six Agency tools only; generic subagent tools remain a documented residual risk",
+    "liveCtxGetProbe": "not verified in a composed real runtime in this evidence; unit fixtures cover service adapter shapes; a previous 3.10.0 headless probe failed before tool calls with MISSING_CREDENTIAL and is not counted as pass",
+    "computerUseAttempt": "cua.getCapabilities() reported sessionLocked:true, permissions accessibility:false/screenRecording:false; listApps threw SESSION_LOCKED. Per computer-use skill, GUI actions were stopped and unlock was requested; no 4.0.0 screenshot or live GUI observation was obtained in this round. This is an environment lock, not a pass or product failure."
+  },
+  "verification": {
+    "verify": { "command": "node scripts/verify.mjs --json", "exitCode": 0, "ok": true, "dshVersion": "0.3.0-rc.4", "node": "v24.22.3", "tests": 379, "testsPassed": 379, "testsFailed": 0, "sourceIntegrationPassed": 2, "sourceIntegrationTotal": 2, "packFiles": 211, "note": "first full verify after 4.0.0 implementation/docs/evidence; pack is working-tree dry-run not a released tgz" },
+    "unitTests": "tests/expert-advisor.test.mjs expanded to 22 tests; tests/composer-entry.test.mjs +3 advisor panel tests (23 total in that file); full suite 379 tests / 38 suites",
+    "otherChecks": [
+      "advisor+composer tests run 5 times consecutively: 0 failures",
+      "isolated profile smoke on disposable copy + isolated DSH_HOME + real rc.4 CLI: exit 0, 12 assertions passed; copy cleaned"
+    ]
+  },
+  "publication": { "current": { "version": "4.0.0", "published": false, "tag": null, "githubRelease": null, "npmPublishExecutedByAgent": false }, "previousPublic": "3.9.1" }
+}

@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 4.0.0 — 2026-12-20（阶段顾问大更新：自动召唤 / 自动专家团 / 事件阶段 / 客户端推荐面板 / 自定义专家团；本地候选未发布）
+
+**Major update（DEC-028 覆盖 DEC-020 的 3.x 限制）。** 依据用户 4.0.0 大更新授权，将 DEC-027 后置能力落地；默认仍为 `off`，未推送、未建 tag/Release、未执行 npm publish；公开可装仍是 `3.9.1`。用户手册与证据见 `README.md`、`detail/DETAIL.md`、`evidence/compat-4.0.0-dsh-0.3.0-rc.4.*`。
+
+### 新增能力
+
+1. **三模式阶段顾问**：`expertAdvisor.mode: off | suggest | auto`（默认 off 不注册不注入；非法值失败关闭）。`suggest` 只返回建议，用户确认后模型再次调用 `project_experts({confirm:true})` 才由宿主执行一次；`auto` 在阶段入口由宿主自动执行咨询，不再要求人为确认。
+2. **自动召唤单专家**：`auto` 模式下 `project_experts` 通过宿主已注册的 `summon_expert` 工具执行咨询（不重写子代理引擎、不绕过工具可见性）；将任务摘要+阶段+角色要求组成≤2800字简报，不指定 provider/model；结果以 `consultation:{kind:'expert',expert,slug,status,answer}` 返回，明确是不可信顾问材料。
+3. **自动专家团（真实 ID/字段修正）**：按真实 Agency team ID `team-product`（intake）/`team-technical`（design、acceptance）与成员字段 `expertSlug` 校验；要求团队在 `enabledTeams`、全员在 `enabledExperts`/名册启用且无冲突、2–8 人；通过既有 `summon_experts` 按成员 duty/instructions 分工并行执行（最多8/并发4由 Agency 保证），不重写团队引擎、不依赖原生团队启动回执；`consultation:{kind:'team',id,name,members:[{expertSlug,callableName,duty,ok,answer?,error?}]}`。`suggest/auto` 均优先团队，缺员/禁用/冲突时回退单专家或降级。
+4. **预算/超时/失败边界**：`includeTeams`（默认 true）、`maxExpertsPerSession=8`（团队按实际成员数计）、`maxTeamsPerSession=2`、`timeoutMs=180000`；`auto` 每会话每阶段只咨询一次，显式 `force:true` 跳过阶段去重但仍受预算限制；`consultation.status` 为 `ok|partial|error|timeout|aborted`，不自动重试；超时/取消通过派生 AbortSignal 传入 Agency 工具；预算耗尽 `budget-exhausted`，工具不可见 `agency-tools-unavailable`，无 agent `agent-required`。
+5. **事件驱动阶段追踪 / `stage:"auto"`**：新增 `createStageTracker()`；监听 `tools/pre-execute` 的 `skill` 工具参数与 `agent/pre-step` 的 `skill-invocation` 消息，按根会话记录 `project-intake→intake`、`project-dev-flow→design`（实现任务可由工具显式传 implementation 更新）、`project-docs→docs`、`project-acceptance→acceptance`、`project-case-distill→retro`；子代理/专家不记录，`agent/disposed` 清理。`project_experts` 支持 `stage:"auto"`，无追踪阶段返回 `no-stage` 不猜不召唤。
+6. **客户端推荐面板**：输入框流程面板新增「阶段顾问」区，打开/刷新时只读 `GET /project-board/advisor?sessionId=…`（新增 HTTP 路由，auth required，GET only/POST 405）；显示模式、追踪阶段、推荐专家团（名称/成员数）/单专家与理由；「插入顾问请求」只向草稿末尾插入文本，不发送、不 submit/setDraft、不调用专家；`off`/`no-stage`/读取失败/非流程会话有明确降级，不阻塞流程；中英文案键集一致。
+7. **项目级自定义专家团**：`expertAdvisor.customTeams` 校验 `name`(1–40)、`description`/`goal`/`constraints`/`deliveryRequirements`、非空合法 `stages`、2–8 个唯一 `expertSlug` 成员（`duty`≤100、`instructions`≤2000）、可选 `id: team-project-*`（否则自动生成）；非法条目 warning 并忽略；支持 `enabled:false` 显式禁用。Agency 已启用的自定义团（`team-custom-*`）可参与；`expertAdvisor.stageTeams` 可将阶段映射到指定团 ID（覆盖默认团）。不写 Agency 设置。
+8. **文档与技能更新**：五个 `SKILL.md` 顾问步骤升级为 suggest/confirm/auto + 专家团 + 非证据边界；`README.md`、`detail/DETAIL.md`、`MIGRATION.md`、`compatibility.json`、证据索引/新证据同步；`compatibility.json` 的 `hostContracts.expertAdvisor` 记录完整契约与残余权限风险。
+
+### 安全与残余风险
+
+- 保留 `off` 默认不注册；`suggest` 未确认零召唤；`auto` 仅用户显式配置启用。
+- 保留委托调用者 `caller-not-root`、`tools/pre-execute` 对 8 个 Agency 委托工具 deny、`project_board` 写 `forbidden_delegated`；不泄露 task/异常原文/路径/完整名册；不调用 Agency 写方法。
+- 残余风险（如实披露）：专家子代理仍继承通用文件/shell 权限，通用 `subagent`/`subagent_fork` 未全局拦截；自动专家团使用 `summon_experts` 组合而非 Agency 原生 team engine，其原生行为未验证；真实模型会话中的触发质量/延迟/成本与 4.0.0 GUI 真机以本轮验证证据为准（未验证项不得写成通过）。
+
 ## 3.10.0 — 2026-12-20（阶段顾问 M0–M2，本地候选未发布）
 
 **新能力（minor）：可选阶段顾问 / 只读专家路由。** 依据 DEC-027 与 8 位专家评审后的 v2 规划；默认关闭，只建议不自动召唤、不组队；未推送、未建 tag/Release、未执行 npm publish，公开可装版本仍为 3.9.1。

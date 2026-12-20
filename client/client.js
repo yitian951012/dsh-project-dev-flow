@@ -1969,6 +1969,12 @@ window.__ModuleLoader__.load({
     const SELECT_INPUT_STATE = (state) => state || null
     // 会话快照的 blank 位：blank 会话会被 connectWorkspace 解析复用，新建流程会话时要按它分支。
     const SELECT_SESSION_BLANK = (session) => Boolean(session && session.blank === true)
+    const SELECT_SESSION_ID = (session) => {
+      if (!session || typeof session !== 'object') return ''
+      if (typeof session.sessionId === 'string') return session.sessionId
+      if (typeof session.id === 'string') return session.id
+      return ''
+    }
 
     // 五个阶段技能：命令只在消息首行生效，所以插入手势见 insertStage。
     const COMPOSER_STAGES = [
@@ -2016,7 +2022,28 @@ window.__ModuleLoader__.load({
         'stage.flow': '设计定型',
         'stage.docs': '文档治理',
         'stage.acceptance': '验收',
-        'stage.distill': '案例蒸馏'
+        'stage.distill': '案例蒸馏',
+        'advisor.title': '阶段顾问',
+        'advisor.loading': '读取推荐…',
+        'advisor.error': '无法读取阶段顾问状态（不影响流程）',
+        'advisor.off': '未启用（默认 off）；可在插件配置设置 expertAdvisor.mode 为 suggest 或 auto',
+        'advisor.noStage': '尚未检测到阶段；运行 /project-intake 等显式阶段后更新',
+        'advisor.mode.suggest': '只建议：确认后才咨询',
+        'advisor.mode.auto': '自动咨询已开启：阶段入口按预算自动咨询',
+        'advisor.team': '专家团',
+        'advisor.expert': '专家',
+        'advisor.members': '{count} 位成员',
+        'advisor.noCandidate': '当前没有已启用且可调用的推荐',
+        'advisor.insert': '插入顾问请求',
+        'advisor.inserted': '已插入顾问请求（未发送）',
+        'advisor.refresh': '刷新',
+        'advisor.advisoryNote': '仅作 AI 顾问意见，不替代证据与签认',
+        'advisor.stage.intake': '需求受理',
+        'advisor.stage.design': '设计定型',
+        'advisor.stage.implementation': '实现',
+        'advisor.stage.docs': '文档治理',
+        'advisor.stage.acceptance': '验收/交付',
+        'advisor.stage.retro': '复盘/案例蒸馏'
       },
       en: {
         'entry': 'Project dev flow',
@@ -2053,7 +2080,28 @@ window.__ModuleLoader__.load({
         'stage.flow': 'Design lock-in',
         'stage.docs': 'Document governance',
         'stage.acceptance': 'Acceptance',
-        'stage.distill': 'Case distillation'
+        'stage.distill': 'Case distillation',
+        'advisor.title': 'Stage advisor',
+        'advisor.loading': 'Loading recommendation…',
+        'advisor.error': 'Could not read advisor status (flow continues)',
+        'advisor.off': 'Off by default; set expertAdvisor.mode in plugin config to suggest or auto',
+        'advisor.noStage': 'No stage tracked yet; run an explicit stage such as /project-intake',
+        'advisor.mode.suggest': 'Suggest only: consult after you confirm',
+        'advisor.mode.auto': 'Auto consult is on: runs by session budget',
+        'advisor.team': 'Team',
+        'advisor.expert': 'Expert',
+        'advisor.members': '{count} members',
+        'advisor.noCandidate': 'No enabled, callable recommendation right now',
+        'advisor.insert': 'Insert advisor request',
+        'advisor.inserted': 'Advisor request inserted (not sent)',
+        'advisor.refresh': 'Refresh',
+        'advisor.advisoryNote': 'AI advisory only; not evidence or sign-off',
+        'advisor.stage.intake': 'Demand intake',
+        'advisor.stage.design': 'Design lock-in',
+        'advisor.stage.implementation': 'Implementation',
+        'advisor.stage.docs': 'Document governance',
+        'advisor.stage.acceptance': 'Acceptance/delivery',
+        'advisor.stage.retro': 'Retrospective/case distillation'
       }
     }
 
@@ -2118,7 +2166,12 @@ window.__ModuleLoader__.load({
       '.pdflow-foot{flex:none;padding:8px 13px;border-top:1px solid var(--dsw-alias-border-l1);',
       'font-size:10.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
       '.pdflow-foot[data-kind=ok]{color:var(--dsw-alias-brand-primary)}',
-      '.pdflow-foot[data-kind=warn]{color:var(--dsw-alias-state-error-primary)}'
+      '.pdflow-foot[data-kind=warn]{color:var(--dsw-alias-state-error-primary)}',
+      '.pdflow-advcand{margin-top:5px;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1);',
+      'border-radius:7px;background:var(--dsw-alias-bg-layer-2);font-size:11.5px;line-height:1.45}',
+      '.pdflow-advname{font-weight:600}',
+      '.pdflow-advwhy{margin-top:2px;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:1.45}',
+      '.pdflow-advacts{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}'
     ].join('')
 
     /** 16px 单色流程图标：三节点汇成一条主线，颜色跟随按钮的 currentColor。 */
@@ -2254,6 +2307,8 @@ window.__ModuleLoader__.load({
       const [confirmOpen, setConfirmOpen] = React.useState(false)
       const [placement, setPlacement] = React.useState(null)
       const [footer, setFooter] = React.useState(null)
+      // 阶段顾问推荐面板：只读 GET /project-board/advisor；打开时/点刷新时加载，不自动发送或调用专家。
+      const [advisorState, setAdvisorState] = React.useState({ status: 'idle', data: null })
       // 本次打开是否由键盘触发：只有键盘打开才抢焦点并做焦点圈定，鼠标打开保持原语义。
       const [openedByKeyboard, setOpenedByKeyboard] = React.useState(false)
       const buttonRef = React.useRef(null)
@@ -2290,10 +2345,16 @@ window.__ModuleLoader__.load({
       // 新建流程会话必须按它分支，否则宿主换 preset 保留的原草稿会被 append 再写一遍。
       // useSession 缺失（旧宿主）时按非 blank 处理，保持原有 append 行为。
       let isBlank = false
+      let sessionId = ''
       try {
         isBlank = typeof input.useSession === 'function' ? input.useSession(SELECT_SESSION_BLANK) === true : false
       } catch {
         isBlank = false
+      }
+      try {
+        sessionId = typeof input.useSession === 'function' ? text(input.useSession(SELECT_SESSION_ID)) : ''
+      } catch {
+        sessionId = ''
       }
 
       const place = React.useCallback(() => {
@@ -2410,6 +2471,53 @@ window.__ModuleLoader__.load({
         try { setFooter({ kind, text: text(value) }) } catch { /* 忽略 */ }
       }
 
+      const loadAdvisor = () => {
+        if (bound !== true || sessionId === '') return
+        setAdvisorState({ status: 'loading', data: null })
+        try {
+          getJson(baseUrl('/project-board/advisor', { sessionId })).then(
+            (data) => setAdvisorState({ status: 'ok', data: obj(data) }),
+            () => setAdvisorState({ status: 'error', data: null })
+          )
+        } catch {
+          setAdvisorState({ status: 'error', data: null })
+        }
+      }
+
+      /** 只把顾问请求插入草稿；不提交、不直接调用专家（用户可编辑/确认后再发送）。 */
+      const insertAdvisorRequest = () => {
+        const data = obj(obj(advisorState).data)
+        const first = obj(arr(data.candidates)[0])
+        const kind = text(first.kind)
+        const name = kind === 'team' ? text(first.name) : text(first.callableName)
+        if (!name) return
+        const capture = typeof actions.captureInsertion === 'function' ? actions.captureInsertion : null
+        const insert = typeof actions.insertText === 'function' ? actions.insertText : null
+        if (!capture || !insert) { setFooterText('warn', t('footer.noInput')); return }
+        let span = null
+        try { span = obj(capture()) } catch { span = null }
+        if (typeof span.draftRev !== 'number') { setFooterText('warn', t('footer.failed')); return }
+        const stageLabel = t(`advisor.stage.${text(data.stage)}`)
+        const kindLabel = t(kind === 'team' ? 'advisor.team' : 'advisor.expert')
+        const request = `请就「${stageLabel}」阶段咨询${kindLabel}「${name}」：${text(first.reason)}。请先说明这是 AI 顾问意见，仅作参考，不替代证据与人工签认。`
+        const body = text(draft)
+        const pos = body.length
+        const injected = (body.trim() === '' ? '' : '\n\n') + request
+        const settle = (outcome) => {
+          if (outcome === false) setFooterText('warn', t('footer.failed'))
+          else setFooterText('ok', t('advisor.inserted'))
+        }
+        let outcome
+        try {
+          outcome = insert(injected, { start: pos, end: pos, draftRev: span.draftRev })
+        } catch { outcome = false }
+        if (outcome && typeof outcome.then === 'function') {
+          outcome.then(settle).catch(() => settle(false))
+          return
+        }
+        settle(outcome)
+      }
+
       /**
        * 插入阶段命令：技能命令必须落在“消息首行且以 / 开头”。
        * 空草稿 → 首行插 `/stage `；非空且不以 / 开头 → 0 处插 `/stage\n`，原文本整体后移；
@@ -2492,6 +2600,61 @@ window.__ModuleLoader__.load({
         stage.manual ? h('span', { className: 'pdflow-rowtag' }, t('stages.manual')) : null,
         h('span', { className: 'pdflow-cmd' }, stage.command)))
 
+      // 阶段顾问区块：仅流程会话且有 sessionId 时显示；读取只读接口，数据可能异步更新。
+      let advisorSection = null
+      if (bound === true && sessionId !== '') {
+        const advStatus = text(obj(advisorState).status, 'idle')
+        const advData = obj(obj(advisorState).data)
+        const advMode = text(advData.mode)
+        const advStage = text(advData.stage)
+        const advCandidates = arr(advData.candidates)
+        let advisorBody
+        if (advStatus === 'loading' || advStatus === 'idle') {
+          advisorBody = h('div', { className: 'pdflow-note' }, t('advisor.loading'))
+        } else if (advStatus === 'error') {
+          advisorBody = h('div', { className: 'pdflow-note', 'data-warn': 'true' }, t('advisor.error'))
+        } else if (advMode === 'off') {
+          advisorBody = h('div', { className: 'pdflow-note' }, t('advisor.off'))
+        } else if (advStage === '') {
+          advisorBody = h('div', { className: 'pdflow-note' }, t('advisor.noStage'))
+        } else {
+          const items = advCandidates.map((raw, index) => {
+            const c = obj(raw)
+            const kind = text(c.kind)
+            const name = kind === 'team' ? text(c.name) : text(c.callableName)
+            const kindLabel = t(kind === 'team' ? 'advisor.team' : 'advisor.expert')
+            const members = kind === 'team' && num(c.memberCount) > 0 ? `（${t('advisor.members', { count: num(c.memberCount) })}）` : ''
+            return h('div', { key: `${kind}:${text(c.id) || text(c.slug) || index}`, className: 'pdflow-advcand' },
+              h('div', { className: 'pdflow-advname' }, `${kindLabel} · ${name}${members}`),
+              h('div', { className: 'pdflow-advwhy' }, text(c.reason)))
+          })
+          advisorBody = h(React.Fragment, null,
+            h('div', { className: 'pdflow-note', 'data-agentmode': advMode }, t(`advisor.mode.${advMode}`)),
+            h('div', { className: 'pdflow-note', 'data-advstage': advStage }, t(`advisor.stage.${advStage}`)),
+            items.length > 0 ? items : h('div', { className: 'pdflow-note' }, t('advisor.noCandidate')),
+            h('div', { className: 'pdflow-advacts' },
+              items.length > 0
+                ? h('button', {
+                    type: 'button',
+                    className: 'pdflow-btn',
+                    'data-primary': 'true',
+                    onPointerDown: keepPointerFocus,
+                    onClick: insertAdvisorRequest
+                  }, t('advisor.insert'))
+                : null,
+              h('button', {
+                type: 'button',
+                className: 'pdflow-btn',
+                onPointerDown: keepPointerFocus,
+                onClick: loadAdvisor
+              }, t('advisor.refresh'))),
+            h('div', { className: 'pdflow-note' }, t('advisor.advisoryNote')))
+        }
+        advisorSection = h('div', { className: 'pdflow-sec', 'data-advisor': 'true' },
+          h('div', { className: 'pdflow-sechead' }, t('advisor.title')),
+          advisorBody)
+      }
+
       const panel = h('div', {
         className: 'pdflow-panel',
         ref: panelRef,
@@ -2557,6 +2720,7 @@ window.__ModuleLoader__.load({
             stageDisabled
               ? h('div', { className: 'pdflow-note', 'data-warn': 'true' }, t('stages.disabled'))
               : null)),
+        advisorSection,
         h('div', {
           className: 'pdflow-foot',
           'data-kind': footer ? text(footer.kind) : 'hint'
@@ -2581,6 +2745,7 @@ window.__ModuleLoader__.load({
             setFooter(null)
             setOpenedByKeyboard(byKeyboard)
             setOpen(true)
+            loadAdvisor()
           }
         }, h(FlowGlyph, { size: 16 })),
         open === true

@@ -143,20 +143,19 @@
 
 技术错误码（如 `manifest_invalid`、`schema_error`、`conflict`、`forbidden_done`）仅用于排障定位；界面提示和上表的可执行下一步优先。
 
-## 阶段顾问（可选，3.10.0 本地候选）
+## 阶段顾问（可选，4.0.0 本地候选）
 
-> 本功能仅在 `3.10.0` 候选包中，尚未公开发布；公开 `3.9.1` 没有它。它是**可选**增强，不改变既有流程判据、停止条件或人工签认边界。
+> 本功能仅在 `4.0.0` 候选包中，尚未公开发布；公开 `3.9.1` 没有它。它是**可选**增强，不改变既有流程判据、停止条件或人工签认边界。
 
-### 它做什么、不做什么
+### 三种模式
 
-- 进入显式阶段时，流程技能（若 `project_experts` 工具可用）会询问阶段顾问，获得**至多一位**已启用专家的建议与理由；随后助手向你展示建议，并说明这是 AI 顾问意见、可能耗时并耗额度，询问你是否要咨询。
-- **只有你明确确认后**，主会话才可调用既有 `summon_expert` 一次；你拒绝或跳过时，流程照常继续。它**不会自动召唤专家**，也不会自动发送消息。
-- 它**不会**自动启用/停用专家、安装插件、修改模型路由、写看板或项目文档；专家回答是不可信的顾问材料，不能作为验收证据，也不能替代命令/测试/CI 或你的签认。
-- 本版不含：自动专家团、自动阶段识别、客户端推荐面板、自定义专家团。
+| 模式 | 行为 |
+| :--- | :--- |
+| `off`（默认） | 不注册 `project_experts` 工具、不注入 guidance、不改变旧行为。 |
+| `suggest` | 只读推荐专家团/单专家及理由；助手展示并询问，**只有你明确确认后**，助手再次调用 `project_experts` 并传 `confirm:true`，宿主才执行一次咨询（团队优先、其次单专家）。 |
+| `auto` | 进入显式阶段时，宿主按配置自动调用既有 Agency summon 工具执行单专家/专家团咨询；同会话每阶段默认只自动咨询一次（用户明确要求可 `force:true` 再问），受预算与超时限制。 |
 
-### 默认值
-
-默认 `off`：不注册 `project_experts` 工具，不改变旧行为。要试用“只建议”模式，在 profile 的 `cordis.patch.yml` 中给本插件行加配置（保留已有 `projects`）：
+配置写在 profile 的 `cordis.patch.yml`（保留已有 `projects`）：
 
 ```yaml
 - id: project-dev-flow-board
@@ -165,33 +164,83 @@
     projects:
       - root: E:/your/project
     expertAdvisor:
-      mode: suggest
+      mode: auto              # off（默认）| suggest | auto
+      includeTeams: true      # 默认 true
+      maxExpertsPerSession: 8 # 团队按实际成员人数计
+      maxTeamsPerSession: 2
+      timeoutMs: 180000
+      stageTeams:             # 可选：把阶段映射到指定团 ID
+        acceptance: team-technical
+      customTeams:            # 可选：项目级自定义专家团
+        - id: team-project-release
+          name: 发布评审团
+          description: 上线前检查风险与验收缺口
+          goal: 降低发布风险
+          deliveryRequirements: 风险与上线清单
+          stages: [acceptance]
+          members:
+            - expertSlug: testing-reality-checker
+              duty: 验收缺口与未验证项
+              instructions: 重点检查测试未覆盖的边界
+            - expertSlug: engineering-code-reviewer
+              duty: 代码回归风险
+              instructions: 关注兼容性与回滚风险
 ```
 
-`mode` 只支持 `off`（默认）和 `suggest`；`auto` 本版未开放，会按 `off` 安全关闭。配置修改后新开会话。需要可选第三方插件 `@michengai/dsh-agency-agents@1.6.0` 且专家名册中有已启用专家。
+需要可选第三方插件 `@michengai/dsh-agency-agents@1.6.0`。不会自动安装/启用专家或修改你的/Agency 的设置；配置修改后新开会话/重载插件。
 
-### 各阶段默认建议（单专家）
+### 各阶段默认建议
 
-| 阶段（技能） | 建议专家 | 适用/不适用 |
+| 阶段（技能） | 单专家候选 | 专家团候选（真实 ID） |
 | :--- | :--- | :--- |
-| 需求受理 `/project-intake` | 产品经理（PM） | 新需求、范围/优先级/验收标准不清；简单查询不推荐 |
-| 设计定型 `/project-dev-flow`（设计） | 软件架构师 | 架构/接口/数据流/取舍风险需要独立评审 |
-| 实现 `/project-dev-flow`（实现） | 默认不建议；仅在任务摘要命中领域时建议一位：代码库入职引导工程师、数据库优化师、DevOps 自动化师、前端开发者、后端架构师或代码审查员 | 常规小修、格式化、只读排查不推荐；不会为了有专家而硬配 |
-| 文档治理 `/project-docs` | 技术文档工程师 | 结构/读者口径/迁移重写；错别字小修不推荐 |
-| 验收/交付 `/project-acceptance` | 现实检验者 | 找验收证据缺口；专家意见不替代真实测试 |
-| 复盘/案例蒸馏 `/project-case-distill` | 工作流优化师 | 阶段复盘、事故沉淀；无事实可沉淀时不推荐 |
+| 需求受理 `/project-intake` | 产品经理（PM） | `team-product` 产品方案评审团（3 人） |
+| 设计定型 `/project-dev-flow`（设计） | 软件架构师 | `team-technical` 技术方案评审团（3 人） |
+| 实现 `/project-dev-flow`（实现） | 默认不建议；任务摘要命中领域时建议一位：代码库入职引导工程师、数据库优化师、DevOps 自动化师、前端开发者、后端架构师或代码审查员 | 仅自定义团声明 `implementation` 时 |
+| 文档治理 `/project-docs` | 技术文档工程师 | 仅自定义团声明 `docs` 时 |
+| 验收/交付 `/project-acceptance` | 现实检验者 | `team-technical` 技术方案评审团 |
+| 复盘/案例蒸馏 `/project-case-distill` | 工作流优化师 | 仅自定义团声明 `retro` 时 |
 
-> 专家团（如产品方案评审团、技术方案评审团）与自动召唤为后续另案，本候选不提供。
+- 团队只有在 `enabledTeams` 含该团、全部成员在 `enabledExperts`/名册中已启用、无冲突、成员数为 2–8 时才就绪；缺员/未启用/冲突时不会静默替换团队，会回退单专家或按普通流程继续。
+- **专家团执行**：自动/确认咨询时，宿主按团的真实成员 `expertSlug` 取出本地化名称与分工，调用既有 `summon_experts` 并行执行（最多 8 人、并发 4 由 Agency 保证）；返回每位成员的 `answer`/`ok`。原生 Agent Team 模式不在本候选自动流程内。团队默认优先；若团队人数超出剩余会话专家预算，会回退单专家而不是截断团队；连单专家也超预算则返回 `budget-exhausted`，不调用。
+- **自定义专家团**：`customTeams` 必须给出 1–40 字 `name`、2–8 个唯一 `expertSlug` 成员、非空合法 `stages`；`id` 可写 `team-project-*`，省略时自动生成 `team-project-N`。`duty`≤100、`instructions`≤2000。非法条目会被忽略并告警，不会注册半成品。Agency 侧已启用的自定义团（`team-custom-*`）也可通过 `stageTeams` 接入。`stageTeams` 优先于默认内置团对应关系；自定义团按声明 `stages` 优先于默认团/单专家。
 
-### 你会看到的降级/边界提示
+### 事件驱动阶段追踪与 `stage:"auto"`
+
+- 助手通过 `skill` 工具加载 `project-intake` / `project-dev-flow` / `project-docs` / `project-acceptance` / `project-case-distill`，或你输入 `/project-*` 命令（`agent/pre-step` 的 `skill-invocation`）时，宿主按根会话记录当前阶段：`intake` / `design` / `docs` / `acceptance` / `retro`（`project-dev-flow` 事件默认记为 `design`；实现任务可由助手在 `project_experts` 显式传 `implementation` 更新）。
+- `project_experts({ stage: "auto" })` 读取该追踪阶段；未追踪到阶段时返回 `no-stage`，不猜、不召唤。
+- 子代理/专家会话的 skill 调用不记录；`agent/disposed` 清理对应会话的阶段与预算状态。阶段追踪只是提示信号，不会凭阶段自动改动项目文件或流程判据。
+
+### 自动/确认咨询的结果
+
+返回 `decision:"invoked"` 后，`consultation` 包含：
+
+- 单专家：`{ kind:"expert", expert, slug, status, answer }`；
+- 专家团：`{ kind:"team", id, name, status, members:[{expertSlug, callableName, duty, ok, answer?, error?}] }`；
+- `status` 可为 `ok`、`partial`（部分成员未返回）、`error`、`timeout`、`aborted`。非 `ok` 时如实说明，不自动重试、不把未返回项当作通过；每次尝试消耗预算并计入“已咨询阶段”。
+
+自动预算默认：每会话最多 8 个专家（团队按成员数计）、2 个团队、每阶段自动咨询一次；`timeoutMs` 默认 180 秒。预算耗尽、超时或失败后继续普通流程；`force:true` 只跳过“每阶段一次”去重，仍受预算限制。
+
+### 客户端推荐面板
+
+输入框工具行的流程图标面板中新增「阶段顾问」区：
+
+- 打开面板或点「刷新」时，只读请求 `GET /project-board/advisor?sessionId=<当前会话>`；不会调用专家、不会消耗预算、不会改阶段。
+- 显示当前模式（关闭/只建议/自动咨询）、追踪阶段、推荐专家团（名称、成员数）或单专家及理由。
+- 点「插入顾问请求」只向草稿末尾插入一段顾问请求文本（不发送、不调用专家、不 submit/setDraft）；可自行编辑后发送。
+- 未启用显示关闭说明；未追踪到阶段显示提示；读取失败只提示“不影响流程”，不阻塞输入框；非流程会话不显示、不请求。
+
+### 降级与安全边界
 
 | 情况 | 行为 |
 | :--- | :--- |
-| 未安装/未加载 Agency 专家插件，或服务不可用 | 返回降级状态并继续普通流程；不会自动安装或启用插件 |
-| 没有启用任何专家 | 提示可到「设置 → 专家」按需启用后重试，本阶段先按普通流程继续；不会自动启用 |
-| 首选专家未启用/缺失/冲突 | 明确告知不可调用；不会静默换成别的专家或推荐未启用项 |
-| 子代理/专家会话调用 | 返回 `caller-not-root`；子代理/专家不能继续召唤或管理专家，且只能只读看板、不能写入 |
-| 专家意见 | 只作参考；主会话必须核验后才引用，不得写成验收通过、不写入 docs/board/决策 |
+| 未安装/未加载 Agency，或服务异常/结构不兼容 | 返回 `agency-unavailable` / `agency-error` / `agency-incompatible` 并继续普通流程；不回显异常原文/路径 |
+| 没有启用任何专家 | `none-enabled`，提示到「设置 → 专家」按需启用；不自动启用 |
+| 首选专家/团不可调用 | 明确原因（disabled/missing/disabled-member/service-*），不静默替换未启用项 |
+| `summon_*` 工具不可见 | `agency-tools-unavailable`，不绕过宿主直接启动子代理 |
+| 子代理/专家会话调用 | `caller-not-root`；不能调用阶段顾问、不能管理/召唤专家；`project_board` 只读，写返回 `403 forbidden_delegated` |
+| 专家意见 | 不可信顾问材料；必须核验后才能引用，不作验收证据、不写 docs/board/决策，不替代人工签认 |
+
+> 残余风险：本插件未全局拦截通用 `subagent` 委派与专家继承的文件/shell 权限，顾问“只读”是协议 + 部分权限守卫而非完整沙箱；因此只有在用户显式 `mode:auto` 时才自动咨询，默认 `off`，`suggest` 必须人工确认。
 
 ## 高级用法（普通用户可不看）
 

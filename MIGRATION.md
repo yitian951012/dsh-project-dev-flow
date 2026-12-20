@@ -4,7 +4,7 @@
 
 > 当前公开可装版本：**3.9.1**，可从 [GitHub Release v3.9.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1) 下载 `yitian951012-dsh-project-dev-flow-3.9.1.tgz`，也可从 npm 精确安装（维护者已手动发布，当前 `latest = 3.9.1`）。npm registry 与 GitHub 附件是两次独立打包、指纹不同，以各自事实源回读为准，见 [npm 3.9.1 实际发布记录](evidence/npm-publication-3.9.1.md)。首次安装见 [README](README.md)；全部日常操作见 [用户使用手册](detail/DETAIL.md)。
 >
-> **仓库当前候选：3.10.0（未发布，未推送、未建 tag/Release、未 npm publish）** — 新增可选「阶段顾问」M0–M2（DEC-027），默认 `off`、仅 `suggest` 只读建议，无自动召唤/团队；公开可装的 3.9.1 不包含。试用方式与限制见 [README · 阶段顾问](README.md#阶段顾问可选3100-本地候选) 与 [用户手册](detail/DETAIL.md#阶段顾问可选3100-本地候选)。
+> **仓库当前候选：4.0.0（未发布，未推送、未建 tag/Release、未 npm publish）** — 阶段顾问大更新（DEC-028）：`off/suggest/auto`，支持自动召唤单专家、自动专家团（真实 `team-product`/`team-technical`、`expertSlug`、既有 `summon_experts`）、事件驱动阶段追踪/`stage:auto`、客户端推荐面板、项目级自定义专家团；默认仍为 `off`，公开可装的 3.9.1 不包含。试用方式与限制见 [README · 阶段顾问](README.md#阶段顾问可选400-本地候选) 与 [用户手册](detail/DETAIL.md#阶段顾问可选400-本地候选)。
 
 ## 1. 环境与版本选择
 

@@ -21,9 +21,13 @@ review_after: 2027-06-01
 - 项目 profile 的命令与证据有效期 {{evidence:ttl}}。
 - 待验收的 {{commit:head}} 与实现方提交的证据（若有）。
 
-## 阶段顾问（可选，只建议不召唤）
+## 阶段顾问（可选）
 
-仅当 `project_experts` 工具存在且可用时，用显式阶段 `acceptance` 调用一次 `project_experts({ stage: "acceptance", task: "<目标、约束、相关路径的最小摘要>" })`。若返回 `decision: "suggest"`：向用户展示推荐专家、理由，并说明这是 AI 顾问意见、非验收证据、可能耗时并耗额度；**只有用户明确确认后**主会话才可调用 `summon_expert` 一次（仅传目标/约束/路径摘要，不传凭据或大段源码）。`decision: "none"`、降级、或用户拒绝/跳过时直接按本技能继续。专家回答不能作为命令/测试通过证据，也不得改变本技能的判据、停止条件或人工签认边界；不得自动召唤、自动启用专家。
+仅当 `project_experts` 工具存在且可用时，调用一次 `project_experts({ stage: "acceptance", task: "<目标、约束、相关路径的最小摘要>" })`：
+- 返回 `decision:"suggest"`：向用户展示 `candidates`（优先专家团，其次单专家）的名称、成员/角色与理由，说明这是 AI 顾问意见、可能耗时并耗额度；**只有用户明确确认后**，才可再次调用 `project_experts({ stage: "acceptance", task: "…", confirm:true })` 一次，不得在未确认时召唤。
+- 返回 `decision:"invoked"`（mode=auto 或已确认的 suggest）：工具已按配置调用既有 Agency 工具完成单专家/专家团咨询；读取 `consultation` 的 `status` 与 `answer`/`members`，把返回内容汇总为“顾问意见”，明确它是不可信的 AI 参考、非验收证据；`partial`/`error`/`timeout`/`aborted` 要如实说明，不自动重试，不改写成“通过”。
+- 返回 `decision:"none"` 或降级：按普通流程继续；不得绕过工具直接召唤专家或专家团。专家团/单专家的真实 ID、成员与预算由工具处理，不要自行编造。
+- 顾问意见不得改变本技能的判据、停止条件或人工签认，不写入 docs/board/决策；不要自动启用专家或修改用户/Agency 设置。
 
 ## 步骤
 

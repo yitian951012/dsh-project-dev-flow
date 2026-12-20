@@ -4,7 +4,7 @@
 
 它是流程助手：**帮你把下一步做清楚、把结论落到证据上，不替你做决定，不代替测试/CI，也不会擅自改写项目文档。**
 
-> **仓库当前候选：3.10.0（未发布）** — 新增可选的「阶段顾问」（只读专家建议，默认关闭，需显式启用）；公开可装的 `3.9.1` 不含此能力。详见下方[阶段顾问](#阶段顾问可选3100-本地候选)。
+> **仓库当前候选：4.0.0（未发布）** — 阶段顾问大更新：自动召唤、自动专家团、事件驱动阶段追踪/`stage:auto`、客户端推荐面板、自定义专家团（默认仍为 `off`，需显式配置）；公开可装的 `3.9.1` 不含这些能力。详见下方[阶段顾问](#阶段顾问可选400-本地候选)。
 
 ## 我该装哪个版本？
 
@@ -60,26 +60,41 @@
 
 更完整的看板阅读、备注、同步、解绑与排障见 [用户使用手册 · 项目看板](detail/DETAIL.md#项目看板从绑定到日常使用)。
 
-## 阶段顾问（可选，3.10.0 本地候选）
+## 阶段顾问（可选，4.0.0 本地候选）
 
-> 仅本仓库 `3.10.0` 候选包含；尚未发布到 GitHub Release/npm，公开安装的 `3.9.1` 没有此功能。
+> 仅本仓库 `4.0.0` 候选包含；尚未发布到 GitHub Release/npm，公开安装的 `3.9.1` 没有此功能。
 
-在阶段开始时，流程技能可以只读询问 **阶段顾问**（`project_experts`）：“这个阶段适合请哪位已启用的专家看一眼？”它只给建议，不会自动召唤专家、不会写看板或项目文档、不会改你的专家设置。
+在阶段开始时，流程技能可以只读询问 **阶段顾问**（`project_experts`）：“这个阶段适合请哪位专家/哪个专家团看一眼？”它支持只建议、人工确认后咨询、以及显式开启后的自动咨询；不会写看板或项目文档、不会改你的专家设置。
 
-- **可选依赖**：第三方插件 `@michengai/dsh-agency-agents@1.6.0` 已安装；没有安装、服务不可用或没有启用任何专家时，自动降级并继续普通流程，不会自动安装/启用。
-- **默认关闭**：在 profile 的插件配置里给 `project-dev-flow-board` 的 `config` 增加以下项后才可用（保留你已有的 `projects` 配置）：
+- **可选依赖**：第三方插件 `@michengai/dsh-agency-agents@1.6.0` 已安装；没有安装、服务不可用或没有启用任何专家时自动降级并继续普通流程，不会自动安装/启用。
+- **默认关闭**：在 profile 的插件配置里给 `project-dev-flow-board` 的 `config` 增加 `expertAdvisor` 后才可用（保留已有 `projects`）：
 
   ```yaml
   - id: project-dev-flow-board
     name: '@yitian951012/dsh-project-dev-flow'
     config:
       expertAdvisor:
-        mode: suggest   # 默认 off；auto 本版未开放，按 off 处理
+        mode: suggest        # 默认 off；可选 suggest | auto
+        includeTeams: true   # 默认 true；阶段入口可推荐/自动使用团队
+        maxExpertsPerSession: 8   # 按实际专家人数计（团队按成员数）
+        maxTeamsPerSession: 2
+        timeoutMs: 180000
+        # customTeams:       # 可选：项目级自定义专家团（见用户手册）
+        #   - id: team-project-release
+        #     name: 发布评审团
+        #     stages: [acceptance]
+        #     members:
+        #       - { expertSlug: testing-reality-checker, duty: 验收缺口 }
+        #       - { expertSlug: engineering-code-reviewer, duty: 代码审查 }
   ```
 
-  生效后新开流程会话；未配置时行为和旧版一致。详细步骤见 [用户使用手册](detail/DETAIL.md#阶段顾问可选3100-本地候选)。
-- **只建议、人工确认后才可咨询**：工具只返回至多一位已启用专家及理由（例如需求受理 → 产品经理（PM）、设计定型 → 软件架构师、验收找缺口 → 现实检验者）。助手必须说明这是 AI 顾问意见、可能耗时并耗额度，并询问你是否愿意咨询；只有你明确确认后，主会话才可调用既有 `summon_expert` 一次。实现阶段不默认推荐专家，只在任务摘要命中明确领域时建议一位。
-- **不自动、不组队、不改证据边界**：本版不含自动召唤、自动专家团、自动阶段识别或界面推荐面板；专家回答是非权威顾问材料，不能替代命令/测试/CI/证据或人工签认，也不会被写入看板/决策。子代理/专家会话不能调用阶段顾问或继续召唤专家，也不能写看板。
+  默认 `off` 不注册工具、不改变旧行为。修改配置后新开会话/重载插件。
+- **`suggest` 模式**：只返回推荐与理由。助手先展示候选并询问；**只有你明确确认后**，才由主会话再次调用 `project_experts` 并传 `confirm:true`，宿主执行一次单专家/专家团咨询。未确认时不会调用专家。
+- **`auto` 模式**：进入显式阶段时，助手调用 `project_experts` 后由宿主自动执行咨询——优先使用已启用且就绪的专家团（如需求受理→`team-product` 产品方案评审团；设计定型/验收→`team-technical` 技术方案评审团），否则回退单专家。同会话每阶段默认只自动咨询一次（用户明确要求可用 `force:true` 再咨询一次），受会话专家/团预算与超时限制；预算耗尽、超时、失败不自动重试，按普通流程继续。
+- **阶段追踪与 `stage:"auto"`**：宿主根据事件更新根会话当前阶段——模型通过 `skill` 工具加载技能，或你输入 `/project-*` 显式阶段命令（`agent/pre-step` 注入）都会被记录：`project-intake→intake`、`project-dev-flow→design`、`project-docs→docs`、`project-acceptance→acceptance`、`project-case-distill→retro`。`project_experts({stage:"auto"})` 读取该阶段；未检测到时不猜阶段、不召唤；子代理/专家调用不记录。
+- **客户端推荐面板**：输入框流程图标面板新增「阶段顾问」区，打开时只读请求 `GET /project-board/advisor?sessionId=…`，展示当前模式、追踪阶段、推荐的专家团/单专家与理由；点「插入顾问请求」只把请求放进草稿，不发送、不直接召唤。不会展示或回传完整名册、凭据或专家回答。
+- **自定义专家团**：`expertAdvisor.customTeams` 用真实成员字段 `expertSlug` 定义 2–8 位唯一成员（可带 `duty`/`instructions`）、`stages`、`name`/`description`/`goal`/`deliveryRequirements` 等；ID 使用 `team-project-*`。禁用/缺员/冲突的团不会执行，不会静默替换。`stageTeams` 可把某个阶段覆盖到指定团（支持 Agency 已启用的自定义团 `team-custom-*`）。非法条目会被忽略并告警，不会修改 Agency 设置。
+- **边界**：专家/团队回答是不可信的 AI 顾问材料，不能替代命令/测试/CI/证据或人工签认，也不会被写入看板/决策。子代理/专家会话调用阶段顾问得 `caller-not-root`，不能管理/召唤专家，也不能写看板。专家子代理继承的通用文件/shell 权限未被本插件全局拦截；这是受控增强而非完整沙箱。完整说明见 [用户使用手册](detail/DETAIL.md#阶段顾问可选400-本地候选)。
 
 ## 三个界面入口怎么选
 
