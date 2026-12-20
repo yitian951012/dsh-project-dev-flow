@@ -37,7 +37,14 @@
   - Rounds 1–3：`cua.getCapabilities()` 返回 `sessionLocked: true`、`permissions.accessibility: false / screenRecording: false`，`listApps()` 抛出 `SESSION_LOCKED`；按技能要求停止 UI 操作，属于环境锁定不是产品失败。
   - Round 4 解锁窗口内：`sessionLocked:false`、权限可用；在真实运行中的 DSH 桌面点击输入框工具行流程图标，**新版客户端面板确实渲染出「阶段顾问」新区块**，但当时显示「无法读取阶段顾问状态（不影响流程）」错误态（截图：[ui-01-advisor-panel-offline-error.webp](live-4.0.0-dsh-0.3.0-rc.4/ui-01-advisor-panel-offline-error.webp)）。没有发送任何消息、没有调用专家、没有改动用户配置。
   - 同机 HTTP 只读探测运行中的桌面服务：`GET /project-board/advisor` → **404**，而 `GET /project-board/health` → **401**（旧路由存在、需鉴权）。说明当时 DSH 桌面进程里的 **host 插件仍是旧版预 4.0 代码**（没有 advisor 路由），而客户端 bundle 已显示新版；需要重载/重启 host 插件后，面板的只读 GET 才能返回数据。随后再次点击/截图返回 `SESSION_LOCKED`，已停止 UI 操作。
-  - 结论：**4.0.0 真实桌面端到端验证未完成**；此次真实观察发现 host 插件未随文件更新重载的环境事实，不能把这个错误态当作功能通过。需在解锁桌面后重载 host 插件（或重启桌面应用）再验证 advisor 面板数据展示、插入草稿不发送与（若配置）suggest/auto 流程。历史 3.9.1 真机证据只适用于 3.9.1。
+  - Round 4 当时的结论是 host 未重载、端到端验证未完成；该错误态不当作功能通过。历史 3.9.1 真机证据只适用于 3.9.1。
+- **Round 6 复测（DSH 桌面重启/重载 host 后，成功部分 GUI 验收）**：
+  - 新 DSH 桌面进程于 17:07 启动，GUI URL 更新为 `http://127.0.0.1:64605`，仓库仍为 HEAD `33d4676`（4.0.0 本地候选）。
+  - `cua.getCapabilities()`：`sessionLocked:false`，`accessibility:true`、`screenRecording:true`。
+  - 对运行中桌面服务探测：`GET /project-board/advisor` → **401**、`GET /project-board/health` → **401**，说明新 host 已加载 4.0.0 的 advisor 路由并与其他受保护路由一样要求鉴权。
+  - Computer Use 在真实 DSH 桌面点击输入框工具行的流程图标：4.0 客户端流程面板正常打开，出现「阶段顾问」区块，显示默认关闭文案「未启用（默认 off）；可在插件配置设置 expertAdvisor.mode 为 suggest 或 auto」，**不再显示读取失败错误**；这证明客户端经鉴权 GET `/project-board/advisor` 成功取得 mode=off 响应并完成渲染。截图：[ui-02-advisor-panel-default-off.webp](live-4.0.0-dsh-0.3.0-rc.4/ui-02-advisor-panel-default-off.webp)。
+  - 随后再次点击流程图标关闭面板，恢复原会话视图；全程未发送消息、未调用专家、未改动用户/Agency 配置或文件。
+  - **验收范围边界**：真实桌面 GUI 已验证“新版客户端+重载后 host 路由+默认 off 面板渲染与关闭”这一端到端只读状态；用户桌面 profile 仍为默认 `mode:off`，因此**未在真实桌面中启用 suggest/auto 去实测候选列表、插入顾问请求草稿、自动召唤/自动团队**。这些交互与执行路径由自动化单测（advisor 22 条 + composer 3 条）+ 真实 rc.4 CLI 配置组合探针（mode=auto/customTeams/stageTeams dump-config 通过）覆盖；真实模型咨询的质量/成本/延迟仍未测量，不宣称实测通过。
 
 ## 4. 验证记录
 

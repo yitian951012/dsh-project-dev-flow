@@ -11,7 +11,7 @@
     "node": "24.22.3",
     "evidence": "evidence/compat-4.0.0-dsh-0.3.0-rc.4.json",
     "historicalLiveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md",
-    "scope": "4.0.0：自动化单测 379/379（含 auto/auto 专家团/suggest confirm/事件阶段追踪/stage:auto/自定义专家团/HTTP 只读预览/客户端推荐面板/预算超时失败守卫）+ 真实已安装 Agency 1.6.0 目录与团队字段静态核对 + 隔离 rc.4 profile 烟测 12 项；真实模型会话自动召唤质量/成本未验证；Computer Use 探测返回 sessionLocked:true，4.0.0 真机 GUI 未取得证据，详见 compat 证据"
+    "scope": "4.0.0：自动化单测 379/379（含 auto/auto 专家团/suggest confirm/事件阶段追踪/stage:auto/自定义专家团/HTTP 只读预览/客户端推荐面板/预算超时失败守卫）+ 真实已安装 Agency 1.6.0 目录与团队字段静态核对 + 隔离 rc.4 profile 烟测 12 项 + 真实 rc.4 CLI 组合探针 + Round 6 Computer Use（DSH 重启后 /project-board/advisor=401 路由存在，真实桌面流程面板显示阶段顾问默认关闭文案无错误态，已恢复会话视图）；真实桌面未切换 mode=suggest/auto，故未实测候选列表/插入草稿/自动召唤/自动团队 GUI，真实模型质量/延迟/成本未验证，详见 compat 证据"
   },
   "verificationScope": {
     "verified": [
@@ -24,7 +24,7 @@
     "notVerified": [
       "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
       "真实模型会话中的自动召唤质量/触发准确率/成本/延迟与技能自动路由成功率；工具 token 实测",
-      "4.0.0 在真实桌面/真实模型中的端到端验收：Round 4 解锁后仅取得部分 GUI 观察——新版客户端流程面板渲染出阶段顾问区块，但运行中的 DSH host 插件仍是旧版（GET /project-board/advisor=404、/project-board/health=401），面板显示读取失败错误态；随后桌面再次锁定 SESSION_LOCKED。未完成 host 重载后的真实端到端面板/插入/auto 验证，真实模型会话中的自动召唤/自动团队质量、成本未测量（详见 evidence/compat-4.0.0-dsh-0.3.0-rc.4.md）",
+      "4.0.0 的真实 GUI 仅验证到默认 off 只读状态（Round 6 host 重启后：/project-board/advisor=401 路由存在，真实桌面流程面板显示阶段顾问默认关闭文案、无错误态，已关闭恢复；截图见 evidence/live-4.0.0-dsh-0.3.0-rc.4/ui-02-advisor-panel-default-off.webp）；用户桌面 profile 未切换 mode，未在真实桌面实测 suggest/auto 候选列表/插入草稿/自动召唤/自动团队；真实模型会话中的自动召唤与专家团质量、延迟、成本未测量。Round 4 host 未重载时的面板读取失败截图保留为历史观察（host 重启后已不再复现）",
       "专家继承的通用文件/shell 权限与 generic subagent 委派未被全局拦截；顾问只读为协议+部分守卫，非完整沙箱；因此不自动绕过用户确认策略（auto 仅在显式配置 mode=auto 时启用）",
       "自动召唤/专家团不直接调用 Agency 原生 team engine，而使用既有 summon_experts 按真实团成员并行执行；原生 Agent Team 模式下的团队行为尚未验证"
     ]
