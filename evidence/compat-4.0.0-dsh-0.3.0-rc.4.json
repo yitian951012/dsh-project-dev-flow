@@ -44,7 +44,8 @@
       "advisor+composer tests run 5 times consecutively: 0 failures",
       "isolated profile smoke on disposable copy + isolated DSH_HOME + real rc.4 CLI: exit 0, 12 assertions passed; copy cleaned",
       "real rc.4 CLI composition probe in disposable DSH_HOME: dsh plugin add local 4.0.0 + @michengai/dsh-agency-agents@1.6.0 exit 0; profile patch expertAdvisor mode=auto/includeTeams=true/maxExpertsPerSession=4/maxTeamsPerSession=1/timeoutMs=5000/stageTeams.acceptance=team-technical/customTeams[id=team-project-release,members expertSlug...] dump-config exit 0 and echoed composed config; temp home cleaned. This validates config/profile composition only, not tool execution or GUI."
-    ]
+    ],
+    "realVerificationAttempt": "2026-12-20 17:29-17:50: backed up desktop cordis.patch.yml (SHA256 81B99CBE...), temporarily added expertAdvisor mode=suggest/includeTeams=true/maxExpertsPerSession=4/maxTeamsPerSession=1/timeoutMs=120000; DSH hot-reload surfaced 4.0 project_experts guidance, but cua.getCapabilities() returned sessionLocked:true before any new test session could be created or GUI observed; profile restored byte-identical (advisorConfig null; retirement guidance observed). Headless temp profile 'advisorlive' copied desktop llm-pi-ai/agent-default-model rows and ran dsh --json; failed before any model/tool call with MISSING_CREDENTIAL for route tokenrouter (TOKENROUTER_API_KEY not resolved for that profile); temp profile removed, desktop profile hash unchanged. No real model auto/suggest call or live candidate panel was obtained; verify baseline rerun exit 0 (379/379, 2/2, pack 213)."
   },
   "publication": { "current": { "version": "4.0.0", "published": false, "tag": null, "githubRelease": null, "npmPublishExecutedByAgent": false }, "previousPublic": "3.9.1" }
 }

@@ -45,6 +45,11 @@
   - Computer Use 在真实 DSH 桌面点击输入框工具行的流程图标：4.0 客户端流程面板正常打开，出现「阶段顾问」区块，显示默认关闭文案「未启用（默认 off）；可在插件配置设置 expertAdvisor.mode 为 suggest 或 auto」，**不再显示读取失败错误**；这证明客户端经鉴权 GET `/project-board/advisor` 成功取得 mode=off 响应并完成渲染。截图：[ui-02-advisor-panel-default-off.webp](live-4.0.0-dsh-0.3.0-rc.4/ui-02-advisor-panel-default-off.webp)。
   - 随后再次点击流程图标关闭面板，恢复原会话视图；全程未发送消息、未调用专家、未改动用户/Agency 配置或文件。
   - **验收范围边界**：真实桌面 GUI 已验证“新版客户端+重载后 host 路由+默认 off 面板渲染与关闭”这一端到端只读状态；用户桌面 profile 仍为默认 `mode:off`，因此**未在真实桌面中启用 suggest/auto 去实测候选列表、插入顾问请求草稿、自动召唤/自动团队**。这些交互与执行路径由自动化单测（advisor 22 条 + composer 3 条）+ 真实 rc.4 CLI 配置组合探针（mode=auto/customTeams/stageTeams dump-config 通过）覆盖；真实模型咨询的质量/成本/延迟仍未测量，不宣称实测通过。
+- **后续真实验证尝试（2026-12-20 17:29–17:50，被桌面锁定与凭据隔离阻塞，未取得新通过证据）**：
+  - 计划：备份桌面 profile → 临时设 `suggest`（includeTeams/budgets/timeout）→ 用真实模型会话走 `/project-intake` 验证 suggest 候选/确认、客户端面板数据与插入草稿；再设 `auto` 验证真实自动单专家/自动产品团；最后恢复 profile。
+  - 实际：先备份 `desktop/cordis.patch.yml`（SHA-256 `81B99CBE…`），写入 `expertAdvisor.mode=suggest`；DSH 热重载出现 4.0 guidance 注入，但随即 `cua.getCapabilities()` 返回 `sessionLocked:true`，无法创建/操作测试会话或取得候选面板/自动召唤 GUI 证据；已立即恢复 profile 并核对 SHA-256 一致（`advisor-config` 为 null，配置已还原；退场 guidance 也回读为失效）。
+  - 尝试用真实 headless 临时 profile 复用桌面模型设置做无 GUI 真实工具调用：复制 `llm-pi-ai`/`agent-default-model` 配置（无内联凭据打印），`dsh --profile advisorlive --json` 在模型启动前因 `MISSING_CREDENTIAL`（provider route `tokenrouter` 的 `TOKENROUTER_API_KEY` 未对该 profile 解析）退出；未发生工具调用，不计为通过；临时 profile `advisorlive` 已删除，桌面 profile 哈希复验未变。
+  - 自动化基线复跑：`node scripts/verify.mjs --json` exit 0，379/379 tests，源集成 2/2，pack 213 files。真实模型/桌面 suggest/auto 的全部 E2E 仍待桌面解锁后完成。
 
 ## 4. 验证记录
 
