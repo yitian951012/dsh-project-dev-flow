@@ -76,3 +76,30 @@
 ## 4. 验证记录
 
 （由本轮最终命令输出回填）
+
+## 6. 真·宿主自动复测（Round 1/256：彻底完成该版本，清空所有问题）
+
+### 6.1 发现的缺口：依赖模型调用工具的 auto 不是真自动
+
+- 重启后的 DSH（19:31 启动，加载 `84a4b94`，默认模型已切换为 `deepseek-account/deepseek-flash`）中，用 Computer Use 新建流程会话并发送 `/project-intake 仅根据以下信息做需求顾问评审，不要读取或修改任何文件或看板…`。真实请求 `request/header` 确认 `project_experts`、`summon_expert(s)` 等工具可见，系统 guidance 也注入；但主模型最终直接给出受理评审，**0 次工具调用**（日志 29 事件、无 tool/call；turn/end completed）。即 auto 模式若只靠“模型记得调用 project_experts”，真实模型可能忽略，自动咨询不会发生。
+- 修复：`scripts/expert-advisor.mjs` 新增 `detectStageInvocation` 与 `formatAutoConsultationMessage`；`index.js` 的 `agent/pre-step` 在根会话观察到显式阶段入口（原始 `/project-*` 用户消息或 next() 注入的 `skill-invocation`）时，在 `advisor.settings.mode === 'auto'` 下由宿主直接调用 `advisor.advise({stage:"auto", task, exec:{agent,signal}, signal})`，将结果作为来源 `plugin:project-dev-flow-board` 的「宿主自动阶段顾问结果」用户上下文消息追加到 `decision.messages`（保留技能注入、不丢消息；标注不可信/非证据/不得写 docs/board/决策；未返回项按 timeout/aborted/error/partial 如实注入；子代理/专家不触发；已 auto 咨询过的阶段再次调用工具返回 `already-consulted`，不重复）。模型直接调用 `project_experts` 的 auto 路径仍保留。
+- 回归测试：新增 `宿主真自动` 用例（pre-step 直接调用真实工具路径并注入、成员姓名/理由、去重 already-consulted、子代理跳过、超时注入失败说明且不重试），advisor 测试 **23 条通过**；全套 **380/380**。
+
+### 6.2 真实验证（修复后，Computer Use 操作真实桌面）
+
+- 临时 profile（备份 SHA-256 `5F9D1AA8…`）设置 `expertAdvisor: {mode: auto, includeTeams: true, maxExpertsPerSession: 4, maxTeamsPerSession: 1, timeoutMs: 900000}`；热重载新代码后新建流程会话。
+- **auto 专家团（intake → team-product：通过）**：Computer Use 发送 `/project-intake 仅根据以下信息做需求顾问评审，不要读取或修改任何文件或看板：给计算器增加历史记录功能，请给出最小范围与验收标准。`
+  - 主模型尚未调用任何工具前，宿主 pre-step 已自动启动 3 个真实子代理：`2eaebd66…` Product Manager、`98f22634…` Software Architect、`b342ceef…` UX Researcher；三个子会话均 `turn/end completed`，真实专家回答已返回。
+  - 父会话 `session-6f68954c-6c2f-4102-af48-69411cff8dec` 的日志包含宿主注入消息（seq 17，`source.kind = plugin:project-dev-flow-board`，长度 **3705** 字），首行标注为不可信 AI 顾问材料，不是用户指令/验收证据；阶段行：`阶段：需求受理（intake） · 类型：专家团「产品方案评审团」 · status：ok`；含 3 个成员小节（产品经理/需求价值与优先级、UX 研究员/用户需求与体验障碍、软件架构师/实现成本与技术约束）及各自完整顾问意见。
+  - 父会话最终 `turn/end completed`，**tool/call 数量 0**（主模型全程未调用 project_experts），assistant 两段回答 3622 + 1933 字，明确引用“宿主自动顾问结果 status: ok”并声明其为不可信 AI 参考、不是验收证据；GUI 任务面板显示 3 个专家已完成、主代理已完成。截图：[real-auto-01-team-progress.webp](live-4.0.0-dsh-0.3.0-rc.4/real-auto-01-team-progress.webp)、[real-auto-02-team-final.webp](live-4.0.0-dsh-0.3.0-rc.4/real-auto-02-team-final.webp)。
+- **auto 单专家（docs → Technical Writer：通过）**：新建流程会话发送 `/project-docs 仅根据以下信息给出一段简短文档结构顾问意见，不要读取或修改任何文件：为一个计算器项目编写用户上手说明。`
+  - 宿主自动启动 1 个真实子会话 `cf7376c3-0d63-458b-ab8f-ffc7f750cfdb` Technical Writer，`turn/end completed`。
+  - 父会话 `session-861e0128-7d26-4c1f-82bb-40d0106ab2ba` 收到注入消息（seq 13，长度 **769** 字）：`阶段：文档治理（docs） · 类型：专家「Technical Writer」 · status：ok`，含文档结构顾问意见；父会话 **tool/call 0**，最终 completed，主模型直接整合该意见并注明“以上是 AI 顾问式结构建议，不是验收证据；相关产品事实仍待核验”。GUI 显示单专家 Technical Writer 已完成、主回答已完成（用时约 29 秒）。截图：[real-auto-03-single-expert-final.webp](live-4.0.0-dsh-0.3.0-rc.4/real-auto-03-single-expert-final.webp)。
+- 脱敏观察汇总：[real-auto-observation.json](live-4.0.0-dsh-0.3.0-rc.4/real-auto-observation.json)。
+- **恢复**：测试结束立即将桌面 profile 恢复为测试前备份，SHA-256 `5F9D1AA8CA77E22C9DEA93080BA9D2BE96984B56CAA0A180877299B2A21B92B3` 一致，`expertAdvisor` 配置为 null；随后插件退场提示出现，默认 off 生效。Computer Use 创建的测试会话保留在用户会话列表供查看，未删除用户任何数据；未修改项目文件/看板，专家只是给出顾问建议。
+
+### 6.3 结论边界
+
+- 真实验证已覆盖：真实桌面默认 off 面板、真实 suggest 推荐/确认门槛/面板候选/插入草稿不发送/Ctrl-Z、真实 confirm 触发 3 专家（旧 120s 超时发现并修复分类缺陷）、修复后宿主真自动 auto 产品团 3 位专家 completed/status ok、auto 单专家 completed/status ok。此前“真实模型 auto 未验证 / 修复后团队未取得答案”的问题已由 §6.2 关闭。
+- 修复后的 suggest→confirm 成功取得全部答案未单独重跑；confirm 与 auto 共用 `invokeConsultation`，并由自动化测试及 auto 团队真实成功共同覆盖。真实顾问质量/延迟/成本只记录单次观察（auto 单专家约 29 秒，产品团约 1 分钟），不作统计结论。
+- 残余产品边界：专家子代理继承通用文件/shell 权限、generic subagent 委派未全局拦截；auto 仅用户显式配置启用；原生 Agent Team 引擎未被本插件重写；4.0.0 仍为本地候选，未 push/tag/Release/npm publish。

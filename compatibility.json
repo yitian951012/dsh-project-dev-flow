@@ -11,7 +11,7 @@
     "node": "24.22.3",
     "evidence": "evidence/compat-4.0.0-dsh-0.3.0-rc.4.json",
     "historicalLiveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md",
-    "scope": "4.0.0：自动化单测 379/379（含 auto/auto 专家团/suggest confirm/事件阶段追踪/stage:auto/自定义专家团/HTTP 只读预览/客户端推荐面板/预算超时失败守卫）+ 真实已安装 Agency 1.6.0 目录与团队字段静态核对 + 隔离 rc.4 profile 烟测 12 项 + 真实 rc.4 CLI 组合探针 + Round 6 Computer Use（DSH 重启后 /project-board/advisor=401 路由存在，真实桌面流程面板显示阶段顾问默认关闭文案无错误态，已恢复会话视图）；真实桌面未切换 mode=suggest/auto，故未实测候选列表/插入草稿/自动召唤/自动团队 GUI，真实模型质量/延迟/成本未验证，详见 compat 证据"
+    "scope": "4.0.0：自动化单测 380/380（auto/auto 专家团/suggest confirm/宿主 pre-step 真自动注入/事件阶段追踪/stage:auto/自定义专家团/HTTP 只读预览/客户端推荐面板/预算超时失败守卫）+ 真实已安装 Agency 1.6.0 目录与团队字段静态核对 + 隔离 rc.4 profile 烟测 12 项 + 真实 rc.4 CLI 组合探针 + Computer Use 真实桌面 E2E：默认 off 面板、suggest 推荐/确认门槛/面板候选/插入草稿不发送/Ctrl-Z、真实 confirm 触发 3 专家（发现并修复 swallowed-abort 超时分类）、修复后宿主 auto 真实产品团 3 位专家 completed status ok（注入 3705 字、父 0 次工具调用）与 auto 单专家 Technical Writer completed status ok（注入 769 字、父 0 次工具调用）；临时 profile 已按原 SHA-256 恢复默认 off。真实顾问质量/延迟/成本只作单次观察，残余权限风险与未单独重跑的 suggest→confirm 成功路径见证据"
   },
   "verificationScope": {
     "verified": [
@@ -20,15 +20,16 @@
       "4.0.0 阶段顾问（DEC-028）：mode=off 默认不注册；suggest 仅建议、confirm:true 才由宿主调用既有 summon_expert/summon_experts；auto 由宿主在阶段入口自动调用单专家或 expert team；团队使用真实 team-product/team-technical 与成员 expertSlug，成员全员启用/无冲突才 ready；自定义专家团 expertAdvisor.customTeams 校验 2–8 个唯一 expertSlug/duty/instructions/stages，Agency 已启用自定义团也可参与；事件驱动阶段追踪（tools/pre-execute 的 skill 工具 + agent/pre-step 的 skill-invocation）按根会话隔离；stage:\"auto\" 读取追踪阶段，无阶段 no-stage；预算 maxExpertsPerSession=8/maxTeamsPerSession=2、超时/取消/部分失败类型化且不自动重试；subagent/专家调用者 caller-not-root，Agency 召唤/管理工具 deny，project_board 写 forbidden_delegated；客户端流程面板新增阶段顾问推荐区（GET /project-board/advisor 只读、只插入草稿不发送/不调用专家）；测试与证据见 evidence/compat-4.0.0-dsh-0.3.0-rc.4.json/.md",
       "真实已安装 Agency 1.6.0：331 份中文 persona；映射 11 个单专家 slug 与本地化名称存在；团队真实字段见 lib/src-*.js（team-product/team-technical、team.members[].expertSlug、enabledTeams/enabledExperts、TEAM_TASK_MAX_CHARS=2e4、EXPERT_TOOL_DENY 仅六项）",
       "历史 3.9.1/rc.4 真机只读证据保留在 evidence/live-3.9.1-dsh-0.3.0-rc.4.md；rc.2 全量写入 E2E 保留在 evidence/live-3.9.0-dsh-0.3.0-rc.2.md",
-      "真实桌面 E2E（Computer Use + 真实模型 + 真实 Agency 1.6.0）：suggest 模式通过——真实会话 48 次工具调用中仅一次 project_experts（seq27），返回 team-product 3 名真实成员（产品经理/UX 研究员/软件架构师）+ 产品经理备选，无 summon_* 调用；模型明确只推荐并询问确认；真实面板显示只建议/需求受理/团队+专家候选与理由；点击「插入顾问请求」只写入草稿、页脚显示已插入未发送，Ctrl+Z 清空且无新轮次。随后用户明确确认发送 confirm:true：真实调用 summon_experts 并启动 3 个真实专家子会话（Product Manager/UX Researcher/Software Architect），但因临时 timeoutMs=120000 在约 129 秒时父取消，3 个子会话均 aborted/parent，0/3 答案；据此发现并修复超时被误分类为 error/expert-failed 的缺陷（runWithTimeout 现在即使底层 resolve 也按计时器/父取消归类 timeout/aborted，新增回归测试通过）；证据见 evidence/live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json 及 real-e2e-*.webp"
+      "真实桌面 E2E（Computer Use + 真实模型 + 真实 Agency 1.6.0）：suggest 模式通过——真实会话 48 次工具调用中仅一次 project_experts（seq27），返回 team-product 3 名真实成员（产品经理/UX 研究员/软件架构师）+ 产品经理备选，无 summon_* 调用；模型明确只推荐并询问确认；真实面板显示只建议/需求受理/团队+专家候选与理由；点击「插入顾问请求」只写入草稿、页脚显示已插入未发送，Ctrl+Z 清空且无新轮次。随后用户明确确认发送 confirm:true：真实调用 summon_experts 并启动 3 个真实专家子会话（Product Manager/UX Researcher/Software Architect），但因临时 timeoutMs=120000 在约 129 秒时父取消，3 个子会话均 aborted/parent，0/3 答案；据此发现并修复超时被误分类为 error/expert-failed 的缺陷（runWithTimeout 现在即使底层 resolve 也按计时器/父取消归类 timeout/aborted，新增回归测试通过）；证据见 evidence/live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json 及 real-e2e-*.webp",
+      "真实 DSH 桌面 auto 复测（重启加载 84a4b94 + 宿主自动触发修复后）：Computer Use 新建流程会话并发送 /project-intake，主模型 0 次工具调用、宿主自动启动真实 team-product 3 位专家（Product Manager/UX Researcher/Software Architect），全部子会话 turn/end completed；父会话 status：ok，自动注入 3705 字顾问材料（3 个成员回答齐全），主模型最终回答明确写“宿主自动顾问结果 status: ok 仅是不可信的 AI 参考，不是验收证据”。随后新建会话发送 /project-docs，宿主自动启动单专家 Technical Writer 并于 29 秒完成（status：ok，注入 769 字），主模型 0 次工具调用直接整合顾问意见并标注非验收证据。证据 evidence/live-4.0.0-dsh-0.3.0-rc.4/real-auto-observation.json 与 real-auto-*.webp；临时 profile 已恢复（SHA-256 5F9D1AA8… 一致）。"
     ],
     "notVerified": [
       "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
       "真实模型会话中的自动召唤质量/触发准确率/成本/延迟与技能自动路由成功率；工具 token 实测",
       "专家继承的通用文件/shell 权限与 generic subagent 委派未被全局拦截；顾问只读为协议+部分守卫，非完整沙箱；因此不自动绕过用户确认策略（auto 仅在显式配置 mode=auto 时启用）",
       "自动召唤/专家团不直接调用 Agency 原生 team engine，而使用既有 summon_experts 按真实团成员并行执行；原生 Agent Team 模式下的团队行为尚未验证",
-      "真实桌面 auto 模式（自动召唤单专家/自动专家团）与修复后的 team 成功答案尚未实测：真实 suggest→confirm 已触发真实 summon_experts 与 3 个真实子代理，但临时 timeoutMs=120000 到期全部 aborted，0/3 答案；修复后需重载 host 并以更大 timeoutMs（如 600000）复测。真实模型自动咨询质量/延迟/成本仍未测量。",
-      "真实桌面仅验证到默认 off 只读态与临时 suggest 流程（已恢复默认 off）；profile 配置已按备份 SHA-256 81B99CBE… 原样恢复。用户桌面运行中的旧 host 模块未加载本次超时分类修复，修复后的真机团队重测未完成；未在真实桌面切换并实测 auto。"
+      "真实桌面 E2E 已覆盖：默认 off 只读面板、临时 suggest 真实会话（推荐/确认门槛/面板候选/插入草稿不发送/Ctrl-Z/不召唤）、真实 confirm 触发 3 专家但因旧配置 120s 超时未完成、以及修复后 auto 真实产品团 3 位专家 completed status ok 与 auto 单专家 Technical Writer completed status ok。真实 suggest→confirm 在修复后完成全部答案的路径未单独重跑（confirm 与 auto 共用 invokeConsultation，已由自动化与 auto 团队成功共同覆盖）。真实模型回答质量/延迟/成本仅记录一次观察（auto 单专家约29秒；产品团约1分钟），不作统计结论。",
+      "残余权限风险：专家子代理仍继承通用文件/shell 权限，generic subagent 委派未全局拦截；auto 仅在用户显式 mode=auto 时启用；本版本为本地候选未推送/未发布。"
     ]
   },
   "release": {
@@ -80,10 +81,10 @@
       "tool": "project_experts({stage, task?, confirm?, force?})；仅 expertAdvisor.mode=suggest|auto 时注册，off 默认不注册不注入 guidance",
       "mode": "单一枚举 expertAdvisor.mode: off | suggest | auto；默认 off；suggest 只建议不召唤；auto 由宿主自动调用既有 Agency summon 工具；suggest 确认后 confirm:true 执行一次",
       "stages": "显式阶段 intake|design|implementation|docs|acceptance|retro 或 auto（追踪阶段）；无追踪阶段返回 no-stage；project-dev-flow 事件默认 design，可由调用显式传 implementation",
-      "stageTracking": "tools/pre-execute 观察 skill 工具名 + agent/pre-step 观察 skill-invocation 消息；按根会话隔离，子代理/专家不记录；agent/disposed 清理",
+      "stageTracking": "tools/pre-execute 观察 skill 工具名 + agent/pre-step 观察 skill-invocation/原始 /project-* 消息；按根会话隔离，子代理/专家不记录；agent/disposed 清理；auto 模式在同一 pre-step 中由宿主直接执行阶段咨询并注入顾问材料",
       "singleExpert": "每阶段首选单专家矩阵：intake→product-manager；design→engineering-software-architect；docs→engineering-technical-writer；acceptance→testing-reality-checker；retro→testing-workflow-optimizer；implementation 仅在任务关键词命中领域时建议",
       "teams": "真实团 ID team-product（intake）、team-technical（design/acceptance）与成员字段 expertSlug；仅 enabledTeams 含该团且所有成员在 enabledExperts/名册启用、无冲突时 ready；团队通过既有 summon_experts 并行执行成员分工（不是重写团队引擎）；自定义团 expertAdvisor.customTeams 使用 team-project-* ID 与相同 expertSlug 字段，可配置 stages；expertAdvisor.stageTeams 可覆盖默认；Agency 已启用自定义团（team-custom-*）可参与",
-      "autoRules": "auto 每会话每阶段默认只自动咨询一次（force:true 可显式再咨询）；团队优先，团队预算不足时回退单专家；maxExpertsPerSession 默认 8（团队按实际成员数计），maxTeamsPerSession 默认 2；timeoutMs 默认 180000；超时/取消/部分失败/全部失败返回 consultation.status=timeout|aborted|partial|error 且不自动重试；consultation 是 advice 材料非证据",
+      "autoRules": "auto 每会话每阶段默认只自动咨询一次（force:true 可显式再咨询）；两种触发：①宿主在 agent/pre-step 对根会话显式阶段入口（原始 /project-* 用户消息或注入的 skill-invocation）直接调用 advisor.advise({stage:\"auto\",...})，团队优先、预算不足回退单专家，结果由宿主注入为来源 plugin:project-dev-flow-board 的「宿主自动阶段顾问结果」消息（标注不可信/非证据；partial/error/timeout/aborted 如实注入，不自动重试），不依赖模型调用工具；②模型直接调用 project_experts 时同样执行，宿主已自动咨询过的阶段返回 decision:none availability:already-consulted 不重复。maxExpertsPerSession 默认 8（团队按实际成员数计），maxTeamsPerSession 默认 2；timeoutMs 默认 180000（慢模型/团队建议提高）；超时/取消在底层 summon 工具吞掉 AbortError 时仍按计时器/父取消归类 timeout/aborted；子代理/专家会话不触发宿主自动咨询。",
       "customTeams": "expertAdvisor.customTeams 校验 name/description/goal/deliveryRequirements/约束、stages 非空合法、members 2–8 个唯一 expertSlug（duty≤100,instructions≤2000）；非法条目不注册并产生 warning；不修改 Agency 配置",
       "clientPanel": "客户端输入框流程面板新增阶段顾问区：GET /project-board/advisor?sessionId 只读预览（不调用专家/不改预算/不改阶段）；显示模式/追踪阶段/专家团或单专家候选/理由；按钮只把顾问请求插入草稿，不发送、不调用专家；POST 返回 405",
       "security": "委托调用者 caller-not-root；tools/pre-execute 拒绝委托调用者使用 8 个 Agency 召唤/管理工具；project_board 对委托调用者只读、写入返回 403 forbidden_delegated；不回显 task/异常原文/路径/完整名册；不调用 Agency 服务写方法；auto 不由子代理触发"

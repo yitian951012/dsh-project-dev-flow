@@ -1,0 +1,113 @@
+{
+  "observedAt": "2026-12-20T11:45:38.223Z",
+  "note": "Sanitized evidence from real DSH desktop + real model sessions after host restart loaded fix 84a4b94 plus host-driven auto trigger. Temporary profile auto mode was restored byte-identical to the pre-test backup; no expert output is treated as acceptance evidence.",
+  "autoTeam": {
+    "parentSession": "session-6f68954c-6c2f-4102-af48-69411cff8dec",
+    "trigger": "Computer Use /project-intake slash command in a new project-dev-flow session with mode=auto, timeoutMs=900000",
+    "hostAdvisoryInjected": {
+      "seq": 17,
+      "sourceKind": "plugin:project-dev-flow-board",
+      "length": 3705,
+      "statusLine": "阶段：需求受理（intake） · 类型：专家团「产品方案评审团」 · status：ok",
+      "hasStatusOk": true,
+      "memberHeadings": 3,
+      "containsProductManager": true,
+      "containsUx": true,
+      "containsArchitect": true
+    },
+    "parent": {
+      "events": 36,
+      "toolCalls": 0,
+      "turnEnd": [
+        {
+          "kind": "completed"
+        }
+      ],
+      "assistantMessageLengths": [
+        3622,
+        1933
+      ],
+      "mentionsHostAuto": true
+    },
+    "children": [
+      {
+        "id": "2eaebd66-f796-4274-bd22-cdadfc04c5b0",
+        "role": "Product Manager",
+        "events": 25,
+        "toolCalls": [
+          "send_message"
+        ],
+        "stop": {
+          "kind": "completed"
+        }
+      },
+      {
+        "id": "98f22634-4617-4e8a-aaef-854d089d50ca",
+        "role": "Software Architect",
+        "events": 25,
+        "toolCalls": [
+          "send_message"
+        ],
+        "stop": {
+          "kind": "completed"
+        }
+      },
+      {
+        "id": "b342ceef-8d4e-4cf2-aeec-b878edbc9384",
+        "role": "UX Researcher",
+        "events": 25,
+        "toolCalls": [
+          "send_message"
+        ],
+        "stop": {
+          "kind": "completed"
+        }
+      }
+    ],
+    "screenshots": [
+      "real-auto-01-team-progress.webp",
+      "real-auto-02-team-final.webp"
+    ]
+  },
+  "autoSingleExpert": {
+    "parentSession": "session-861e0128-7d26-4c1f-82bb-40d0106ab2ba",
+    "trigger": "Computer Use /project-docs slash command in a new project-dev-flow session with mode=auto, timeoutMs=900000",
+    "hostAdvisoryInjected": {
+      "seq": 13,
+      "sourceKind": "plugin:project-dev-flow-board",
+      "length": 769,
+      "statusLine": "阶段：文档治理（docs） · 类型：专家「Technical Writer」 · status：ok",
+      "hasStatusOk": true,
+      "expertTechnicalWriter": true
+    },
+    "parent": {
+      "events": 30,
+      "toolCalls": 0,
+      "turnEnd": [
+        {
+          "kind": "completed"
+        }
+      ],
+      "assistantMessageLengths": [
+        339,
+        289
+      ]
+    },
+    "children": [
+      {
+        "id": "cf7376c3-0d63-458b-ab8f-ffc7f750cfdb",
+        "role": "Technical Writer",
+        "events": 25,
+        "toolCalls": [
+          "send_message"
+        ],
+        "stop": {
+          "kind": "completed"
+        }
+      }
+    ],
+    "screenshots": [
+      "real-auto-03-single-expert-final.webp"
+    ]
+  }
+}

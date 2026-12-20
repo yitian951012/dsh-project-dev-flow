@@ -153,7 +153,7 @@
 | :--- | :--- |
 | `off`（默认） | 不注册 `project_experts` 工具、不注入 guidance、不改变旧行为。 |
 | `suggest` | 只读推荐专家团/单专家及理由；助手展示并询问，**只有你明确确认后**，助手再次调用 `project_experts` 并传 `confirm:true`，宿主才执行一次咨询（团队优先、其次单专家）。 |
-| `auto` | 进入显式阶段时，宿主按配置自动调用既有 Agency summon 工具执行单专家/专家团咨询；同会话每阶段默认只自动咨询一次（用户明确要求可 `force:true` 再问），受预算与超时限制。 |
+| `auto` | 进入显式阶段时，**宿主在 `agent/pre-step` 直接自动调用**既有 Agency summon 工具执行单专家/专家团咨询，把结果作为 `plugin:project-dev-flow-board` 的「宿主自动阶段顾问结果」消息注入主模型上下文（不依赖模型记得调用工具）；同会话每阶段默认只自动咨询一次（用户明确要求可 `force:true` 再问），受预算与超时限制。模型直接调用 `project_experts` 的 auto 路径也保留。 |
 
 配置写在 profile 的 `cordis.patch.yml`（保留已有 `projects`）：
 
@@ -208,6 +208,7 @@
 
 - 助手通过 `skill` 工具加载 `project-intake` / `project-dev-flow` / `project-docs` / `project-acceptance` / `project-case-distill`，或你输入 `/project-*` 命令（`agent/pre-step` 的 `skill-invocation`）时，宿主按根会话记录当前阶段：`intake` / `design` / `docs` / `acceptance` / `retro`（`project-dev-flow` 事件默认记为 `design`；实现任务可由助手在 `project_experts` 显式传 `implementation` 更新）。
 - `project_experts({ stage: "auto" })` 读取该追踪阶段；未追踪到阶段时返回 `no-stage`，不猜、不召唤。
+- **auto 模式的宿主自动触发**：`agent/pre-step` 观察到本轮原始用户消息以 `/project-*` 开头（或 next() 注入的 `skill-invocation`）时，根会话宿主先记录阶段，再以 `stage:"auto"` 直接执行一次咨询（团队/单专家按配置），把顾问结果（含 `status`、成员回答或失败类别）作为来源 `plugin:project-dev-flow-board` 的用户上下文消息注入 `decision.messages`，随后主模型才生成回答。模型无需调用 `project_experts`；若之后仍调用，auto 规则返回 `already-consulted` 不重复执行。子代理/专家会话不触发。真实验证见 `evidence/compat-4.0.0-dsh-0.3.0-rc.4.md` §6。
 - 子代理/专家会话的 skill 调用不记录；`agent/disposed` 清理对应会话的阶段与预算状态。阶段追踪只是提示信号，不会凭阶段自动改动项目文件或流程判据。
 
 ### 自动/确认咨询的结果

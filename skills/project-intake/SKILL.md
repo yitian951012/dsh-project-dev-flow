@@ -25,6 +25,7 @@ review_after: 2027-06-01
 
 仅当 `project_experts` 工具存在且可用时，调用一次 `project_experts({ stage: "intake", task: "<目标、约束、相关路径的最小摘要>" })`：
 - 返回 `decision:"suggest"`：向用户展示 `candidates`（优先专家团，其次单专家）的名称、成员/角色与理由，说明这是 AI 顾问意见、可能耗时并耗额度；**只有用户明确确认后**，才可再次调用 `project_experts({ stage: "intake", task: "…", confirm:true })` 一次，不得在未确认时召唤。
+- **auto 模式**：若用户以 `/project-*` 显式进入阶段，宿主已在 pre-step 自动执行一次咨询，并把结果作为来源 `plugin:project-dev-flow-board` 的「宿主自动阶段顾问结果」消息注入上下文；看到该消息时不要再次调用 `project_experts`，直接读取其中 `status` 与回答并核验、汇总、如实披露未返回项；若没有该消息且工具可用，再按上面调用一次。工具返回 `availability:"already-consulted"` 表示宿主已自动咨询过，不要重试。
 - 返回 `decision:"invoked"`（mode=auto 或已确认的 suggest）：工具已按配置调用既有 Agency 工具完成单专家/专家团咨询；读取 `consultation` 的 `status` 与 `answer`/`members`，把返回内容汇总为“顾问意见”，明确它是不可信的 AI 参考、非验收证据；`partial`/`error`/`timeout`/`aborted` 要如实说明，不自动重试，不改写成“通过”。
 - 返回 `decision:"none"` 或降级：按普通流程继续；不得绕过工具直接召唤专家或专家团。专家团/单专家的真实 ID、成员与预算由工具处理，不要自行编造。
 - 顾问意见不得改变本技能的判据、停止条件或人工签认，不写入 docs/board/决策；不要自动启用专家或修改用户/Agency 设置。

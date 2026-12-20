@@ -771,3 +771,54 @@ test('apply 事件：skill 工具与 agent/pre-step 更新阶段；stage:auto �
   assert.equal(h.tools.has('project_experts'), false)
   assert.equal(h.handlers.get('tools/pre-execute').size, 0)
 })
+
+test('宿主真自动：auto 模式在 agent/pre-step 阶段入口直接咨询并注入顾问材料，不依赖模型调用；去重、子代理跳过、超时如实注入', async () => {
+  const { library } = makeLibrary()
+  const { service: teamsLib } = makeTeamsLibrary()
+  const rec = fakeToolRecorder(async (args) => ({ results: args.experts.map((s, i) => ({ expert: s.expert, ok: true, answer: `顾问意见-${i + 1}：${s.expert}` })) }))
+  const h = fakeCtx({ get: makeGet({ library, teamsLibrary: teamsLib }), toolImplementations: { summon_experts: rec.fn } })
+  apply(h.ctx, { expertAdvisor: { mode: 'auto', includeTeams: true, timeoutMs: 1000 } })
+  const root = rootAgent('root-host-auto')
+  const raw = { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '/project-intake 请评审历史记录需求\n不要修改文件' }] }
+  const injectedSkill = { role: 'user', source: { kind: 'skill-invocation', name: 'project-intake', form: 'instructions' }, content: [{ type: 'text', text: '---\nname: project-intake\n---' }] }
+  const pre = await h.runWaterfall('agent/pre-step', { agent: root, messages: [raw] }, async () => ({ kind: 'allow', messages: [injectedSkill] }))
+  assert.equal(pre.kind, 'allow')
+  assert.equal(rec.calls.length, 1, '宿主应在 pre-step 直接调用一次真实工具路径')
+  assert.equal(rec.calls[0].args.experts.length, 3)
+  assert.ok(rec.calls[0].args.experts.some((e) => e.expert.includes('产品经理') && e.task.includes('请评审历史记录需求')))
+  assert.equal(pre.messages.length, 2, '保留技能注入并追加宿主顾问材料')
+  const advisory = pre.messages[1]
+  assert.equal(advisory.role, 'user')
+  assert.equal(advisory.source.kind, 'plugin:project-dev-flow-board')
+  assert.ok(advisory.id && typeof advisory.id === 'string')
+  assert.match(advisory.content[0].text, /\[宿主自动阶段顾问结果\]/)
+  assert.match(advisory.content[0].text, /专家团「产品方案评审团」/)
+  assert.match(advisory.content[0].text, /不可信/)
+  assert.match(advisory.content[0].text, /顾问意见-1：产品经理/)
+  const tool = h.tools.get('project_experts')
+  const again = await tool.execute({ stage: 'auto', task: '请评审历史记录需求' }, rootExec('root-host-auto'))
+  assert.equal(again.decision, 'none'); assert.equal(again.availability, 'already-consulted'); assert.equal(rec.calls.length, 1, '模型随后再调用也不重复消耗')
+
+  // 子代理/专家会话的 pre-step 不触发自动咨询、不记录阶段
+  const sub = subExec().agent
+  const subPre = await h.runWaterfall('agent/pre-step', { agent: sub, messages: [raw] }, async () => ({ kind: 'allow', messages: [injectedSkill] }))
+  assert.equal(subPre.messages.length, 1); assert.equal(rec.calls.length, 1)
+  h.dispose()
+
+  // 超时：宿主仍注入如实失败材料、不重试
+  const recSlow = fakeToolRecorder(async (args, exec) => new Promise((resolve) => exec.signal.addEventListener('abort', () => resolve({ results: args.experts.map((s) => ({ expert: s.expert, ok: false, answer: '', error: 'aborted' })) }), { once: true })))
+  const hSlow = fakeCtx({ get: makeGet({ library, teamsLibrary: teamsLib }), toolImplementations: { summon_experts: recSlow.fn } })
+  apply(hSlow.ctx, { expertAdvisor: { mode: 'auto', includeTeams: true, timeoutMs: 25 } })
+  const root2 = rootAgent('root-host-timeout')
+  const slowPre = await hSlow.runWaterfall('agent/pre-step', { agent: root2, messages: [raw] }, async () => ({ kind: 'allow', messages: [injectedSkill] }))
+  assert.equal(recSlow.calls.length, 1)
+  assert.equal(slowPre.messages.length, 2)
+  const slowText = slowPre.messages[1].content[0].text
+  assert.match(slowText, /status：timeout/)
+  assert.match(slowText, /未成功完成/)
+  assert.match(slowText, /不要自动重试/)
+  assert.equal(slowText.includes('顾问意见-1'), false, '超时不得注入伪造答案')
+  const secondSlow = await hSlow.runWaterfall('agent/pre-step', { agent: root2, messages: [raw] }, async () => ({ kind: 'allow', messages: [injectedSkill] }))
+  assert.equal(recSlow.calls.length, 1, '超时后同一阶段不自动重试')
+  hSlow.dispose()
+})

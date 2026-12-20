@@ -6,7 +6,11 @@
   "status": "local-candidate-unreleased",
   "verifiedAt": "2026-12-20T16:18:29+08:00",
   "authorization": "DEC-028 / user goal round: complete auto summon, auto teams, event-driven stage tracking/stage:auto, client recommendation panel, custom expert teams, real team ID/field fixes; major version 4.0.0; use Computer Use if authenticity validation is encountered",
-  "runtime": { "dsh": "0.3.0-rc.4", "node": "24.22.3", "npm": "11.19.1" },
+  "runtime": {
+    "dsh": "0.3.0-rc.4",
+    "node": "24.22.3",
+    "npm": "11.19.1"
+  },
   "verifiedRuntime": {
     "dsh": "0.3.0-rc.4",
     "node": "24.22.3",
@@ -35,17 +39,73 @@
     "teamTaskMaxChars": 20000,
     "expertToolDenyNote": "EXPERT_TOOL_DENY covers six Agency tools only; generic subagent tools remain a documented residual risk",
     "liveCtxGetProbe": "not verified in a composed real runtime in this evidence; unit fixtures cover service adapter shapes; a previous 3.10.0 headless probe failed before tool calls with MISSING_CREDENTIAL and is not counted as pass",
-    "computerUseAttempt": "Rounds 1–3: sessionLocked:true, listApps SESSION_LOCKED; stopped UI. Round 4 after brief unlock: real client rendered 4.0 '阶段顾问' section but showed error '无法读取阶段顾问状态（不影响流程）'; HTTP probe then GET /project-board/advisor -> 404 vs /project-board/health -> 401 proved running host was still pre-4.0 (client bundle updated, host not reloaded). Screenshot evidence/live-4.0.0-dsh-0.3.0-rc.4/ui-01-advisor-panel-offline-error.webp retained as historical root-cause observation. Round 6 after DSH desktop restart (new process started 17:07, new GUI URL http://127.0.0.1:64605): cua.getCapabilities sessionLocked:false; HTTP probe GET /project-board/advisor -> 401 (route now exists, auth required like /project-board/health -> 401). In the real desktop window clicked the project-flow icon: the 4.0 client flow panel displays the new '阶段顾问' section with the default-off text '未启用（默认 off）；可在插件配置设置 expertAdvisor.mode 为 suggest 或 auto' and NO error state, confirming the read-only GET returned the mode=off payload through the reloaded host. Screenshot evidence/live-4.0.0-dsh-0.3.0-rc.4/ui-02-advisor-panel-default-off.webp. Closed the panel to restore the original conversation view; no message sent, no expert invoked, no user config modified. Live interactive candidate-list/insert-draft/suggest/auto GUI states were not exercised because the user's desktop profile remains default mode=off; those states are covered by automated unit/shadow-DOM tests and CLI composition probes, not claimed as live-model/GUI pass."
+    "computerUseAttempt": "Rounds 1–3: sessionLocked:true, listApps SESSION_LOCKED; stopped UI. Round 4 after brief unlock: real client rendered 4.0 '阶段顾问' section but showed error '无法读取阶段顾问状态（不影响流程）'; HTTP probe then GET /project-board/advisor -> 404 vs /project-board/health -> 401 proved running host was still pre-4.0 (client bundle updated, host not reloaded). Screenshot evidence/live-4.0.0-dsh-0.3.0-rc.4/ui-01-advisor-panel-offline-error.webp retained as historical root-cause observation. Round 6 after DSH desktop restart (new process started 17:07, new GUI URL http://127.0.0.1:64605): cua.getCapabilities sessionLocked:false; HTTP probe GET /project-board/advisor -> 401 (route now exists, auth required like /project-board/health -> 401). In the real desktop window clicked the project-flow icon: the 4.0 client flow panel displays the new '阶段顾问' section with the default-off text '未启用（默认 off）；可在插件配置设置 expertAdvisor.mode 为 suggest 或 auto' and NO error state, confirming the read-only GET returned the mode=off payload through the reloaded host. Screenshot evidence/live-4.0.0-dsh-0.3.0-rc.4/ui-02-advisor-panel-default-off.webp. Closed the panel to restore the original conversation view; no message sent, no expert invoked, no user config modified. Live interactive candidate-list/insert-draft/suggest/auto GUI states were not exercised because the user's desktop profile remains default mode=off; those states are covered by automated unit/shadow-DOM tests and CLI composition probes, not claimed as live-model/GUI pass.",
+    "autoDriver": "host pre-step direct auto consultation on explicit /project-* stage entry (no model tool call required); real verified with deepseek-account/deepseek-flash parent and 3 real expert children"
   },
   "verification": {
-    "verify": { "command": "node scripts/verify.mjs --json", "exitCode": 0, "ok": true, "dshVersion": "0.3.0-rc.4", "node": "v24.22.3", "tests": 379, "testsPassed": 379, "testsFailed": 0, "sourceIntegrationPassed": 2, "sourceIntegrationTotal": 2, "packFiles": 211, "note": "first full verify after 4.0.0 implementation/docs/evidence; pack is working-tree dry-run not a released tgz" },
-    "unitTests": "tests/expert-advisor.test.mjs expanded to 22 tests; tests/composer-entry.test.mjs +3 advisor panel tests (23 total in that file); full suite 379 tests / 38 suites",
+    "verify": {
+      "command": "node scripts/verify.mjs --json",
+      "exitCode": 0,
+      "ok": true,
+      "dshVersion": "0.3.0-rc.4",
+      "node": "v24.22.3",
+      "tests": 380,
+      "testsPassed": 380,
+      "testsFailed": 0,
+      "sourceIntegrationPassed": 2,
+      "sourceIntegrationTotal": 2,
+      "packFiles": 222,
+      "note": "node scripts/verify.mjs --json exit 0 on HEAD after host-driven auto implementation and real evidence; 380/380 tests, 2/2 source passed, pack dry-run 222 files"
+    },
+    "unitTests": "tests/expert-advisor.test.mjs 23 tests (incl. swallowed-abort + host-driven auto injection regression); tests/composer-entry.test.mjs 23 tests; full suite 380 tests",
     "otherChecks": [
       "advisor+composer tests run 5 times consecutively: 0 failures",
       "isolated profile smoke on disposable copy + isolated DSH_HOME + real rc.4 CLI: exit 0, 12 assertions passed; copy cleaned",
-      "real rc.4 CLI composition probe in disposable DSH_HOME: dsh plugin add local 4.0.0 + @michengai/dsh-agency-agents@1.6.0 exit 0; profile patch expertAdvisor mode=auto/includeTeams=true/maxExpertsPerSession=4/maxTeamsPerSession=1/timeoutMs=5000/stageTeams.acceptance=team-technical/customTeams[id=team-project-release,members expertSlug...] dump-config exit 0 and echoed composed config; temp home cleaned. This validates config/profile composition only, not tool execution or GUI."
+      "real rc.4 CLI composition probe in disposable DSH_HOME: dsh plugin add local 4.0.0 + @michengai/dsh-agency-agents@1.6.0 exit 0; profile patch expertAdvisor mode=auto/includeTeams=true/maxExpertsPerSession=4/maxTeamsPerSession=1/timeoutMs=5000/stageTeams.acceptance=team-technical/customTeams[id=team-project-release,members expertSlug...] dump-config exit 0 and echoed composed config; temp home cleaned. This validates config/profile composition only, not tool execution or GUI.",
+      "real host-driven auto E2E (Computer Use): auto team intake -> 3 real child experts completed, parent status ok, injected 3705-char advisory, parent 0 tool calls, main answer cites host auto advice as untrusted non-evidence; auto single docs -> Technical Writer completed, advisory 769 chars status ok, parent 0 tool calls; profile restored SHA256 5F9D1AA8... identical; evidence/live-4.0.0-dsh-0.3.0-rc.4/real-auto-observation.json + real-auto-*.webp"
     ],
     "realVerificationAttempt": "2026-12-20 17:29-17:50: backed up desktop cordis.patch.yml (SHA256 81B99CBE...), temporarily added expertAdvisor mode=suggest/includeTeams=true/maxExpertsPerSession=4/maxTeamsPerSession=1/timeoutMs=120000; cua.getCapabilities() returned sessionLocked:true before any new test session could be created; profile restored byte-identical. Headless temp profile 'advisorlive' failed before any model/tool call with MISSING_CREDENTIAL for route tokenrouter; temp profile removed. Later unlocked real desktop E2E: suggest flow PASSED with real DSH session + real model + real Agency 1.6.0: session session-9cfcbbdf-f4b4-4d90-981b-368ca41a76a6 made 48 tool calls with exactly one project_experts (seq27) and no summon_* call; result seq28 mode=suggest stage=intake stageSource=tracked:expert-tool decision=suggest availability=ready candidates=[team-product (product-manager 产品经理, design-ux-researcher UX 研究员, engineering-software-architect 软件架构师), expert product-manager]; real GUI showed mode/stage/team+expert candidates/reasons, clicking insert produced draft text + footer 已插入顾问请求（未发送）, Ctrl+Z cleared it with no new turn/tool call; screenshots real-e2e-01/02/03.webp. Then explicit user confirmation caused project_experts({confirm:true,stage:'intake',task:...}) at seq193; plugin invoked real Agency summon_experts and DSH created 3 child expert sessions (Product Manager c078bd04, UX Researcher a2e7d047, Software Architect fec43138); with temporary timeoutMs=120000 all three child turns ended aborted/parent at ~129s, 0/3 answers. Agency swallowed member aborts into ok:false results; old plugin misclassified consultation status as error/expert-failed. Fixed scripts/expert-advisor.mjs runWithTimeout to return timeout/aborted when timer/parent aborted even if promise resolves, preserves failure statuses; regression tests added and passing. Live retest of successful team answers/auto mode NOT completed (running host still old module; temp profile restored; subsequent model saw 429 retries). Evidence: evidence/live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json. Profile restored SHA256 identical; temporary advisorlive removed."
   },
-  "publication": { "current": { "version": "4.0.0", "published": false, "tag": null, "githubRelease": null, "npmPublishExecutedByAgent": false }, "previousPublic": "3.9.1" }
+  "publication": {
+    "current": {
+      "version": "4.0.0",
+      "published": false,
+      "tag": null,
+      "githubRelease": null,
+      "npmPublishExecutedByAgent": false
+    },
+    "previousPublic": "3.9.1"
+  },
+  "realAutoVerification": {
+    "status": "passed",
+    "team": {
+      "parentSession": "session-6f68954c-6c2f-4102-af48-69411cff8dec",
+      "stage": "intake",
+      "consultationStatus": "ok",
+      "injectedChars": 3705,
+      "children": {
+        "Product Manager": "completed",
+        "UX Researcher": "completed",
+        "Software Architect": "completed"
+      },
+      "parentToolCalls": 0,
+      "screenshots": [
+        "real-auto-01-team-progress.webp",
+        "real-auto-02-team-final.webp"
+      ]
+    },
+    "singleExpert": {
+      "parentSession": "session-861e0128-7d26-4c1f-82bb-40d0106ab2ba",
+      "stage": "docs",
+      "expert": "Technical Writer",
+      "consultationStatus": "ok",
+      "injectedChars": 769,
+      "childStatus": "completed",
+      "parentToolCalls": 0,
+      "screenshots": [
+        "real-auto-03-single-expert-final.webp"
+      ]
+    },
+    "profileRestoredSha256": "5F9D1AA8CA77E22C9DEA93080BA9D2BE96984B56CAA0A180877299B2A21B92B3"
+  }
 }

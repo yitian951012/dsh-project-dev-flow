@@ -18,7 +18,9 @@
 ### 真实桌面验证发现并修复
 
 - 真实 DSH 桌面 + 真实模型 suggest E2E 通过（真实 catalog/team 候选、无 summon 调用、面板显示候选、插入草稿不发送、Ctrl+Z 清空）。
-- 真实确认后 `project_experts({confirm:true})` 成功触发真实 Agency `summon_experts` 并启动 3 个真实专家子会话；临时 `timeoutMs=120000` 到期时三个子会话均被父取消。Agency 在成员层吞掉 AbortError 并以普通 `ok:false` resolve，修复前被误归为 `consultation.status:"error"` / `expert-failed`；现 `runWithTimeout` 即使 promise resolve 也按计时器/父取消归类 `timeout`/`aborted`，成员 error 保留真实失败类别，单专家/形状异常不误报 ok；新增 swallowed-abort 回归测试。修复后的真机重测与 auto 真机流程仍待更长 `timeoutMs` 复测。证据见 `evidence/live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json`。
+- 真实确认后 `project_experts({confirm:true})` 成功触发真实 Agency `summon_experts` 并启动 3 个真实专家子会话；临时 `timeoutMs=120000` 到期时三个子会话均被父取消。Agency 在成员层吞掉 AbortError 并以普通 `ok:false` resolve，修复前被误归为 `consultation.status:"error"` / `expert-failed`；现 `runWithTimeout` 即使 promise resolve 也按计时器/父取消归类 `timeout`/`aborted`，成员 error 保留真实失败类别，单专家/形状异常不误报 ok；新增 swallowed-abort 回归测试。证据见 `evidence/live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json`。
+- **真·宿主自动（修复模型不主动调用工具的缺口）**：后续真实 auto 测试发现主模型（deepseek-flash）即使看到工具 guidance 也可能不调用 `project_experts`，导致 auto 模式无咨询。现 `agent/pre-step` 对根会话显式阶段入口（原始 `/project-*` 或注入的 `skill-invocation`）由宿主直接调用 `advisor.advise({stage:"auto",...})`，将结果格式化为来源 `plugin:project-dev-flow-board` 的「宿主自动阶段顾问结果」消息注入上下文（标注不可信、非证据、未返回项如实披露）；不依赖模型调用工具，模型若再调用得到 `already-consulted` 不重复。自动咨询仍可在模型直接调用 `project_experts` 时触发；子代理不触发。**真实 DSH 桌面复测通过**：`/project-intake` 自动触发 `team-product` 真实 3 位专家（Product Manager/UX Researcher/Software Architect 全部 completed，父状态 ok、注入 3705 字顾问材料），主模型 0 次工具调用即引用并标明“status: ok 仅是不可信的 AI 参考”；`/project-docs` 自动触发单专家 Technical Writer completed（注入 769 字，父 status ok），主模型直接整合回答。证据 `evidence/live-4.0.0-dsh-0.3.0-rc.4/real-auto-observation.json` 与 `real-auto-*.webp`。
+- 验证记录：新增宿主自动回归用例（auto 入口注入、去重、子代理跳过、超时如实注入不重试）；全套测试 380/380。所有真实测试均使用临时 profile 备份/恢复，恢复后 SHA-256 与原始一致。
 
 ### 安全与残余风险
 
