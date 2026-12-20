@@ -24,7 +24,7 @@
     "notVerified": [
       "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
       "真实模型会话中的自动召唤质量/触发准确率/成本/延迟与技能自动路由成功率；工具 token 实测",
-      "4.0.0 在真实桌面/真实模型中的端到端验收：本轮 Computer Use 能力探测返回 sessionLocked:true，listApps 抛 SESSION_LOCKED，按技能要求停止 UI 操作，未取得 4.0.0 GUI 证据（属桌面锁定阻塞，不是通过或失败）；真实模型会话中的自动召唤/自动团队质量、成本未测量",
+      "4.0.0 在真实桌面/真实模型中的端到端验收：Round 4 解锁后仅取得部分 GUI 观察——新版客户端流程面板渲染出阶段顾问区块，但运行中的 DSH host 插件仍是旧版（GET /project-board/advisor=404、/project-board/health=401），面板显示读取失败错误态；随后桌面再次锁定 SESSION_LOCKED。未完成 host 重载后的真实端到端面板/插入/auto 验证，真实模型会话中的自动召唤/自动团队质量、成本未测量（详见 evidence/compat-4.0.0-dsh-0.3.0-rc.4.md）",
       "专家继承的通用文件/shell 权限与 generic subagent 委派未被全局拦截；顾问只读为协议+部分守卫，非完整沙箱；因此不自动绕过用户确认策略（auto 仅在显式配置 mode=auto 时启用）",
       "自动召唤/专家团不直接调用 Agency 原生 team engine，而使用既有 summon_experts 按真实团成员并行执行；原生 Agent Team 模式下的团队行为尚未验证"
     ]

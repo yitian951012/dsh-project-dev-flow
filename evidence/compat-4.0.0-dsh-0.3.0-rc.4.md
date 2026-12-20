@@ -33,7 +33,11 @@
 - 隔离 profile 烟测（一次性副本 + 临时 `DSH_HOME` + 真实 rc.4 CLI）：**exit 0，12 项通过**；副本与临时环境已清理。
 - 真实 rc.4 CLI 组合探针（临时 `DSH_HOME`，Round 2）：`dsh plugin --profile p add <本地4.0.0>` 与 `add @michengai/dsh-agency-agents@1.6.0` 均 exit 0；profile overlay 写入 `expertAdvisor.mode=auto / includeTeams=true / maxExpertsPerSession=4 / maxTeamsPerSession=1 / timeoutMs=5000 / stageTeams.acceptance=team-technical / customTeams[id=team-project-release + expertSlug...]` 后 `dsh --profile p --dump-config` **exit 0**（551 行），回显 `project-dev-flow-board`、`agency-agents` 及全部 expertAdvisor 配置字段/团队成员；临时 home 已清理。此探针只证明真实 CLI 的 profile 组合与配置透传，不证明工具执行、`ctx.get` 活体调用或 GUI。
 - **未验证/不能宣称**：真实模型会话中 auto 咨询的触发准确率、成本/延迟与质量；真实 `ctx.get` 活体组合 profile（仅单测夹具 + 真实目录/源码静态核对）；原生 Agent Team 模式；专家继承通用权限的完整沙箱。
-- **Computer Use 真实性校验尝试（未取得 GUI 证据）**：本轮调用 `cua.getCapabilities()` 返回 `sessionLocked: true`、`permissions.accessibility: false / screenRecording: false`，随后 `listApps()` 抛出 `SESSION_LOCKED`。按 computer-use 技能要求已停止 UI 操作，需要用户解锁 Windows 交互桌面后才能继续；因此 **4.0.0 面板/自动咨询的真实桌面验证未执行**，不记为通过，也不把锁屏当作产品失败。此前的 3.9.1 真机证据只适用于历史版本。
+- **Computer Use 真实性校验（Round 4 部分观察，未完成，不计通过）**：
+  - Rounds 1–3：`cua.getCapabilities()` 返回 `sessionLocked: true`、`permissions.accessibility: false / screenRecording: false`，`listApps()` 抛出 `SESSION_LOCKED`；按技能要求停止 UI 操作，属于环境锁定不是产品失败。
+  - Round 4 解锁窗口内：`sessionLocked:false`、权限可用；在真实运行中的 DSH 桌面点击输入框工具行流程图标，**新版客户端面板确实渲染出「阶段顾问」新区块**，但当时显示「无法读取阶段顾问状态（不影响流程）」错误态（截图：[ui-01-advisor-panel-offline-error.webp](live-4.0.0-dsh-0.3.0-rc.4/ui-01-advisor-panel-offline-error.webp)）。没有发送任何消息、没有调用专家、没有改动用户配置。
+  - 同机 HTTP 只读探测运行中的桌面服务：`GET /project-board/advisor` → **404**，而 `GET /project-board/health` → **401**（旧路由存在、需鉴权）。说明当时 DSH 桌面进程里的 **host 插件仍是旧版预 4.0 代码**（没有 advisor 路由），而客户端 bundle 已显示新版；需要重载/重启 host 插件后，面板的只读 GET 才能返回数据。随后再次点击/截图返回 `SESSION_LOCKED`，已停止 UI 操作。
+  - 结论：**4.0.0 真实桌面端到端验证未完成**；此次真实观察发现 host 插件未随文件更新重载的环境事实，不能把这个错误态当作功能通过。需在解锁桌面后重载 host 插件（或重启桌面应用）再验证 advisor 面板数据展示、插入草稿不发送与（若配置）suggest/auto 流程。历史 3.9.1 真机证据只适用于 3.9.1。
 
 ## 4. 验证记录
 
