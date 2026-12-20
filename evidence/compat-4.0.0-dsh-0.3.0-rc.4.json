@@ -42,8 +42,8 @@
     "unitTests": "tests/expert-advisor.test.mjs expanded to 22 tests; tests/composer-entry.test.mjs +3 advisor panel tests (23 total in that file); full suite 379 tests / 38 suites",
     "otherChecks": [
       "advisor+composer tests run 5 times consecutively: 0 failures",
-      "isolated profile smoke on disposable copy + isolated DSH_HOME + real rc.4 CLI: exit 0, 12 assertions passed; copy cleaned"
-    ]
+      "isolated profile smoke on disposable copy + isolated DSH_HOME + real rc.4 CLI: exit 0, 12 assertions passed; copy cleaned",
+      "real rc.4 CLI composition probe in disposable DSH_HOME: dsh plugin add local 4.0.0 + @michengai/dsh-agency-agents@1.6.0 exit 0; profile patch expertAdvisor mode=auto/includeTeams=true/maxExpertsPerSession=4/maxTeamsPerSession=1/timeoutMs=5000/stageTeams.acceptance=team-technical/customTeams[id=team-project-release,members expertSlug...] dump-config exit 0 and echoed composed config; temp home cleaned. This validates config/profile composition only, not tool execution or GUI."
   },
   "publication": { "current": { "version": "4.0.0", "published": false, "tag": null, "githubRelease": null, "npmPublishExecutedByAgent": false }, "previousPublic": "3.9.1" }
 }

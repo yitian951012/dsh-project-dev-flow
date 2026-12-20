@@ -31,6 +31,7 @@
 - 全量 `node scripts/verify.mjs --json`（工作树候选）：**exit 0**，`dshVersion=0.3.0-rc.4`、`node=v24.22.3`；validate / sources(39) / lock / patch / test **379/379**（fail 0）/ test:source **2/2** / pack **211 files** 全过。
 - `tests/expert-advisor.test.mjs` + `tests/composer-entry.test.mjs` 连续运行 5 次：**0 失败**。
 - 隔离 profile 烟测（一次性副本 + 临时 `DSH_HOME` + 真实 rc.4 CLI）：**exit 0，12 项通过**；副本与临时环境已清理。
+- 真实 rc.4 CLI 组合探针（临时 `DSH_HOME`，Round 2）：`dsh plugin --profile p add <本地4.0.0>` 与 `add @michengai/dsh-agency-agents@1.6.0` 均 exit 0；profile overlay 写入 `expertAdvisor.mode=auto / includeTeams=true / maxExpertsPerSession=4 / maxTeamsPerSession=1 / timeoutMs=5000 / stageTeams.acceptance=team-technical / customTeams[id=team-project-release + expertSlug...]` 后 `dsh --profile p --dump-config` **exit 0**（551 行），回显 `project-dev-flow-board`、`agency-agents` 及全部 expertAdvisor 配置字段/团队成员；临时 home 已清理。此探针只证明真实 CLI 的 profile 组合与配置透传，不证明工具执行、`ctx.get` 活体调用或 GUI。
 - **未验证/不能宣称**：真实模型会话中 auto 咨询的触发准确率、成本/延迟与质量；真实 `ctx.get` 活体组合 profile（仅单测夹具 + 真实目录/源码静态核对）；原生 Agent Team 模式；专家继承通用权限的完整沙箱。
 - **Computer Use 真实性校验尝试（未取得 GUI 证据）**：本轮调用 `cua.getCapabilities()` 返回 `sessionLocked: true`、`permissions.accessibility: false / screenRecording: false`，随后 `listApps()` 抛出 `SESSION_LOCKED`。按 computer-use 技能要求已停止 UI 操作，需要用户解锁 Windows 交互桌面后才能继续；因此 **4.0.0 面板/自动咨询的真实桌面验证未执行**，不记为通过，也不把锁屏当作产品失败。此前的 3.9.1 真机证据只适用于历史版本。
 
