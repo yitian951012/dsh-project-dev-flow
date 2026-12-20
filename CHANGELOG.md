@@ -1,8 +1,8 @@
 # CHANGELOG
 
-## 4.0.0 — 2026-12-20（阶段顾问大更新：自动召唤 / 自动专家团 / 事件阶段 / 客户端推荐面板 / 自定义专家团；本地候选未发布）
+## 4.0.0 — 2026-12-20（阶段顾问大更新 + 用户文档通俗化；GitHub Release 发布）
 
-**Major update（DEC-028 覆盖 DEC-020 的 3.x 限制）。** 依据用户 4.0.0 大更新授权，将 DEC-027 后置能力落地；默认仍为 `off`，未推送、未建 tag/Release、未执行 npm publish；公开可装仍是 `3.9.1`。用户手册与证据见 `README.md`、`detail/DETAIL.md`、`evidence/compat-4.0.0-dsh-0.3.0-rc.4.*`。
+**Major update（DEC-028 覆盖 DEC-020 的 3.x 限制；DEC-029 发布）。** 依据用户 4.0.0 大更新授权，将 DEC-027 后置能力落地；默认仍为 `off`。4.0.0 已发布到 **GitHub Release v4.0.0**（tag `v4.0.0`，含正式 tgz 附件）；**npm 仍为维护者此前手动发布的 `3.9.1`**，agent 未执行 npm publish，发布时避免触发现有 OIDC 自动发布工作流。用户手册与证据见 `README.md`、`detail/DETAIL.md`、`MIGRATION.md`、`evidence/compat-4.0.0-dsh-0.3.0-rc.4.*`、`evidence/release-4.0.0.*`。
 
 ### 新增能力
 
@@ -14,6 +14,7 @@
 6. **客户端推荐面板**：输入框流程面板新增「阶段顾问」区，打开/刷新时只读 `GET /project-board/advisor?sessionId=…`（新增 HTTP 路由，auth required，GET only/POST 405）；显示模式、追踪阶段、推荐专家团（名称/成员数）/单专家与理由；「插入顾问请求」只向草稿末尾插入文本，不发送、不 submit/setDraft、不调用专家；`off`/`no-stage`/读取失败/非流程会话有明确降级，不阻塞流程；中英文案键集一致。
 7. **项目级自定义专家团**：`expertAdvisor.customTeams` 校验 `name`(1–40)、`description`/`goal`/`constraints`/`deliveryRequirements`、非空合法 `stages`、2–8 个唯一 `expertSlug` 成员（`duty`≤100、`instructions`≤2000）、可选 `id: team-project-*`（否则自动生成）；非法条目 warning 并忽略；支持 `enabled:false` 显式禁用。Agency 已启用的自定义团（`team-custom-*`）可参与；`expertAdvisor.stageTeams` 可将阶段映射到指定团 ID（覆盖默认团）。不写 Agency 设置。
 8. **文档与技能更新**：五个 `SKILL.md` 顾问步骤升级为 suggest/confirm/auto + 专家团 + 非证据边界；`README.md`、`detail/DETAIL.md`、`MIGRATION.md`、`compatibility.json`、证据索引/新证据同步；`compatibility.json` 的 `hostContracts.expertAdvisor` 记录完整契约与残余权限风险。
+9. **用户文档通俗化重构（DEC-029）**：把用户最直接使用的 README、用户使用手册（detail/DETAIL.md）和升级/备份/回滚指南（MIGRATION.md）改写成更短的步骤、表格和日常说法：先说明“能做什么/怎么装/5 分钟怎么上手”，再解释阶段顾问三模式、看板默认勾选写入、6 秒撤销、三种恢复的区别。删除面向维护者的内部计数与实现细节，保留环境口径（已校验运行时 0.3.0-rc.4 / Node 24.22.3）、真实界面提示与安全边界；维护细节继续留在 AUTHORING/CHANGELOG/evidence。同步更新安装版本（GitHub 4.0.0；npm 仍 3.9.1）与文档地图。
 
 ### 真实桌面验证发现并修复
 

@@ -29,17 +29,21 @@
       "专家继承的通用文件/shell 权限与 generic subagent 委派未被全局拦截；顾问只读为协议+部分守卫，非完整沙箱；因此不自动绕过用户确认策略（auto 仅在显式配置 mode=auto 时启用）",
       "自动召唤/专家团不直接调用 Agency 原生 team engine，而使用既有 summon_experts 按真实团成员并行执行；原生 Agent Team 模式下的团队行为尚未验证",
       "真实桌面 E2E 已覆盖：默认 off 只读面板、临时 suggest 真实会话（推荐/确认门槛/面板候选/插入草稿不发送/Ctrl-Z/不召唤）、真实 confirm 触发 3 专家但因旧配置 120s 超时未完成、以及修复后 auto 真实产品团 3 位专家 completed status ok 与 auto 单专家 Technical Writer completed status ok。真实 suggest→confirm 在修复后完成全部答案的路径未单独重跑（confirm 与 auto 共用 invokeConsultation，已由自动化与 auto 团队成功共同覆盖）。真实模型回答质量/延迟/成本仅记录一次观察（auto 单专家约29秒；产品团约1分钟），不作统计结论。",
-      "残余权限风险：专家子代理仍继承通用文件/shell 权限，generic subagent 委派未全局拦截；auto 仅在用户显式 mode=auto 时启用；本版本为本地候选未推送/未发布。"
+      "残余权限风险：专家子代理仍继承通用文件/shell 权限，generic subagent 委派未全局拦截；auto 仅在用户显式 mode=auto 时启用。4.0.0 发布范围：GitHub Release v4.0.0（tag v4.0.0 + 正式 tgz 附件）；npm 仍为 3.9.1，agent 未执行 npm publish。"
     ]
   },
   "release": {
     "current": {
       "version": "4.0.0",
-      "status": "local-candidate-unreleased",
+      "status": "github-release-prepared",
       "npmPublishExecutedByAgent": false,
-      "tag": null,
-      "githubRelease": null,
-      "note": "DEC-028 阶段顾问 4.0.0 大更新本地候选；未推送、未建 tag/Release、未 npm publish"
+      "tag": "v4.0.0",
+      "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0",
+      "npm": {
+        "status": "not-published-by-agent",
+        "note": "npm 发布由维护者手动执行；agent 不代发。GitHub Release 发布时需避免触发自动 npm publish 工作流（见 evidence/release-4.0.0.md）。"
+      },
+      "note": "4.0.0 阶段顾问大更新：用户文档已按通俗语言重构；准备 GitHub Release v4.0.0（本地候选已提交，待推送与发布回读）"
     },
     "previous": {
       "version": "3.9.1",
