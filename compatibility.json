@@ -35,15 +35,26 @@
   "release": {
     "current": {
       "version": "4.0.0",
-      "status": "github-release-prepared",
+      "status": "github-released-npm-not-published",
       "npmPublishExecutedByAgent": false,
       "tag": "v4.0.0",
+      "tagObject": "66a4b11528b5a2987697fd45807c487c7952b953",
+      "commit": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
       "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0",
+      "publishedAt": "2026-12-20T12:00:36Z",
+      "isLatest": true,
+      "isDraft": false,
+      "isPrerelease": false,
+      "assetSize": 7341425,
+      "assetDigest": "sha256:279bf825783579e7b9009729db62dfb3e3291f75bdd709b2b907824187d1da51",
+      "assetName": "yitian951012-dsh-project-dev-flow-4.0.0.tgz",
       "npm": {
-        "status": "not-published-by-agent",
-        "note": "npm 发布由维护者手动执行；agent 不代发。GitHub Release 发布时需避免触发自动 npm publish 工作流（见 evidence/release-4.0.0.md）。"
+        "status": "not-published-still-3.9.1",
+        "observedVersion": "3.9.1",
+        "observedLatest": "3.9.1",
+        "note": "npm 发布由维护者手动执行；agent 未执行 npm publish、未改 dist-tags/凭据；GitHub Release 发布期间 publish workflow run 50622303016 skipped，无发布 job 执行。"
       },
-      "note": "4.0.0 阶段顾问大更新：用户文档已按通俗语言重构；准备 GitHub Release v4.0.0（本地候选已提交，待推送与发布回读）"
+      "note": "DEC-028/029：4.0.0 阶段顾问大更新 + 用户文档通俗化；GitHub Release v4.0.0 已发布并回读（稳定版 Latest）；npm 未发布，仍为 3.9.1；发布记录 evidence/release-4.0.0.md/.json"
     },
     "previous": {
       "version": "3.9.1",

@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "kind": "github-release-readback",
+  "package": "@yitian951012/dsh-project-dev-flow",
+  "version": "4.0.0",
+  "verifiedAt": "2026-12-20T12:00:36Z",
+  "postReleaseStatusUpdatedAt": "2026-12-20T20:02:00+08:00",
+  "status": "github-released-npm-not-published",
+  "repository": "https://github.com/yitian951012/dsh-project-dev-flow",
+  "source": {
+    "releaseCommit": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
+    "tag": "v4.0.0",
+    "tagObject": "66a4b11528b5a2987697fd45807c487c7952b953",
+    "tagPeeledCommit": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
+    "remoteMainAtRelease": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
+    "mainPushExitCode": 0,
+    "tagPushExitCode": 0,
+    "gitTransportNote": "github.com DNS IP timed out from this host; fetch/push used per-command `git -c http.curloptResolve=github.com:443:140.82.114.4` with TLS hostname unchanged; no persistent git/hosts config changed. `gh` API used api.github.com."
+  },
+  "docsRefactorCommit": {
+    "commit": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
+    "files": ["README.md", "detail/DETAIL.md", "MIGRATION.md", "CHANGELOG.md", "compatibility.json", "evidence/README.md", "sources.lock.json", "tests/compatibility.test.mjs"],
+    "summary": "用户最直接使用的 README / 用户使用手册 / 升级回滚指南改写为通俗步骤与表格；内部细节保留在 AUTHORING/CHANGELOG/evidence；保留环境口径与真实 UI 警告。"
+  },
+  "githubRelease": {
+    "url": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0",
+    "title": "v4.0.0 — 阶段顾问大更新与用户文档通俗化",
+    "tagName": "v4.0.0",
+    "isDraft": false,
+    "isPrerelease": false,
+    "isLatest": true,
+    "createdAt": "2026-12-20T11:59:10Z",
+    "publishedAt": "2026-12-20T12:00:36Z",
+    "targetCommitish": "main",
+    "promotionNote": "为避免触发 .github/workflows/publish.yml 的自动 npm 发布（AUTHORING §10.3 规定 npm 由维护者手动发布、agent 不代发），先创建 prerelease 并上传 tgz，再编辑为正式 release 并设为 latest；最终回读 isDraft=false、isPrerelease=false、Latest。"
+  },
+  "artifact": {
+    "name": "yitian951012-dsh-project-dev-flow-4.0.0.tgz",
+    "localPath": "E:/dsh-workspace/项目管理/release-assets/yitian951012-dsh-project-dev-flow-4.0.0.tgz",
+    "builtFrom": "clean tagged tree v4.0.0 (HEAD == v4.0.0^{commit}) via `npm pack --json --ignore-scripts --pack-destination E:\\dsh-workspace\\项目管理\\release-assets`",
+    "size": 7341425,
+    "unpackedSize": 9536065,
+    "entryCount": 222,
+    "sha256": "279bf825783579e7b9009729db62dfb3e3291f75bdd709b2b907824187d1da51",
+    "sha512Hex": "f0aee604010d0c053810b05f7a47b62a858412f79b64b9d0083b61540174cee92603188d00bac49efa9c8ab71fdb871a4412a302b6c9ab5cdd8cde01d0817b71",
+    "integrity": "sha512-8K7mBAENDAU4ELBfeke2KoWEEvebZLnQCDthVAF0zukmAxiNALrEnvqcircf24caRBKjArbJq1zdjN4B0IF7cQ==",
+    "shasum": "c6f50a2865699dc913306e6f65ba4802ff8ff1b7",
+    "githubAsset": {
+      "name": "yitian951012-dsh-project-dev-flow-4.0.0.tgz",
+      "size": 7341425,
+      "state": "uploaded",
+      "digest": "sha256:279bf825783579e7b9009729db62dfb3e3291f75bdd709b2b907824187d1da51",
+      "url": "https://github.com/yitian951012/dsh-project-dev-flow/releases/download/v4.0.0/yitian951012-dsh-project-dev-flow-4.0.0.tgz",
+      "localSha256MatchesGithubDigest": true,
+      "localIntegrityMatchesSha512": true
+    }
+  },
+  "verification": {
+    "verify": {
+      "command": "node scripts/verify.mjs --json",
+      "exitCode": 0,
+      "ok": true,
+      "dshVersion": "0.3.0-rc.4",
+      "node": "24.22.3",
+      "tests": 380,
+      "testsPassed": 380,
+      "testsFailed": 0,
+      "sourceIntegrationPassed": 2,
+      "sourceIntegrationTotal": 2,
+      "packFiles": 222
+    },
+    "smokeProfile": {
+      "command": "node scripts/smoke-profile.mjs",
+      "exitCode": 0,
+      "result": "12 items passed; isolated DSH_HOME + real rc.4 CLI install/config/uninstall; temp cleaned"
+    },
+    "formalTgzInstallSmoke": {
+      "command": "dsh plugin --profile smoke add <release-assets/...-4.0.0.tgz> in disposable DSH_HOME",
+      "exitCode": 0,
+      "installedVersion": "4.0.0",
+      "installedPackage": "@yitian951012/dsh-project-dev-flow",
+      "tempHomeCleaned": true
+    },
+    "realDesktopEvidence": "evidence/compat-4.0.0-dsh-0.3.0-rc.4.md §5-§6; evidence/live-4.0.0-dsh-0.3.0-rc.4/real-e2e-observation.json and real-auto-observation.json"
+  },
+  "npm": {
+    "publishedByAgent": false,
+    "status": "not-published-still-3.9.1",
+    "observedVersion": "3.9.1",
+    "observedLatest": "3.9.1",
+    "note": "npm 发布由维护者手动执行（AUTHORING §10.3）；本次只做 GitHub tag/Release，不执行 npm publish，不改 dist-tags/凭据。"
+  },
+  "workflow": {
+    "name": "Publish to npm",
+    "file": ".github/workflows/publish.yml",
+    "trigger": "release: types: [published], job if !prerelease",
+    "runsObserved": [
+      {
+        "databaseId": 50622303016,
+        "event": "release",
+        "status": "completed",
+        "conclusion": "skipped",
+        "headSha": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
+        "createdAt": "2026-12-20T12:00:41Z"
+      }
+    ],
+    "publishRunOrJobExecuted": false,
+    "note": "run from the temporary prerelease publication event was skipped; promoting to stable latest did not produce a publish run within the readback window; npm registry still 3.9.1. No npm credentials or workflow settings touched."
+  },
+  "postTagDocsNote": "本证据文件及兼容状态回填为发布后的 docs-only 提交，不属于已打 tag 的 tgz 内容；tag v4.0.0 仍指向发布提交 9d6f00f…。"
+}
