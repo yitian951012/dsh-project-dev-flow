@@ -3,7 +3,7 @@
   "kind": "stage-advisor-4.0.0-expansion",
   "package": "@yitian951012/dsh-project-dev-flow",
   "version": "4.0.0",
-  "status": "local-candidate-unreleased",
+  "status": "released-github-and-npm-automatic",
   "verifiedAt": "2026-12-20T16:18:29+08:00",
   "authorization": "DEC-028 / user goal round: complete auto summon, auto teams, event-driven stage tracking/stage:auto, client recommendation panel, custom expert teams, real team ID/field fixes; major version 4.0.0; use Computer Use if authenticity validation is encountered",
   "runtime": {
@@ -69,10 +69,14 @@
   "publication": {
     "current": {
       "version": "4.0.0",
-      "published": false,
-      "tag": null,
-      "githubRelease": null,
-      "npmPublishExecutedByAgent": false
+      "published": true,
+      "tag": "v4.0.0",
+      "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0",
+      "npmPublishedAutomaticallyViaGithubActions": true,
+      "npmVersion": "4.0.0",
+      "npmLatest": "4.0.0",
+      "npmPublishExecutedLocallyOrManually": false,
+      "note": "4.0.0 GitHub Release 与 npm 均已发布；npm 由 GitHub Actions OIDC 自动发布成功（run 50623313112，带 SLSA provenance v1），详见 release-4.0.0.md 与 npm-publication-4.0.0.md。"
     },
     "previousPublic": "3.9.1"
   },
@@ -107,5 +111,7 @@
       ]
     },
     "profileRestoredSha256": "5F9D1AA8CA77E22C9DEA93080BA9D2BE96984B56CAA0A180877299B2A21B92B3"
-  }
+  },
+  "postReleaseStatusUpdatedAt": "2026-12-22T05:10:00Z",
+  "note": "发布后状态回填：4.0.0 已于 2026-12-20 发布到 GitHub Release v4.0.0 与 npm（GitHub Actions OIDC 自动发布）。其余字段保留当时真实 E2E 证据。"
 }

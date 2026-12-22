@@ -1,6 +1,6 @@
-# 兼容与实现证据：4.0.0 / 阶段顾问大更新（本地候选，未发布）
+# 兼容与实现证据：4.0.0 / 阶段顾问大更新（已发布到 GitHub Release 与 npm）
 
-> 日期：2026-12-20（Asia/Shanghai）。依据 DEC-028（覆盖 DEC-020 的 3.x 限制）与用户 goal「完成自动召唤、自动专家团、事件驱动阶段追踪/stage:auto、客户端推荐面板、自定义专家团；专家团的真实 ID/字段修正等剩余功能，该版本为大更新，版本号更新至4.0.0，如果在测试阶段遇到真实性校验，则使用computer use完成该项任务」。**当前为本地候选，未推送、未建 tag/Release、未 npm 发布**。机器可读副本：[compat-4.0.0-dsh-0.3.0-rc.4.json](compat-4.0.0-dsh-0.3.0-rc.4.json)。
+> 日期：2026-12-20（Asia/Shanghai）。依据 DEC-028（覆盖 DEC-020 的 3.x 限制）与用户 goal「完成自动召唤、自动专家团、事件驱动阶段追踪/stage:auto、客户端推荐面板、自定义专家团；专家团的真实 ID/字段修正等剩余功能，该版本为大更新，版本号更新至4.0.0，如果在测试阶段遇到真实性校验，则使用computer use完成该项任务」。**当前状态（2026-12-22 回填）：4.0.0 已发布到 GitHub Release v4.0.0，且 npm 4.0.0（latest）已由 GitHub Actions OIDC 自动发布成功；详见 [release-4.0.0.md](release-4.0.0.md) 与 [npm-publication-4.0.0.md](npm-publication-4.0.0.md)。下文保留当时本地验证阶段的真实记录。**机器可读副本：[compat-4.0.0-dsh-0.3.0-rc.4.json](compat-4.0.0-dsh-0.3.0-rc.4.json)。
 
 ## 1. 已交付范围
 
@@ -39,7 +39,7 @@
   - 同机 HTTP 只读探测运行中的桌面服务：`GET /project-board/advisor` → **404**，而 `GET /project-board/health` → **401**（旧路由存在、需鉴权）。说明当时 DSH 桌面进程里的 **host 插件仍是旧版预 4.0 代码**（没有 advisor 路由），而客户端 bundle 已显示新版；需要重载/重启 host 插件后，面板的只读 GET 才能返回数据。随后再次点击/截图返回 `SESSION_LOCKED`，已停止 UI 操作。
   - Round 4 当时的结论是 host 未重载、端到端验证未完成；该错误态不当作功能通过。历史 3.9.1 真机证据只适用于 3.9.1。
 - **Round 6 复测（DSH 桌面重启/重载 host 后，成功部分 GUI 验收）**：
-  - 新 DSH 桌面进程于 17:07 启动，GUI URL 更新为 `http://127.0.0.1:64605`，仓库仍为 HEAD `33d4676`（4.0.0 本地候选）。
+  - 新 DSH 桌面进程于 17:07 启动，GUI URL 更新为 `http://127.0.0.1:64605`，仓库当时为 HEAD `33d4676`（当时是 4.0.0 本地候选；后续已发布）。
   - `cua.getCapabilities()`：`sessionLocked:false`，`accessibility:true`、`screenRecording:true`。
   - 对运行中桌面服务探测：`GET /project-board/advisor` → **401**、`GET /project-board/health` → **401**，说明新 host 已加载 4.0.0 的 advisor 路由并与其他受保护路由一样要求鉴权。
   - Computer Use 在真实 DSH 桌面点击输入框工具行的流程图标：4.0 客户端流程面板正常打开，出现「阶段顾问」区块，显示默认关闭文案「未启用（默认 off）；可在插件配置设置 expertAdvisor.mode 为 suggest 或 auto」，**不再显示读取失败错误**；这证明客户端经鉴权 GET `/project-board/advisor` 成功取得 mode=off 响应并完成渲染。截图：[ui-02-advisor-panel-default-off.webp](live-4.0.0-dsh-0.3.0-rc.4/ui-02-advisor-panel-default-off.webp)。
@@ -102,4 +102,4 @@
 
 - 真实验证已覆盖：真实桌面默认 off 面板、真实 suggest 推荐/确认门槛/面板候选/插入草稿不发送/Ctrl-Z、真实 confirm 触发 3 专家（旧 120s 超时发现并修复分类缺陷）、修复后宿主真自动 auto 产品团 3 位专家 completed/status ok、auto 单专家 completed/status ok。此前“真实模型 auto 未验证 / 修复后团队未取得答案”的问题已由 §6.2 关闭。
 - 修复后的 suggest→confirm 成功取得全部答案未单独重跑；confirm 与 auto 共用 `invokeConsultation`，并由自动化测试及 auto 团队真实成功共同覆盖。真实顾问质量/延迟/成本只记录单次观察（auto 单专家约 29 秒，产品团约 1 分钟），不作统计结论。
-- 残余产品边界：专家子代理继承通用文件/shell 权限、generic subagent 委派未全局拦截；auto 仅用户显式配置启用；原生 Agent Team 引擎未被本插件重写；4.0.0 仍为本地候选，未 push/tag/Release/npm publish。
+- 残余产品边界：专家子代理继承通用文件/shell 权限、generic subagent 委派未全局拦截；auto 仅用户显式配置启用；原生 Agent Team 引擎未被本插件重写；4.0.0 已发布到 GitHub Release 与 npm（npm 由 GitHub Actions OIDC 自动发布）；残余权限边界不变。
