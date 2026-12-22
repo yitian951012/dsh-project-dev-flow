@@ -1,7 +1,7 @@
-# 封装决策：单插件、插件组还是模块化单体（v5 架构评审）
+# 封装决策 ADR 附件：单插件、插件组还是模块化单体
 
-> 状态：**架构方向已定，协议待 G-1/G0 验证；尚未实现任何知识功能**。日期：2026-12-22。
-> 分支：`feature/knowledge-memory-map`。关联：[统一知识池方案 v4](memory-knowledge-map-blueprint.md)、[作者初始内容候选来源](memory-seed-sources.json)。当前可发布版本仍为 4.0.0。
+> 状态：**已并入总计划 v5；本文保留封装决策的详细论证。若与总计划不一致，以总计划为准**。日期：2026-12-22。
+> 分支：`feature/knowledge-memory-map`。关联：[知识池总计划 v5](memory-knowledge-map-blueprint.md)、[作者初始内容候选来源](memory-seed-sources.json)。当前可发布版本仍为 4.0.0，知识功能尚未实现。
 
 ## 0. 结论
 
