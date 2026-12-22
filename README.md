@@ -142,5 +142,5 @@
 | 看 4.0.0 与历史版本改了什么 | [CHANGELOG.md](CHANGELOG.md) |
 | 看真实桌面验证、截图与兼容记录 | [4.0.0 兼容与验证证据](evidence/compat-4.0.0-dsh-0.3.0-rc.4.md)、[真实桌面自动咨询摘录](evidence/live-4.0.0-dsh-0.3.0-rc.4/real-auto-observation.json) |
 | 编写或修改流程方法、模板、案例 | [AUTHORING.md](AUTHORING.md) |
-| 了解规划中的跨项目记忆、同类项目归纳与知识地图（研究方案，尚未实现） | [实施方案 v4](proposals/memory-knowledge-map-blueprint.md)、[作者初始内容候选来源清单](proposals/memory-seed-sources.json) |
+| 了解规划中的跨项目记忆、同类项目归纳与知识地图（研究方案，尚未实现） | [实施方案 v4](proposals/memory-knowledge-map-blueprint.md)、[封装决策：模块化单体](proposals/packaging-decision.md)、[作者初始内容候选来源清单](proposals/memory-seed-sources.json) |
 | 维护者验证命令、打包与发布记录 | [AUTHORING.md · 维护与验证](AUTHORING.md#10-维护与验证维护者参考)、[evidence/README.md](evidence/README.md) |
