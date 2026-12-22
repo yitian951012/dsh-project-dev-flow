@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 1,
+  "kind": "knowledge-seed-source-candidates",
+  "status": "candidate-only-not-published-not-rights-cleared",
+  "retrievedAt": "2026-12-22T05:40:00Z",
+  "timezone": "Asia/Shanghai",
+  "notes": [
+    "候选池，不是已批准种子包，也不表示任何来源已通过版权/许可/法务审核。",
+    "stars 由 gh api 在 2026-12-22 实测，仅作发现信号，不是质量或适用性证明，禁止进入检索/审批置信度或金标权重。",
+    "许可证字段为 GitHub API 当时观察值，可能与 README 徽标、逐文件许可或文档/手册正文条款不同；必须读 LICENSE/NOTICE/使用条款并获法务确认。",
+    "NOASSERTION/Other/无许可/AGPL/CC-BY-SA/厂商文档均需单独审核；公共种子默认不搬代码、不整本复制，受版权手册默认零逐字摘录，仅独立摘要+链接，除非许可明确允许并由法务签认。",
+    "README/官方文档片段只表明来源如此声称；不是已验证最佳实践。所有卡片必须带来源版本、范围、边界与真人审核。"
+  ],
+  "pilotRecommendation": {
+    "strategy": "G0/G1 只选 1-2 个窄主题、来源官方且权利可清的来源做端到端小样；不要按 stars 铺量或自动发布。",
+    "suggestedNarrowTopics": ["后台任务的幂等/重试与持久化（参考官方文档与 permissively licensed 项目文档）", "多租户隔离与权限检查清单（优先官方指南，注意不要复制受限文档原文）"],
+    "g0Exit": "来源权利台账与法务结论、强基线、预注册评测、威胁模型、独立评审与维护预算均落实后才进入 G1。"
+  },
+  "githubRepositories": [
+    {
+      "repo": "supabase/supabase",
+      "url": "https://github.com/supabase/supabase",
+      "stars": 116287,
+      "licenseObserved": "Apache-2.0",
+      "language": "TypeScript",
+      "description": "The Postgres development platform.",
+      "publicClues": ["README: combination of open source tools", "README: Realtime listens to PostgreSQL replication", "README: Storage uses Postgres for permissions"],
+      "candidateCardTopics": ["compose mature components instead of rebuilding", "database/PG as permissions/control plane"],
+      "rightsStatus": "pending-review",
+      "evidenceLevel": "public-documentation-candidate"
+    },
+    {
+      "repo": "twentyhq/twenty",
+      "url": "https://github.com/twentyhq/twenty",
+      "stars": 62545,
+      "licenseObserved": "Other / NOASSERTION",
+      "language": "TypeScript",
+      "description": "The open alternative to Salesforce, designed for AI.",
+      "publicClues": ["README: programmable CRM objects, views, workflows, agents", "README tech stack mentions TypeScript, NestJS, BullMQ, PostgreSQL"],
+      "candidateCardTopics": ["extensible business primitives", "background jobs/queues", "workspace modeling to verify in source/docs"],
+      "rightsStatus": "pending-license-review",
+      "evidenceLevel": "public-documentation-candidate"
+    },
+    {
+      "repo": "calcom/cal.diy",
+      "url": "https://github.com/calcom/cal.diy",
+      "redirectFrom": "calcom/cal.com",
+      "stars": 51019,
+      "licenseObserved": "MIT",
+      "language": "TypeScript",
+      "description": "Scheduling infrastructure community edition.",
+      "publicClues": ["README warning: personal/non-production self-hosting", "README: enterprise features such as Teams/Organizations/SSO removed"],
+      "candidateCardTopics": ["open-core/community edition boundaries", "pitfall: stars/brand do not establish production fitness"],
+      "rightsStatus": "pending-review",
+      "evidenceLevel": "public-documentation-candidate"
+    },
+    {
+      "repo": "PostHog/posthog",
+      "url": "https://github.com/PostHog/posthog",
+      "stars": 41711,
+      "licenseObserved": "Other / NOASSERTION",
+      "language": "Python",
+      "description": "Product analytics/experimentation/feature flags/data pipelines platform.",
+      "publicClues": ["README lists analytics, feature flags, workflows, data pipelines/CDP"],
+      "candidateCardTopics": ["feature flags and staged rollout", "product event model", "data pipeline boundaries"],
+      "rightsStatus": "pending-license-review",
+      "evidenceLevel": "public-documentation-candidate"
+    },
+    {
+      "repo": "chatwoot/chatwoot",
+      "url": "https://github.com/chatwoot/chatwoot",
+      "stars": 41768,
+      "licenseObserved": "Other / NOASSERTION",
+      "language": "Ruby",
+      "description": "Open-source live-chat, email support, omni-channel desk.",
+      "publicClues": ["Only metadata inspected this round; architecture not yet reviewed"],
+      "candidateCardTopics": [],
+      "rightsStatus": "pending-license-review",
+      "evidenceLevel": "metadata-only-not-card-ready"
+    },
+    {
+      "repo": "novuhq/novu",
+      "url": "https://github.com/novuhq/novu",
+      "stars": 40528,
+      "licenseObserved": "Other / NOASSERTION",
+      "language": "TypeScript",
+      "description": "Open-source communication infrastructure for products and agents.",
+      "publicClues": ["README: one API/unified conversation model across Inbox/Email/SMS/Push/Chat", "README: workflows, digests, embeddable component"],
+      "candidateCardTopics": ["provider abstraction across channels", "notification workflows/digests", "channel differences isolation"],
+      "rightsStatus": "pending-license-review",
+      "evidenceLevel": "public-documentation-candidate"
+    },
+    {
+      "repo": "appsmithorg/appsmith",
+      "url": "https://github.com/appsmithorg/appsmith",
+      "stars": 41391,
+      "licenseObserved": "Apache-2.0",
+      "language": "TypeScript",
+      "description": "Platform to build admin panels, internal tools, and dashboards.",
+      "publicClues": ["README metadata mentions 25+ database integrations"],
+      "candidateCardTopics": ["datasource adapter layer", "configurable panels to verify in docs"],
+      "rightsStatus": "pending-review",
+      "evidenceLevel": "metadata-only-not-card-ready"
+    },
+    {
+      "repo": "dubinc/dub.link",
+      "url": "https://github.com/dubinc/dub.link",
+      "redirectFrom": "dubinc/dub",
+      "stars": 25343,
+      "licenseObserved": "Other / NOASSERTION",
+      "language": "TypeScript",
+      "description": "Modern link attribution platform.",
+      "publicClues": ["README: Prisma, Tinybird analytics, Turborepo monorepo"],
+      "candidateCardTopics": ["separate OLTP and analytics paths", "monorepo shared packages"],
+      "rightsStatus": "pending-license-review",
+      "evidenceLevel": "public-documentation-candidate"
+    },
+    {
+      "repo": "triggerdotdev/trigger.dev",
+      "url": "https://github.com/triggerdotdev/trigger.dev",
+      "stars": 16997,
+      "licenseObserved": "Apache-2.0",
+      "language": "TypeScript",
+      "description": "Open-source platform for durable AI agents, workflows and background tasks.",
+      "publicClues": ["README: durable tasks, retries, queues, idempotency", "README: realtime streaming/input streams", "README: durable cron schedules"],
+      "candidateCardTopics": ["durable long-running tasks", "retries/queues/idempotency", "foreground/background streaming boundary"],
+      "rightsStatus": "pending-review",
+      "evidenceLevel": "public-documentation-candidate"
+    },
+    {
+      "repo": "documenso/documenso",
+      "url": "https://github.com/documenso/documenso",
+      "stars": 16168,
+      "licenseObserved": "AGPL-3.0",
+      "language": "TypeScript",
+      "description": "The open-source DocuSign alternative.",
+      "publicClues": ["README: Prisma, tRPC, self-hosting/cloud"],
+      "candidateCardTopics": ["document state machine and audit trail", "e-signature flow boundaries"],
+      "rightsStatus": "pending-license-review-no-code-reuse",
+      "evidenceLevel": "public-documentation-candidate"
+    },
+    {
+      "repo": "formbricks/formbricks",
+      "url": "https://github.com/formbricks/formbricks",
+      "stars": 13428,
+      "licenseObserved": "Other / NOASSERTION; README badge shows AGPL",
+      "licenseConflict": true,
+      "language": "TypeScript",
+      "description": "Open-source privacy-first experience management platform.",
+      "publicClues": ["README: privacy-first, self-hostable, organization collaboration"],
+      "candidateCardTopics": ["privacy-first data collection", "self-hosting option", "organization collaboration"],
+      "rightsStatus": "hold-license-conflict-read-LICENSE",
+      "evidenceLevel": "public-documentation-candidate"
+    },
+    {
+      "repo": "polarsource/polar",
+      "url": "https://github.com/polarsource/polar",
+      "stars": 10572,
+      "licenseObserved": "Apache-2.0",
+      "language": "Python",
+      "description": "Billing platform for software/AI.",
+      "publicClues": ["README: usage billing, subscriptions, seats, credits, trials, discounts", "README: metering usage; retries without double-billing", "README: merchant of record"],
+      "candidateCardTopics": ["usage metering events", "subscription/credits/trials modeling", "idempotent billing retries"],
+      "rightsStatus": "pending-review",
+      "evidenceLevel": "public-documentation-candidate"
+    },
+    {
+      "repo": "wasp-lang/open-saas",
+      "url": "https://github.com/wasp-lang/open-saas",
+      "stars": 16635,
+      "licenseObserved": "MIT",
+      "language": "TypeScript",
+      "description": "Full-featured JS SaaS boilerplate (React, NodeJS, Prisma).",
+      "publicClues": ["README: Wasp full-stack React/Node/Prisma; auth, payments, analytics, background jobs"],
+      "candidateCardTopics": ["SaaS starter checklist and tradeoffs; template is not production validation"],
+      "rightsStatus": "pending-review",
+      "evidenceLevel": "boilerplate-not-production-proof"
+    },
+    {
+      "repo": "ixartz/SaaS-Boilerplate",
+      "url": "https://github.com/ixartz/SaaS-Boilerplate",
+      "stars": 7513,
+      "licenseObserved": "MIT",
+      "language": "TypeScript",
+      "description": "Next.js SaaS boilerplate with Shadcn UI and Tailwind CSS.",
+      "publicClues": ["README: authentication, multi-tenancy with teams, role & permission, i18n, testing", "README: Clerk authentication, Drizzle/DB tooling"],
+      "candidateCardTopics": ["multi-tenant team invite flows", "role/permission starter model", "i18n/testing baseline"],
+      "rightsStatus": "pending-review",
+      "evidenceLevel": "boilerplate-not-production-proof"
+    }
+  ],
+  "publicHandbooksAndGuides": [
+    {
+      "name": "Alibaba Java Coding Guidelines (P3C) / 阿里巴巴 Java 开发手册",
+      "publisher": "Alibaba",
+      "url": "https://github.com/alibaba/p3c",
+      "stars": 30846,
+      "licenseObserved": "Repository code Apache-2.0; manual/document rights must be checked separately",
+      "editionObserved": "README states latest manual: 黄山版 (published 2022.2.3)",
+      "candidateRuleTopics": ["Java naming/exception/concurrency/database/engineering rules"],
+      "cautions": "Java-specific and versioned; old edition not universal current law; repository inactivity; code license doesn't automatically cover manual text"
+    },
+    {
+      "name": "OWASP Application Security Verification Standard (ASVS)",
+      "publisher": "OWASP",
+      "url": "https://owasp.org/www-project-application-security-verification-standard/",
+      "repository": "https://github.com/OWASP/ASVS",
+      "stars": 3914,
+      "licenseObserved": "CC-BY-SA-4.0",
+      "candidateRuleTopics": ["authentication", "session management", "access control", "input validation", "cryptography", "logging"],
+      "cautions": "Versioned standard; CC-BY-SA attribution/ShareAlike obligations; follow version/level; not legal advice"
+    },
+    {
+      "name": "OWASP Cheat Sheet Series",
+      "publisher": "OWASP",
+      "url": "https://github.com/OWASP/CheatSheetSeries",
+      "stars": 34577,
+      "licenseObserved": "CC-BY-SA-4.0",
+      "candidateRuleTopics": ["applied security practices per topic"],
+      "cautions": "CC-BY-SA attribution/ShareAlike; practical guidance not a certification"
+    },
+    {
+      "name": "AWS Well-Architected SaaS Lens",
+      "publisher": "Amazon Web Services",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/welcome.html",
+      "licenseObserved": "Official docs; re-distribution/derivative permission NOT verified",
+      "candidateRuleTopics": ["SaaS architecture", "tenant isolation", "operations/security/cost review questions"],
+      "cautions": "Vendor official guidance is not automatically redistributable; link/cite only unless terms/permission cleared"
+    },
+    {
+      "name": "Architect multitenant solutions on Azure (and multitenancy checklist)",
+      "publisher": "Microsoft Azure Architecture Center",
+      "url": "https://learn.microsoft.com/en-us/azure/architecture/guide/multitenant/overview",
+      "licenseObserved": "Official docs; re-distribution/derivative permission NOT verified",
+      "candidateRuleTopics": ["tenant vs user", "multitenant isolation models", "identity/data/deployment considerations"],
+      "cautions": "Vendor docs terms apply; version/date pinning; Azure-oriented scope"
+    },
+    {
+      "name": "Google SRE Books",
+      "publisher": "Google",
+      "url": "https://sre.google/books/",
+      "licenseObserved": "Official online books; copyright/reuse terms not verified for plugin redistribution",
+      "candidateRuleTopics": ["SLO", "observability", "release/reliability practices"],
+      "cautions": "Books may be copyrighted; only independent summaries and links unless permission confirmed; not a substitute for project evidence"
+    },
+    {
+      "name": "The Twelve-Factor App",
+      "publisher": "12factor.net",
+      "url": "https://12factor.net/",
+      "licenseObserved": "Official methodology site; license for redistribution of text NOT verified",
+      "candidateRuleTopics": ["config", "stateless processes", "build/release/run", "logs", "dev/prod parity"],
+      "cautions": "Methodology, not law; link/summary pending rights review"
+    },
+    {
+      "name": "Google Style Guides",
+      "publisher": "Google",
+      "url": "https://google.github.io/styleguide/",
+      "licenseObserved": "Official site; individual guide licenses must be checked before reuse",
+      "candidateRuleTopics": ["language style guides"],
+      "cautions": "Scope/language-specific; verify per-guide license"
+    },
+    {
+      "name": "Google API Improvement Proposals (AIP)",
+      "publisher": "Google",
+      "url": "https://google.aip.dev/",
+      "licenseObserved": "Official site; reuse terms must be checked",
+      "candidateRuleTopics": ["API resource design", "versioning", "pagination/errors"],
+      "cautions": "Google-specific guidance; link/summary pending rights review"
+    },
+    {
+      "name": "Microsoft REST API Guidelines",
+      "publisher": "Microsoft",
+      "url": "https://github.com/microsoft/api-guidelines",
+      "stars": 23366,
+      "licenseObserved": "GitHub API NOASSERTION / Other; must read LICENSE",
+      "candidateRuleTopics": ["REST API design", "errors", "pagination", "versioning"],
+      "cautions": "License must be confirmed; reference only until cleared"
+    },
+    {
+      "name": "Google Engineering Practices Documentation",
+      "publisher": "Google",
+      "url": "https://github.com/google/eng-practices",
+      "stars": 23269,
+      "licenseObserved": "GitHub API NOASSERTION / Other; must read LICENSE",
+      "candidateRuleTopics": ["code review practices", "engineering collaboration"],
+      "cautions": "License must be confirmed; reference only until cleared"
+    }
+  ],
+  "rightsWorkflow": {
+    "requiredFields": ["sourceId", "publisherOrOwner", "canonicalUrl", "pinnedRef", "retrievedAt", "rawContentSha256", "licenseEvidenceFiles", "observedSpdxOrTerms", "rightsConclusion", "allowedActions", "attribution", "shareAlike", "reviewedBy", "reviewedAt", "nextReviewAt"],
+    "allowedActionsEnum": ["link", "bibliographic-metadata", "independent-summary", "short-quote", "adapt", "code-reuse"],
+    "defaultDecision": "No public card or excerpt until a named human/licensing reviewer records a rights conclusion. Unknown/unclear/NOASSERTION/no-license/conflicting -> hold. AGPL/custom/CC-BY-SA/NC/ND require separate review; default no code copying and no verbatim excerpts from copyrighted handbooks/books/vendor docs.",
+    "privateDataRule": "User/team internal manuals and project profiles are never included in public seed packages, public benchmarks, telemetry, CI artifacts or training. Private storage remains user-controlled."
+  }
+}
