@@ -47,6 +47,27 @@ DSH shell（一个 npm 包 / 一个 bundle / 一个版本）
 - **组合根瘦身**：`index.js` 只做装配与兼容导出；把 board/advisor/knowledge 各自拆为 `register...` 模块，禁止 SQL/业务/路由实现继续堆进入口；客户端按 board/knowledge/shared 分源并构建成现有 `./client`，或至少使用独立面板与错误边界。
 - **唯一池写者**：所有写入（新建、编辑、删除、恢复、作者合并、候选转正）只经 knowledge 应用服务；外部（流程/顾问/模型工具）最多有只读 `recall`、草稿 `proposeCandidate`（不进 active）、`changedSince(poolRev)` 派生缓存失效接口。模型/助手没有编辑、删除、批准、应用作者更新、写池的工具。
 
+## 2.1 参照你已安装的 codex 风格插件：可以，而且正好印证“单包多子插件”
+
+2026-12-22 只读核对你当前桌面 profile 的已安装包（未修改任何插件）：
+
+- **`@michengai/dsh-codex-ui@2.4.25`（Apache-2.0）**：**一个 npm 包**，`dsh.bundle.patch: ./cordis.patch.yml` 一次插入 7 个 Cordis 条目：`codex-ui-session-title`、`codex-ui-settings-skin`、`codex-ui-composer`、`codex-ui-sidebar`、`codex-ui-theme`、`codex-ui-desktop-menu`、`codex-ui`。每个条目是该包的一个子路径导出（如 `./composer`、`./sidebar`、`./theme`），各自导出 `name/apply/inject`；只有一个包级 `dsh.client` 与 `./client` bundle。子插件可单独停用，Host 侧端点如实报告 enabled 状态，客户端在停用/不可达时回退官方 UI。
+- **`dsh-browser-playwright-codex@0.9.1`**：同样是一个包通过多个子路径导出 `./service`、`./playwright`、`./tool`、`./plugin`、`./client`，不是每个能力一个 npm 包。
+
+**可借鉴的模式：**
+
+1. **“插件组”的体验完全可以在单包内实现**：一个 bundle 多个 Cordis 条目、各自启停、客户端自动回退，不需要为了多子插件先发多个 npm 包。我们的 `project-knowledge` 可作为同包的独立条目/子路径导出（默认 disabled），UI 独立挂载；地图/归纳以后最多再作为知识域内的可选条目。
+2. **独立开关 + 优雅回退是 DSH 惯例**：关闭 `project-knowledge` 时看板/五阶段/顾问/官方 UI 完全照常；知识面板不调用后端、不展示半坏数据；模型召回再设独立开关。
+3. **统一包版本反而带来整体性**：codex UI 的多个子插件共享一个版本和一次发布验证；我们的池、作者合并保护、UI、检索正需要这种版本一致性，避免跨包协议漂移。
+
+**不能照搬的地方（因为知识池是有状态、含隐私、升级零覆盖的核心数据）：**
+
+- codex UI 是可选、以展示为主的 UI 覆盖，子插件状态可较宽松；知识池是用户唯一正本，`pool.sqlite`、迁移、删除保护、作者合并必须由 knowledge 独占并严格事务化，不能把 disabled 判断留给客户端或仅靠端点报告。
+- 不照搬它的 `auth:"anonymous"` 状态端点风格作为知识数据接口；知识读写/管理/导出必须走宿主鉴权的用户操作路径，Agent 只读/提议草稿，不能写池。
+- 单 client bundle 在 Host 子插件停用后仍可能被下载；知识 UI 必须做到停用时不挂载、不自动初始化/拉取数据，不能以“已隐藏面板”代替关闭安全与零副作用；必要时惰性加载知识 UI。
+- 不照搬它的第三方运行时依赖（如 `lucide-react`）或浏览器插件的 `playwright-core`；本项目知识模块继续保持零新增运行时依赖，优先 Node 内置能力。
+- 多子插件不等于多发布单元：它们仍共享包版本；只有实际出现独立发版节奏/独立 owner/独立安装需求时，才按本文件触发条件拆成第二个 npm 插件。
+
 ## 3. 统一池与升级零覆盖（保留 v4 方向，补协议）
 
 - **同池平等**：作者提供卡与用户自建/修改/导入卡是同一逻辑池中的平等条目，来源字段仅作出处展示/筛选，不参与检索排序、不决定信任等级；用户可修改/删除任何作者卡。
