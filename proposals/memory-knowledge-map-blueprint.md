@@ -1,9 +1,8 @@
-# 跨项目记忆、同类项目归纳与知识地图：总计划（v5）
+# 跨项目记忆、同类项目归纳与知识地图：总计划（v5.1 设计规格草案）
 
-> 状态：**规划定稿方向，协议与宿主假设待 G-1/G0 验证；尚未实现、尚未发布**。日期：2026-12-22。
-> 适用范围：分支 `feature/knowledge-memory-map`；当前公开版本仍为 4.0.0；`main` 保持干净，不混入新版本工作。
-> 配套资料：[作者初始内容候选来源](memory-seed-sources.json)、[封装 ADR 附件](packaging-decision.md)。若附件与本总计划不一致，以本总计划为准。
-> 本文合并了多轮产品/架构/知识图谱/检索/UX/安全/现实检验专家意见与用户纠偏，替代此前 v3/v4 及分散计划。
+> 状态：**设计方向与规格已补全；待人工签认 DEC 与 G-1/G0 验证；尚未实现、尚未发布**。日期：2026-12-22；复核到期：2027-01-31（到期未复核需先复核再作为依据）。
+> 适用范围：分支 `feature/knowledge-memory-map`；当前公开版本仍为 4.0.0（`package.json:3`）；`main` 保持 `8819448`，不混入新版本工作。
+> 事实源与文档层级：本文是知识池范围、契约、数据与验收设计的唯一当前源；[封装 ADR 附件](packaging-decision.md) 与 [候选来源清单](memory-seed-sources.json) 从属于本文；正文中带“草案/待签认/待验证”的内容是提议，不是已批准决定或已实现事实。4.0.0 的历史验证只证明旧版本，不证明本计划已实现。本文替代此前 v3/v4 及分散计划。
 
 ## 0. 计划摘要
 
@@ -136,6 +135,9 @@
 3. **彻底清除（Purge）**：不可恢复；从 active、回收站、派生索引、缓存及受管历史中清除正文；备份按明确保留策略处理（可配置保留期轮换或清除触发清理，无法保证 OS/SSD/第三方备份物理擦除，必须如实披露）；已发送给模型/导出的外部副本不可撤回。
 4. **删除账本（独立于可回滚池快照）**：保存不透明删除 ID/（可选哈希）/单调序号，不含正文；放在池快照之外的独立持久位置，并随受控备份恢复流程重放。普通升级、作者更新、重装、回滚、恢复旧备份后都必须重放删除账本，不能自动复活；只有用户显式从回收站恢复才解除对应墓碑。若账本不可用/损坏，恢复流程必须 fail-closed 或明确告知并要求人工确认，不能静默把已删内容带回。
 5. **彻底清除与账本**：彻底清除可保留最小不透明 Tombstone 防作者包复活（不含正文）；若用户选择“清除删除记录”则明确告知未来同一作者 ID 可能被当作新条目再次建议；UI 如实说明。
+6. **回收站与备份保留默认值（设计规格草案，待签认）**：回收站默认不自动删除正文，仅在超过 30 天时显示老化提醒；设置允许配置自动清理窗口（7–90 天，默认关闭自动清理）。受管备份默认保留最近 5 份且最长 30 天（先到者为准）；备份必须为一致性快照。彻底清除时：清除 active/回收站/修订历史/FTS 缓存/派生索引中该条目，并使/重写含该条目的受管备份为不含该条目的新快照（旧快照移除或作废，用户显式确认时告知“历史恢复点会减少”）；无法改写的系统/外部/离线备份不在承诺范围，UI 必须明确列出当前实际保留位置与到期时间。任何时刻不得用“已彻底删除”覆盖仍含正文的受管备份。
+7. **删除账本物理契约（草案）**：位于池数据库和受管备份快照之外的独立目录 `knowledge/ledger/`（例如 `deletions.ndjson`），只追加，记录 `seq`、单调链式哈希、不透明 `entryKey`（作者卡命名空间或 UUID 的哈希，不存标题/正文/原路径）、事件类型（trash/restore/purge/clear-tombstone）、时间；恢复备份或作者包合并前先重放当前账本；若账本缺失、校验失败或版本不兼容，自动恢复/合并 fail-closed 并提示人工处理，不允许静默带回已删正文；账本本身备份与清理策略独立记录。
+8. **备份/恢复验收口径（草案）**：受管备份必须能通过 `integrity_check` 恢复；恢复后应用删除账本、核对 `pool_rev` 与条目哈希；如果用户明确选择“恢复删除前的内容”，只能通过回收站/恢复入口逐项确认，并留下恢复事件。
 
 ### 4.4 P0 升级保护不变量（G1 必须用真实测试证明）
 
@@ -225,6 +227,55 @@
 4. **关闭不删数据**：停用总开关、卸载/重装默认保留 profile 数据；只有用户显式“彻底清除”才清池正文；删除账本独立于池快照，恢复旧备份不复活已删内容。
 5. **同包内做不到的**：代码仍会随 npm 包下载、与核心共享版本号与发布流水线，同 OS 用户/同进程的通用文件/终端/原生崩溃风险仍在；若要求“不用知识的人完全不安装知识代码/独立发版”，触发未来拆包条件，拆包后也仍需先验证 DSH 多包安装升级与真实隔离。
 
+### 5.6 契约、配置与数据规格（设计草案，实现前由 G0 冻结）
+
+> 以下为设计目标与建议形状，不表示 DSH 或本插件已有实现；G0 需在真实宿主探针后冻结最终字段名/路由/存储细节。
+
+**同包目录/导出（草案）**
+
+```text
+package.json  新增 exports["./knowledge"] = "./knowledge/index.mjs"（及必要 types）；files 增加 "knowledge"（不增加 runtime dependencies）
+cordis.patch.yml  保持现有 preset/board row 不变；新增可选 row：id: project-knowledge，name: '@yitian951012/dsh-project-dev-flow/knowledge'（默认不启用/用户显式开启；具体默认 disabled 语法按已安装 DSH 行为在 G-1 验证）
+knowledge/
+  index.mjs                 可选 Cordis entry：name/inject/apply；仅启用时动态 import 其余模块
+  contract/                 版本化 DTO、错误码、KnowledgeRecallPort、信封格式
+  domain/                   items/revisions/manual/projects/candidates/relations/merge/policy
+  application/              commands/queries/recall/proposeCandidate
+  infra/                    sqlite-pool、migrations、backup、deletion-ledger、author-pack、fts-projection
+  adapters/                 http-routes、tools(read/propose only)、ui bridge
+  author-packs/<packVersion>/manifest.json cards.json  纯数据；首个真实版本须过权利/审校
+client/knowledge/           独立知识 UI 源码/组件（构建仍产出现有 ./client bundle；关闭时不挂载/不请求）
+tests/knowledge/            P0/G1 用例与故障注入夹具；tests/architecture/ 依赖方向断言
+```
+
+**配置契约（建议键；默认值必须 fail-closed）**
+
+```yaml
+knowledge:
+  enabled: false            # 总开关；对应可选 Cordis 子插件；关闭不建库/不加载模块/不注册路由工具
+  modelRecall: false        # 模型召回/assist/知识工具第二开关；enabled=false 时恒无效
+  manualImport: true        # 仅本地 Markdown/纯文本导入；enabled=true 下生效（若首版分期可设 false）
+  map: false                # 4.3 条件项；未实现前配置为 true 应报 unsupported/保持关闭
+  induction: false          # 4.3 条件项；仅人工触发草稿
+  autoCapture: false        # 首版无此能力；未知/true 应拒绝或明确 unsupported，不静默开启
+  recycleAutoPurgeDays: 0   # 0=不自动清理回收站；可配置 7–90，需用户确认
+  backupRetention:
+    maxSnapshots: 5
+    maxAgeDays: 30
+```
+
+- 非法/未知配置不得默认打开危险能力；配置读取失败时知识域停用并返回类型化原因，不影响核心。开关矩阵与关闭零副作用见 §5.5。
+
+**端口与接口（草案）**
+
+- `KnowledgeRecallPort`（流程域唯一内部依赖，版本化 v1）：
+  `recall({ query, scope?, projectRef?, stage?, audience:'model-context'|'ui', limit, signal }) -> { ok:true, portVersion, poolRev, items:[{entryId, rev, kind, title, excerpt, provenance, updatedAt, sensitivity?}], truncated } | { ok:false, code:'off'|'disabled'|'not-ready'|'unavailable'|'timeout'|'aborted'|'invalid-request', recoverable }`。
+  `audience='model-context'` 时由 knowledge 内部硬过滤 `modelAccess=allow`、active/非删除、适用范围与预算；流程/看板不传 `includePrivate` 之类提权参数，不重排、不直接读库；错误/超时 fail-open 到“无记忆继续”，不伪造“无匹配”。
+- `proposeCandidate({ kind, payload, sourceRefs, runId, idempotencyKey }) -> { ok:true, candidateId, state:'draft' } | typed error`：只写不可检索草稿，不触碰 active/作者保护；首版 4.1 不注册任何模型工具。
+- HTTP `/project-knowledge/*`（与 `/project-board/*` 分离）：建议 `GET /status`、`GET /items`、`GET /items/:id`、`POST /items`、`PATCH /items/:id`（`ifRev`）、`POST /items/:id/archive|trash|restore|purge`、`GET /updates`、`POST /updates/apply`（包哈希+diff hash+选择集）、`GET /export`/`POST /export`、`GET /trash`；写动作需宿主鉴权与真实用户操作语义/CSRF/操作回执，禁止请求体自报 actor 或模型 confirm 布尔值；所有写动作带 `opId` 幂等与期望版本；只读状态端点可匿名仅限无数据状态，不暴露正文/标题/计数/路径。
+- **类型与状态模型（草案）**：`items` 表含 `id, kind(card|manual_clause|manual_project|candidate|relation), provenance(author_pack|user|user_edited|project_candidate), based_on_author(id,packVersion,rev,hash)?, title, body, scope_json, sensitivity, model_access, user_edited(bool粘滞), state(active|archived|trashed), local_rev, created_at, updated_at`；手册原文/章节、修订历史、候选、关系、作者包应用记录、索引投影分别独立表/约束；不把阶段/lane/done/顾问等流程字段写进池 schema。
+- 稳定数据路径沿用 `<profile>/plugin-data/yitian951012.dsh-project-dev-flow/knowledge/`（`DATA_OWNER_ID` 固定）；`pool.sqlite` 与 `ledger/`、`backups/`、`derived/`、`author-packs` 安装目录分离；看板/注册表不共用事务、锁、rev。
+
 ## 6. 检索、模型召回与归纳
 
 ### 6.1 统一检索规则
@@ -271,7 +322,40 @@
 - 默认 off：未启用无池文件、无工具/路由/钩子/注入/网络；损坏 DB/锁死/worker 卡住/超大输入时核心看板/技能/顾问照常；现有 380 单测+2 作者侧+12 烟测全过，新增 P0 守卫做变异验证；性能预算（如加载 p95 增量≤50ms 等先冻结）达标。
 - 价值证据：作者初始卡/用户卡的真实任务配对评估；若只是模型已知常识或净收益不成立，缩窄或停止作者包/召回扩展。
 
-### 8.4 评估指标
+### 8.4 G2：核心非回归、默认关闭与故障隔离门
+
+- **核心基线不删减**：`node scripts/verify.mjs --json`（validate / sources / lock / patch / tests / test:source / pack 七步）必须 exit 0；现有 380 单测、2 项作者侧测试与既有烟测不得删、skip 或弱化；已有 12 项烟测/真实宿主路径按 `AUTHORING.md` 执行并留存 commit、命令、exit code、原始日志。若本轮仅修改文档，不把既有通过声称为知识功能通过。
+- **默认 off 零副作用**：全新隔离 profile、`knowledge.enabled=false` 时无 `knowledge/` 文件或数据库、无知识路由/工具/hooks/guidance、无注入、无网络/模型请求；流程技能、看板读写/CAS/撤销/绑定、顾问默认 off 全部与 4.0.0 一致。
+- **开关/故障不拖累核心**：`knowledge.enabled=true` 时注入损坏 DB、锁死、worker 崩溃/挂起、只读目录、超大输入、索引失败、迁移失败；核心看板/技能/顾问/聊天仍可用，知识域只返回类型化错误；`on→off→on` 数据保留、无重复注册/旧监听器/陈旧缓存。
+- **拟冻结性能预算（G0 DEC 签认后生效，不得事后放宽）**：启用/加载耗时 p95 增量 ≤50ms 且 ≤10%；空闲 RSS 增量 ≤8MiB；核心看板请求 p95 增量 ≤5% 且 ≤5ms；off/idle 无单次 >50ms 事件循环停顿；本地检索/召回 p95 ≤150ms（具体基准口径在 G0 冻结）。
+- **支持矩阵诚实**：公开声明以 `package.json:61-62` 的 engines 与实测宿主为准；新增知识与 SQLite 能力只能在真实 DSH 宿主/声明平台有证据的范围声明，缺证据就收窄支持声明，不用“纯 JS/零依赖”替代宿主实测。
+
+### 8.5 G3/G4：后续条件能力的独立门
+
+- **G3（4.2 模型召回/assist）**：必须另有 DEC；默认 off；预注册至少 24 个成对任务、跨至少 2 个任务族、同模型/预算/工具，随机/平衡顺序，盲评；相对无池基线成功率净提升点估计 ≥+10 个百分点，且全生命周期成本/成功任务下降 ≥20%，严重误导=0；全部来源默认 `modelAccess=never`，经逐卡/明确范围授权才可召回；未授权/删除/回收站/`local-only` canary 在模型输入/工具参数/日志/遥测中出现次数=0；任何一次泄漏或覆盖保护失效即停止该能力，失败就停在本地手动池。
+- **G4（4.3 知识地图/归纳）**：必须另有 DEC；先证明用户存在列表/搜索难以满足的导航需求，对照列表基线在真实找资料/决策任务上显著省时或减错（建议相对改善 ≥20%）且无权限/删除同步回归；地图完全可重建、删除即时一致；归纳只能人工触发并只产草稿，确认后入池，不能自动写入/修改/删除任何卡；不满足则不实现或不做，不以节点数/点击量立项。
+
+### 8.6 验收命令、证据与阈值口径
+
+- **本轮设计文档阶段（已执行/待执行）**：文档链接/JSON/`git diff --check` 自检；提交前运行 `node scripts/verify.mjs --json` 并记录 exit code 与 commit（结果见提交/交付说明）。这是文档与既有核心回归，不是知识功能 G1 证据。
+- **G-1 计划命令（尚未实现/未跑，标注“计划，未跑”）**：新增宿主探针脚本（建议 `scripts/knowledge/host-data-probe.mjs`）在隔离 `DSH_HOME`/profile 用正式 4.0.0 tgz 跑 remove→add 至少 5 轮，输出每轮 `plugin-data` 金丝雀目录/文件 SHA-256 对比；另在真实 DSH 进程内探测 `node:sqlite`、FTS5、WAL、backup、busy/rename 行为并记录结果。只在本机 CLI Node 做的探针不计为宿主证据。
+- **G1 计划判据（尚未实现/未跑）**：新增 `tests/knowledge/*`、`tests/architecture/*`；每个 P0 守护必须配“改坏→变红→改回→变绿”记录与必违规负样本；采用真实进程 kill/锁/磁盘满故障注入，不只 mock 返回；现有基线命令与测试数量不可减少。
+- **来源/评测建议阈值（G0 签认后冻结）**：来源引文可定位/无虚构引文=100%，重大法律/安全/许可错误=0，普通材料主张无依据率 ≤2–5%；检索金标 ≥60–100 条查询（含无答案/过期/冲突/隐私负样本），无答案误注入 ≤5%，Recall@5 ≥0.85（召回能力上线门），公开种子仅在确认性配对中胜过“直接查官方原文”的强基线才产品化；所有阈值改动作为判据变更需授权并留反向验证记录。
+
+### 8.7 不变量登记表（设计守卫，状态均为“未验证，待 G1”）
+
+| ID | 守什么 | 谁在守/机制 | 假绿风险 | 反向验证（G1 必做） |
+| :--- | :--- | :--- | :--- | :--- |
+| INV-01 | 安装/升级/回滚不写池正文 | 安装钩子无池写入口；升级前后内容表哈希对比；knowledge 独占写 | 只测正常路径、上层调用仍隐式初始化池 | 注入升级时写池调用/回填默认卡，P0 用例必须变红；撤回后变绿 |
+| INV-02 | 用户修改永不被自动覆盖 | `userEdited` 粘滞位 + 合并谓词 + 事务重检 | 用 contentHash 比较导致改回原文被覆盖；UI 与存储不一致 | 改成仅按内容哈希判断，测试必须变红；改回绿 |
+| INV-03 | 删除不被升级/备份恢复复活 | 独立删除账本 + 恢复前重放 + 手动恢复唯一入口 | tombstone 仅在池内；账本丢失/损坏被静默忽略 | 移除账本/跳过重放/恢复旧备份，测试必须变红；恢复后绿 |
+| INV-04 | 来源不参与排序/可信度 | 同一检索服务统一评分；provenance 仅展示/筛选 | 在某个入口（UI/工具/召回）私自加权或过滤 | 修改评分加入 provenance 权重，排序等价用例必须变红 |
+| INV-05 | 默认关闭/子开关零副作用 | 懒加载可选 Cordis 条目；运行时注册断言；关闭清理 disposer | 顶层静态 import/启动建库；仅隐藏按钮但接口仍注册 | 在默认 off 路径强制注册路由/工具或建库，负向用例必须变红 |
+| INV-06 | 模型外发默认拒绝、授权可撤销 | `modelAccess` 默认 never + knowledge 唯一召回入口硬过滤 | 调用方自过滤；UI 授权状态与后端不同步；缓存绕过 | 默认/未授权/已删除内容放置 canary，强制请求召回必须零外发；开启允许才可出现对应片段 |
+| INV-07 | 核心流程不依赖知识域 | 依赖方向静态断言；入口组合根；故障注入测试 | 仅单测 mock 正常路径，真实宿主顶层崩溃或阻塞 | 在 knowledge 加载/迁移/索引处注入异常，核心旅程必须仍通过；破坏依赖方向必须静态检查变红 |
+| INV-08 | 彻底清除不残留受管正文 | active/回收站/历史/FTS/缓存清除 + 受管备份重写/作废流程 | 只删主表；历史/备份/WAL 残留；账本含正文 | 放合成唯一 canary，purge 后扫描插件控制的库/索引/历史/备份/日志必须零命中；漏清任一项测试变红 |
+
+### 8.8 评估指标
 
 - 三轨：① 来源/主张保真（无虚构引文/严重错误/许可问题=0；普通无依据率先≤5%）；② 影子/基准/历史任务（强基线：直接查官方原文 RAG，不只空上下文）；③ 预注册配对干预（同任务/模型/预算，≥24 对方向验证，确认集≥60 或功效模拟；任务成功率净提升≥+10pp、全成本降≥20%、严重伤害=0 为待冻结候选门槛）。
 - 主指标：正确/有效复用与可避免重复造轮子或返工占比下降、净节省（扣维护/审批/模型成本）；不被卡数/节点数/下载量/点击量替代。
@@ -294,4 +378,14 @@
 - 仓库：`E:\dsh-workspace\项目管理\dsh-project-dev-flow`，分支 `feature/knowledge-memory-map`；`main` 为 `8819448`，不含知识计划提交；后续新版本实现、文档、实验只在本功能分支/其子分支，合并回 main 需用户明确确认。
 - 当前已发布版本 4.0.0；本轮没有运行时修改、没有新增依赖、没有发布；现有 380 测试与 12 烟测记录属于 4.0 历史证据，不能代替新知识模块的 G-1/G1 证据。
 - 文档关系：本文件为总计划；[packaging-decision.md](packaging-decision.md) 为封装 ADR 细节；[memory-seed-sources.json](memory-seed-sources.json) 为候选来源台账（非已清权内容）；README 链接仍标“规划中、尚未实现”。
-- 下一步（G0）：先按仓库流程登记封装/数据/隐私 DEC，再执行 G-1 宿主 `plugin-data` 保活与真实 SQLite 探针；同时只选 1–2 个窄主题做作者内容权利清理与小样、冻结评测基线；未过门不进入 4.1 实现。
+- 下一步（G0）：先由用户签认 §11 的 DEC 草案并登记到权威决策日志，再执行 G-1 宿主 `plugin-data` 保活与真实 SQLite 探针；同时只选 1–2 个窄主题做作者内容权利清理与小样、冻结评测基线；未过门不进入 4.1 实现。
+
+## 11. 决策记录草案与待签认清单（拟登记 DEC-031，未签认）
+
+> 状态：**提议（proposed），不是已接受决定，不进入实现**。编号/登记位置由项目维护者确认；签认人：项目所有者/用户。以下为建议冻结内容，确认后写回权威决策台账并作为 G0/G1 执行依据。
+
+- **范围/契约决策**：在 `@yitian951012/dsh-project-dev-flow` 同包内新增默认关闭的可选 `project-knowledge` Cordis 子插件/模块；统一知识池归 knowledge 独占；作者初始内容为纯数据包；流程仅经版本化只读 `KnowledgeRecallPort` 交互；用户可编辑/删除任何卡；来源不参与排序；不写 docs/board/DEC、不改变现有 4.0 契约。
+- **数据/升级决策**：池位于稳定 `plugin-data/.../knowledge/`，与看板/注册表独立事务；安装/升级/回滚不写池；用户修改粘滞保护、删除不复活；独立删除账本+重放；受管备份快照保留默认最近 5 份/最长 30 天，purge 清理/重写作废含该条目的受管备份；回收站默认不自动清理（可配置 7–90 天）；删除账本缺失/损坏时自动恢复/合并 fail-closed。
+- **隐私/模型决策**：`knowledge.enabled=true` 与 `modelRecall=true` 两个默认关闭开关；所有来源（含作者卡）默认 `modelAccess=never`；模型/助手仅只读召回与草稿提议，无写/删/批准/合并工具；canary 零泄漏停止线。
+- **评测/发布决策**：候选阈值先写入 DEC 并在 G0 冻结（§8.4–§8.6）；4.1 仅 G-1+G0+G1+G2 全过后另立 DEC 发布；4.2/4.3 各自另立 DEC；`main` 不直接接收新版本提交，合并/发布需用户明确确认。
+- **待签认/待指定项**：① 首发 1–2 个作者内容窄主题；② 内容审校人、许可/法务审校人（不得由初稿生成者兼任；暂无则只允许空池/合成夹具技术验证，不发布作者卡）；③ 独立评测/验收人；④ 维护工时与更新节奏预算；⑤ 首次版本代号 4.1.0 是否采用；⑥ 上述默认保留窗口与阈值是否按草案冻结。未确认前仅可做 G-1/G0 的本地、隔离、只读/合成验证，不实施 4.1。

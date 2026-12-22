@@ -1,7 +1,7 @@
 # 封装决策 ADR 附件：单插件、插件组还是模块化单体
 
 > 状态：**已并入总计划 v5；本文保留封装决策的详细论证。若与总计划不一致，以总计划为准**。日期：2026-12-22。
-> 分支：`feature/knowledge-memory-map`。关联：[知识池总计划 v5](memory-knowledge-map-blueprint.md)、[作者初始内容候选来源](memory-seed-sources.json)。当前可发布版本仍为 4.0.0，知识功能尚未实现。
+> 分支：`feature/knowledge-memory-map`。关联：[知识池总计划 v5.1](memory-knowledge-map-blueprint.md)、[作者初始内容候选来源](memory-seed-sources.json)。当前可发布版本仍为 4.0.0，知识功能尚未实现。
 
 ## 0. 结论
 
