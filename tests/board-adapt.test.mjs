@@ -48,7 +48,7 @@ test('适配脚本：识别非框架命名的表，缺角色时退出 1 并写�
   assert.equal(manifest.docsRoot, 'docs')
   assert.deepEqual(manifest.tables.map((t) => t.role).sort(), ['status', 'wbs'])
   assert.deepEqual(manifest.tables.map((t) => t.file).sort(), ['STATUS.md', 'TASKS.md'])
-  assert.deepEqual(manifest.stageMap, { A: 'STAGE-2', B: 'STAGE-2' }, '只应为项目真实存在的 STAGE-2 写入映射')
+  assert.equal(Object.hasOwn(manifest, 'stageMap'), false, 'A/B 无真实命中、FE 目标 STAGE-3 不存在：不得写入死默认键')
 })
 
 test('清单生效：导入器按清单钉角色，文件名不匹配也能派生卡片', () => {
@@ -122,4 +122,58 @@ test('适配脚本：单行台账也算角色（脚手架刚生出来的 1 条�
   assert.match(run.stdout, /decisions@L/, '单行待裁决表必须计入 decisions 角色')
   assert.match(run.stdout, /issues@L/, '单行剩余问题表必须计入 issues 角色')
   assert.match(run.stdout, /next@L/, '单行下一步清单必须计入 next 角色')
+})
+
+test('适配脚本：默认 stageMap 只写入有真实命中且目标存在的键（部分命中不补零命中键）', () => {
+  const root = fixture()
+  // 阶段 1/2/3 都存在：A/B 目标有效但没有任何 A-/B- 记录，FE 只命中 FE-01/FE-02。
+  writeFileSync(join(root, 'docs', 'STATUS.md'), `# 状态
+
+| 阶段 | 名称 | 状态 | 交付物 | 关键说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| **1** | 调研 | ✅ | - | 完成 |
+| **2** | PRD | 🟡 | - | 进行 |
+| **3** | 实现 | ❌ | - | 未开始 |
+`)
+  const run = spawnSync(process.execPath, [ADAPT, '--root', root, '--write'], { encoding: 'utf8' })
+  assert.equal(run.status, 1, '只有 2 个角色，仍按角色缺口退出 1')
+  const manifest = JSON.parse(readFileSync(join(root, '.dsh', 'project-board', 'manifest.json'), 'utf8'))
+  assert.deepEqual(manifest.stageMap, { FE: 'STAGE-3' }, '只写 FE：BE/CONN 无记录，A/B 零命中，P 目标 STAGE-4 不存在')
+  assert.match(run.stdout, /仅写入有真实命中且目标存在的键/, '写清单时要说明默认映射来自真实命中')
+
+  const imported = spawnSync(process.execPath, [IMPORT, '--root', root], { encoding: 'utf8' })
+  assert.equal(imported.status, 0, imported.stderr)
+  const board = JSON.parse(readFileSync(join(root, '.dsh', 'project-board', 'board.json'), 'utf8'))
+  assert.equal(board.items.find((i) => i.id === 'FE-01').derived.stage, 'STAGE-3')
+})
+
+test('适配脚本：已有清单的零命中 stageMap 必须明确告警，且只读运行不改清单', async () => {
+  const { scaffoldDocs } = await import('../scripts/scaffold-docs.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'adapt-dead-'))
+  scaffoldDocs(root, { write: true })
+  const manifestPath = join(root, '.dsh', 'project-board', 'manifest.json')
+  const before = readFileSync(manifestPath, 'utf8')
+  assert.ok(JSON.parse(before).stageMap.A, '脚手架夹具应自带 A/B 零命中键')
+
+  const run = spawnSync(process.execPath, [ADAPT, '--root', root], { encoding: 'utf8' })
+  assert.equal(run.status, 0, `五个角色齐全应退出 0\n${run.stdout}\n${run.stderr}`)
+  const output = `${run.stdout}\n${run.stderr}`
+  assert.match(output, /零命中/, '零命中 stageMap 不能静默健康')
+  assert.match(output, /零命中键：A、B|零命中键：B、A/, '要报出具体零命中键')
+  assert.match(output, /文档覆盖：登记 5\/5/, '要给出 discovered/registered 覆盖')
+  assert.equal(readFileSync(manifestPath, 'utf8'), before, '只读适配不得改写已有清单')
+})
+
+test('适配脚本：--write 保留已有显式 stageMap（含零命中键）并告警，不自动删改项目配置', async () => {
+  const { scaffoldDocs } = await import('../scripts/scaffold-docs.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'adapt-keep-dead-'))
+  scaffoldDocs(root, { write: true })
+  const manifestPath = join(root, '.dsh', 'project-board', 'manifest.json')
+  const before = JSON.parse(readFileSync(manifestPath, 'utf8'))
+
+  const run = spawnSync(process.execPath, [ADAPT, '--root', root, '--write'], { encoding: 'utf8' })
+  assert.equal(run.status, 0, `五个角色齐全应退出 0\n${run.stdout}\n${run.stderr}`)
+  assert.match(`${run.stdout}\n${run.stderr}`, /零命中/)
+  const after = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  assert.deepEqual(after.stageMap, before.stageMap, '显式 stageMap 不因零命中被自动删除/改写')
 })

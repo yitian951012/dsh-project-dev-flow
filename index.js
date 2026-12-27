@@ -2,7 +2,7 @@ import { existsSync, statSync, unlinkSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildBoard, resolveProjectPaths } from './scripts/import-board.mjs'
+import { buildBoard, buildBoardDiagnostics, emptyBoardDiagnostics, resolveProjectPaths } from './scripts/import-board.mjs'
 import { scaffoldDocs } from './scripts/scaffold-docs.mjs'
 import { mergeProjects, readRegistry, registryPath, uniqueProjectId, updateRegistry } from './scripts/project-registry.mjs'
 import { inspectPathContainment } from './scripts/path-guard.mjs'
@@ -429,6 +429,18 @@ function computeBoardDrift(root, docs, board) {
 }
 
 /**
+ * 只读映射/文档诊断（不进 board.json，只在响应里）：计算失败时降级为空诊断 + warnings，
+ * 绝不影响 /board 原有的 board 读取与 drift 结论。
+ */
+function computeBoardDiagnostics(root, docs) {
+  try {
+    return buildBoardDiagnostics(root, { docs })
+  } catch (error) {
+    return emptyBoardDiagnostics(`诊断不可用：${String(error?.message ?? error)}`)
+  }
+}
+
+/**
  * 与本请求实际读取路径不同的另一份 board.json（默认路径或 manifest 路径）。
  * 两个方向都查：升级用户留下的默认文件、以及显式 board 旁路时的清单文件都会被暴露。
  * 只认 schemaVersion=1 的可读文件；两边都存在时优先清单声明的那份，项目外候选一律不报。
@@ -491,8 +503,10 @@ export function createBoardRoutes(config, runtime = {}) {
     }
     const drift = computeBoardDrift(target.root, target.docs, read.board)
     if (drift) drift.orphanBoard = orphanBoardFile(target.root, target.boardPath)
+    // 诊断是响应层附加的只读字段：不写回 board.json，v1 契约字段不加不改。
+    const diagnostics = computeBoardDiagnostics(target.root, target.docs)
     // notices 只新增字段：让面板能看到“旧绑定按清单调整 / 清单损坏回默认 / 路径越界”。
-    sendJson(response, 200, { ok: true, board: read.board, drift, notices: target.notices })
+    sendJson(response, 200, { ok: true, board: read.board, drift, diagnostics, notices: target.notices })
   }
 
   const projectsHandler = (request, response) => {

@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildBoard, loadManifest, resolveProjectPaths, tableRole, tables } from './import-board.mjs'
+import { buildBoard, buildBoardDiagnostics, isNodeKind, loadManifest, resolveProjectPaths, stageMapKeyOf, tableRole, tables } from './import-board.mjs'
 
 const DEFAULT_STAGE_PREFIXES = {
   A: 'STAGE-2',
@@ -22,17 +22,23 @@ const DEFAULT_STAGE_PREFIXES = {
   P: 'STAGE-4'
 }
 
-/** 根据项目真实存在的 STAGE-* 节点推导默认 stageMap（目标 STAGE 不存在则不写入）。 */
+/**
+ * 根据项目真实记录与现存阶段/门禁节点推导默认 stageMap：
+ * 只写入真实非节点记录里实际有命中（完整 ID 或首段前缀，与导入器同口径）且目标节点存在的键。
+ * 没有命中/目标不存在的默认键一个都不写（宁可不配，也不制造零命中死键）。
+ */
 export function defaultStageMapFor(root, docsDir) {
   const built = buildBoard(root, { docs: docsDir, manifest: null })
-  const stageIds = new Set(
-    (built.body?.items ?? [])
-      .filter((it) => it.kind === 'stage')
-      .map((it) => String(it.id).toUpperCase())
+  const items = built.body?.items ?? []
+  const nodeIds = new Set(
+    items.filter((it) => isNodeKind(it.kind)).map((it) => String(it.id).toUpperCase())
   )
+  const records = items.filter((it) => !isNodeKind(it.kind))
   const stageMap = {}
   for (const [prefix, target] of Object.entries(DEFAULT_STAGE_PREFIXES)) {
-    if (stageIds.has(target)) stageMap[prefix] = target
+    if (!nodeIds.has(target)) continue
+    const hits = records.filter((it) => stageMapKeyOf(DEFAULT_STAGE_PREFIXES, String(it.id)) === prefix).length
+    if (hits > 0) stageMap[prefix] = target
   }
   return Object.keys(stageMap).length > 0 ? stageMap : undefined
 }
@@ -47,6 +53,27 @@ const ROLES = [
 
 /** 表解析角色 → 清单角色：清单对外只用 status/wbs/decisions/issues/next。 */
 const MANIFEST_ROLE = { stage: 'status', wbs: 'wbs', decision: 'decisions', issue: 'issues', next: 'next' }
+
+/** 打印只读诊断：文档覆盖、每键命中/目标有效性、映射覆盖与 warnings；绝不改写清单。 */
+function printDiagnostics(diagnostics) {
+  const { discovered, registered } = diagnostics.docs
+  const m = diagnostics.mapping
+  console.log(`文档覆盖：登记 ${registered}/${discovered} 份顶层 Markdown 为看板来源`)
+  console.log(`映射覆盖：${m.mapped}/${m.total} 条非节点记录已映射到现存阶段/门禁（未映射 ${m.unmapped} 条）`)
+  if (m.present) {
+    for (const k of m.keys) {
+      const flags = []
+      if (k.hits === 0) flags.push('零命中')
+      if (!k.targetExists) flags.push('目标节点不存在')
+      console.log(`  stageMap.${k.key} → ${k.target}：命中 ${k.hits} 条${flags.length ? `（${flags.join('，')}）` : ''}`)
+    }
+    if (m.zeroHitKeys.length > 0) console.log(`  ⚠ 零命中键：${m.zeroHitKeys.join('、')}`)
+    if (m.invalidTargetKeys.length > 0) console.log(`  ⚠ 无效目标键：${m.invalidTargetKeys.join('、')}`)
+  } else if (m.total > 0) {
+    console.log('  ⚠ 未配置 stageMap')
+  }
+  for (const w of diagnostics.warnings) console.error(`⚠ ${w}`)
+}
 
 function parseArgs(argv) {
   const out = { root: null, docs: null, write: false }
@@ -114,11 +141,20 @@ function main(argv) {
   const { found, fileReport, error } = scan(docsDir)
   if (error) { console.error(error); return 2 }
 
+  // 只读诊断：已有清单的零命中 stageMap 必须显式告警，不能静默当作健康；不自动改清单。
+  let diagnostics = null
+  try {
+    diagnostics = buildBoardDiagnostics(root, { docs: docsDir })
+  } catch (diagError) {
+    console.error(`⚠ 诊断不可用：${String(diagError?.message ?? diagError)}`)
+  }
+
   console.log(`项目：${root}`)
   console.log(`文档目录：${paths.docsRel}（${fileReport.length} 个文件含可识别表）`)
   for (const f of fileReport) {
     console.log(`  ${f.file}: ${f.roles.map((r) => `${r.role}@L${r.line}(${r.rows}行)`).join(', ')}`)
   }
+  if (diagnostics) printDiagnostics(diagnostics)
 
   const missing = ROLES.filter((r) => !found.some((f) => f.role === r.role))
   console.log('')
@@ -146,6 +182,13 @@ function main(argv) {
     writeFileSync(out, `${JSON.stringify(payload, null, 2)}\n`)
     console.log('')
     console.log(`✔ 已写入清单：${relative(root, out)}（${payload.tables.length} 条）`)
+    if (manifest?.stageMap) {
+      console.log('  已保留现有清单的 stageMap 原样（不自动删改键；零命中/无效目标见上方诊断，请人工修正）')
+    } else if (stageMap) {
+      console.log(`  默认 stageMap 仅写入有真实命中且目标存在的键：${JSON.stringify(stageMap)}`)
+    } else {
+      console.log('  未生成默认 stageMap：没有真实命中且目标存在的默认键')
+    }
     console.log(`  然后：node scripts/import-board.mjs --root "${root}"`)
   }
 

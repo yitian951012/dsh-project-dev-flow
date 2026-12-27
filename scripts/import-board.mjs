@@ -305,6 +305,22 @@ export const TABLE_ROLE_FOR_MANIFEST = {
   status: 'stage', wbs: 'wbs', decisions: 'decision', issues: 'issue', next: 'next'
 }
 
+/** 节点种类：阶段/门禁是矩阵固定行，不是行动/风险记录（诊断映射覆盖时不计入）。 */
+export function isNodeKind(kind) {
+  return kind === 'stage' || kind === 'gate'
+}
+
+/**
+ * stageMap 命中键：完整 ID 优先，其次首段前缀（id.split('-')[0]）。
+ * 导入器写 derived.stage 与诊断统计命中数共用这一口径，避免两边算法漂移。
+ */
+export function stageMapKeyOf(stageMap, id) {
+  if (!plainObject(stageMap)) return null
+  if (Object.hasOwn(stageMap, id)) return id
+  const prefix = String(id).split('-')[0]
+  return Object.hasOwn(stageMap, prefix) ? prefix : null
+}
+
 /** 强制角色必须与表头签名相容，否则清单就是错的——宁可报诊断也不乱解析。 */
 export function headerMatchesRole(role, header) {
   const h = header.map(deBold)
@@ -472,9 +488,8 @@ export function buildBoard(root, options = {}) {
         if (!lane) lane = LANE_BY[`${kind}:${status}`] || 'todo'
         // 阶段归属只认清单：完整 id 或前缀命中才写，没命中就不写——不猜。
         if (manifest?.stageMap) {
-          const mapped = Object.hasOwn(manifest.stageMap, id)
-            ? manifest.stageMap[id]
-            : manifest.stageMap[String(id).split('-')[0]]
+          const key = stageMapKeyOf(manifest.stageMap, id)
+          const mapped = key === null ? undefined : manifest.stageMap[key]
           if (typeof mapped === 'string' && mapped.trim()) extra.stage = mapped.trim()
         }
         items.push({
@@ -494,6 +509,104 @@ export function buildBoard(root, options = {}) {
     groups: [...groups.values()].sort((a, b) => (a.id < b.id ? -1 : 1))
   }
   return { body, skipped, warnings, docs, error: null, errorCode: null }
+}
+
+/** 诊断降级形状：字段与正常诊断一致，只带空计数与原因 warnings，绝不让调用方拿到 undefined。 */
+export function emptyBoardDiagnostics(reason) {
+  return {
+    docs: { discovered: 0, registered: 0 },
+    mapping: { present: false, keys: [], zeroHitKeys: [], invalidTargetKeys: [], mapped: 0, unmapped: 0, total: 0 },
+    skippedTables: [],
+    warnings: reason ? [String(reason)] : []
+  }
+}
+
+/**
+ * 只读诊断：文档覆盖、stageMap 每键命中/目标有效性、映射覆盖率、跳过表与 warnings。
+ * 纯读（不写 manifest / board / docs）；计算失败时返回空诊断 + warnings，不抛错。
+ * 口径：
+ *   - docs.discovered = 解析后的 docs 目录顶层 .md 文件数；docs.registered = buildBoard 实际登记的来源文档数。
+ *   - mapping 只统计非 stage/gate 记录；hits 与导入器写 derived.stage 完全相同（完整 ID 优先，其次首段前缀）。
+ *   - mapped = derived.stage 指向现存 stage/gate 节点 id 的记录数；unmapped = total - mapped（含目标无效者）。
+ */
+export function buildBoardDiagnostics(root, options = {}) {
+  const absRoot = resolve(root)
+  let built
+  try {
+    built = buildBoard(absRoot, options)
+  } catch (error) {
+    return emptyBoardDiagnostics(`诊断不可用：${String(error?.message ?? error)}`)
+  }
+  if (!built?.body) {
+    return emptyBoardDiagnostics(`诊断不可用：${built?.error || '无法派生看板'}`)
+  }
+
+  // 取 buildBoard 实际使用的清单：显式传入 > 磁盘（与 buildBoard 的 inspectManifest 同一缓存）。
+  let manifest = null
+  if (options.manifest === null) manifest = null
+  else if (options.manifest !== undefined) manifest = validateManifest(options.manifest).ok ? options.manifest : null
+  else manifest = loadManifest(absRoot)
+  const stageMap = plainObject(manifest?.stageMap) ? manifest.stageMap : null
+
+  const items = Array.isArray(built.body.items) ? built.body.items : []
+  // 与客户端 stageOf() 同口径：节点 ID 按大写比较，避免 manifest 写小写目标时“界面已入格、诊断却判未归类”。
+  const normNodeId = (value) => String(value ?? '').trim().toUpperCase()
+  const nodeIds = new Set(items.filter((it) => isNodeKind(it.kind)).map((it) => normNodeId(it.id)))
+  const records = items.filter((it) => !isNodeKind(it.kind))
+  const total = records.length
+
+  const keys = (stageMap ? Object.keys(stageMap) : []).map((key) => {
+    const target = stageMap[key]
+    let hits = 0
+    for (const it of records) if (stageMapKeyOf(stageMap, String(it.id)) === key) hits += 1
+    return { key, target, hits, targetExists: nodeIds.has(normNodeId(target)) }
+  })
+  const zeroHitKeys = keys.filter((k) => k.hits === 0).map((k) => k.key)
+  const invalidTargetKeys = keys.filter((k) => !k.targetExists).map((k) => k.key)
+  const mapped = records.filter((it) => typeof it?.derived?.stage === 'string' && nodeIds.has(normNodeId(it.derived.stage))).length
+  const unmapped = total - mapped
+  const present = keys.length > 0
+
+  // 文档发现数：与导入器一致的 docs 路径解析（显式 > 清单 > 默认，越界回退规则同源）。
+  let discovered = 0
+  let discoveryError = null
+  try {
+    const paths = resolveProjectPaths(absRoot, { docs: options.docs, manifest })
+    if (!paths.docsOutsideRoot) {
+      for (const entry of readdirSync(paths.docs, { withFileTypes: true })) {
+        if (entry.isFile() && entry.name.endsWith('.md')) discovered += 1
+      }
+    }
+  } catch (error) {
+    discoveryError = error
+  }
+  const registered = built.docs.length
+
+  const warnings = [...(built.warnings ?? [])]
+  if (discoveryError) warnings.push(`无法统计 docs 顶层文档：${String(discoveryError?.message ?? discoveryError)}`)
+  if (present) {
+    if (zeroHitKeys.length > 0) {
+      warnings.push(`stageMap 零命中键：${zeroHitKeys.join('、')}（未命中任何非节点记录）`)
+    }
+    if (invalidTargetKeys.length > 0) {
+      warnings.push(`stageMap 目标节点不存在：${invalidTargetKeys.map((k) => `${k}→${stageMap[k]}`).join('、')}`)
+    }
+    if (unmapped > 0) {
+      warnings.push(`stageMap 已映射 ${mapped}/${total} 条非节点记录，仍有 ${unmapped} 条未映射到现存阶段/门禁`)
+    }
+  } else if (total > 0) {
+    warnings.push(`未配置 stageMap：${total} 条非节点记录全部未映射`)
+  }
+  if (discovered > registered) {
+    warnings.push(`docs 目录顶层 Markdown 共 ${discovered} 份，仅 ${registered} 份登记为看板来源（未登记 ${discovered - registered} 份仅作参考，不参与卡片派生）`)
+  }
+
+  return {
+    docs: { discovered, registered },
+    mapping: { present, keys, zeroHitKeys, invalidTargetKeys, mapped, unmapped, total },
+    skippedTables: (built.skipped ?? []).map((t) => ({ file: t.file, line: t.line, forced: t.forced ?? null })),
+    warnings
+  }
 }
 
 /** 把 overlay 原样贴回新主体：优先按 (kind, id) 索引（避免同 id 跨表串写），缺 kind 时回退按 id。 */
