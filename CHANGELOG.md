@@ -1,8 +1,8 @@
 # CHANGELOG
 
-## 4.0.1 — 2026-12-27（DSH 0.4.0-rc.1 适配候选，本地未发布）
+## 4.0.1 — 2026-12-27（DSH 0.4.0-rc.1 适配 + 移除最大适配版本；GitHub Release 发布）
 
-**兼容性适配（DEC-035 / DEC-036 / DEC-037；只在 `main` 维护）。** 版本 `4.0.0 → 4.0.1` 为本地候选：未推送、未创建 tag/Release、未发布 npm；npm `latest` 仍为 `4.0.0`。功能分支 `feature/knowledge-memory-map` 未改动。业务运行代码（`index.js`、`client/client.js`、`preset-budget.js`、`cordis.patch.yml`）未改；看板 schema 与阶段顾问行为不变。
+**兼容性适配（DEC-035 / DEC-036 / DEC-037 / DEC-038；只在 `main` 维护）。** 版本 `4.0.0 → 4.0.1` 正式发布到 **GitHub Release v4.0.1**；npm 4.0.1 由正式 GitHub Release 触发 GitHub Actions OIDC 自动发布（agent 不执行本地/手动 `npm publish`），发布回读在 Release 后写入 evidence。功能分支 `feature/knowledge-memory-map` 未改动。业务运行代码（`index.js`、`client/client.js`、`preset-budget.js`、`cordis.patch.yml`）未改；看板 schema 与阶段顾问行为不变。
 
 ### 变更
 

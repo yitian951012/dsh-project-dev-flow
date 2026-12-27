@@ -3,7 +3,7 @@
   "kind": "compat-evidence",
   "version": "4.0.1",
   "date": "2026-12-27",
-  "status": "local-candidate-not-published",
+  "status": "github-release-prepared",
   "runtime": {
     "dsh": "0.4.0-rc.1",
     "node": "24.22.3",
@@ -62,7 +62,7 @@
         "files": 227,
         "filename": "yitian951012-dsh-project-dev-flow-4.0.1.tgz"
       },
-      "note": "候选工作树实跑；pack 字节数会随证据定稿变化，这里只记录文件名与文件数。"
+      "note": "发布提交（tag v4.0.1）前工作树实跑；pack 字节数会随证据定稿变化，这里只记录文件名与文件数。"
     },
     "smokeProfile": {
       "command": "node scripts/smoke-profile.mjs",
@@ -115,6 +115,6 @@
     "real-model sessions, auto advisor E2E and board sync/complete-confirm write actions on 0.4.0-rc.1 were not rerun; only read-only desktop GUI check (flow panel + project board) was done (DEC-037)",
     "future DSH versions above the lower bound are admitted by range, not automatically verified; verifiedRuntime advances only after per-version lightweight smoke per AUTHORING §10.2.1 / DEC-037",
     "真实会话工具面与自动顾问质量、延迟、成本未在本轮重测",
-    "未推送、未创建 tag/Release、未发布 npm（4.0.1 为本地候选）"
+    "GitHub Release 与 npm 自动发布的实际回读在发布后写入 evidence/release-4.0.1.* 与 evidence/npm-publication-4.0.1.md"
   ]
 }

@@ -2,7 +2,7 @@
 
 这份指南帮你安全地换版本：先判断要不要升，再备份、安装、确认结果；要退回旧版时，也告诉你“换回程序”和“恢复数据”各自能做什么。
 
-> 当前仓库版本：**4.0.1（DSH `0.4.0-rc.1` 适配候选，尚未发布）**。公开已发布版本是 **4.0.0**：[GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 提供 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`；**npm 上也是 4.0.0（`latest`）**，由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 可信发布并生成来源证明（不需要本地手动 `npm publish`）。4.0.1 与 4.0.0 的看板数据和用法兼容，详见 [CHANGELOG](CHANGELOG.md)。第一次安装看 [README](README.md)；日常操作看 [用户使用手册](detail/DETAIL.md)；自动发布回读见 [自动发布记录](evidence/npm-publication-4.0.0.md)。
+> 当前版本：**4.0.1**。从 [GitHub Release v4.0.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.1) 下载 `yitian951012-dsh-project-dev-flow-4.0.1.tgz` 安装；**npm 上 4.0.1 由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 可信发布并生成来源证明**（不需要本地手动 `npm publish`）。4.0.0 仍可从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 或 npm 精确安装。4.0.1 与 4.0.0 的看板数据和用法兼容，详见 [CHANGELOG](CHANGELOG.md)。第一次安装看 [README](README.md)；日常操作看 [用户使用手册](detail/DETAIL.md)；发布回读见 [证据索引](evidence/README.md)。
 
 ## 1. 先看：我该用哪个版本？
 
@@ -10,9 +10,9 @@
 
 | 你现在的情况 | 建议装什么 | 怎么装 |
 | :--- | :--- | :--- |
-| 在用 4.0.0 或更早版本，DSH 是 `0.4.0-rc.1` 或更新 | **4.0.1 候选（当前仓库）** | 在 Plugins 面板本地安装指向本仓库，或 `dsh plugin --profile <你的 profile> add <本仓库绝对路径>`；尚未发布（见第 4 节） |
+| 在用 4.0.0 或更早版本，DSH 是 `0.4.0-rc.1` 或更新 | **4.0.1** | 下载 v4.0.1 Release 的 tgz，或 `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.1`（见第 4 节） |
 | 仍在 DSH `0.3.0-rc.4`，想装公开版 | **4.0.0** | 下载 v4.0.0 Release 的 tgz，或 npm 精确安装 `@yitian951012/dsh-project-dev-flow@4.0.0`（见第 4 节） |
-| 想用 npm 自动安装 | **4.0.0**（`latest`） | `@yitian951012/dsh-project-dev-flow@4.0.0`（4.0.1 尚未上传 npm） |
+| 想用 npm 自动安装 | **4.0.1** | `@yitian951012/dsh-project-dev-flow@4.0.1`（由正式 GitHub Release 自动发布并带来源证明） |
 | 还在用 DSH `0.3.0-rc.2`，暂时不升级宿主 | 可以继续用 `3.9.0` | 从 npm 精确安装 `@yitian951012/dsh-project-dev-flow@3.9.0`；它更旧，不含之后的适配和改进 |
 
 ## 2. 从 4.0.0 升到 4.0.1，有什么变化？
@@ -39,27 +39,33 @@
 3. **可选：备份项目绑定列表**：`<profile>/plugin-data/yitian951012.dsh-project-dev-flow/projects.json`。丢了只是要重新绑定，不会丢项目文件。
 4. 把备份放到项目目录之外或你信任的版本库里。备份时尽量不要同时让 Agent 或多个页面写看板。你的 `docs/` 按项目自己的版本管理维护即可，插件不会改写它。
 
-## 4. 升级到 4.0.1（当前仓库候选）或 4.0.0（已发布）
+## 4. 升级到 4.0.1 或 4.0.0
 
 1. 先完成第 3 节备份；如果打算随时回滚，也可以把现在在用的旧版安装包或版本号记下来。
-2. **当前 4.0.1 候选（DSH `0.4.0-rc.1` 适配，尚未发布）**：在 DSH 的 Plugins 面板用「本地目录安装」指向本仓库，或运行：
+2. **升级到 4.0.1（面向 DSH `0.4.0-rc.1` 及更新版本）**：从 [GitHub Release v4.0.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.1) 下载 `yitian951012-dsh-project-dev-flow-4.0.1.tgz`，然后安装：
 
    ```bash
-   dsh plugin --profile <你的 profile> add <本仓库绝对路径>
+   dsh plugin --profile <你的 profile> add <下载文件的绝对路径>
    ```
 
-   安装后在 Plugins 详情里应看到版本 **4.0.1**。4.0.1 尚未创建 GitHub Release，也未上传 npm。
+   也可以直接用 npm 精确安装：
+
+   ```bash
+   dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.1
+   ```
+
+   安装后在 Plugins 详情里应看到版本 **4.0.1**。不熟悉命令的话，可以在 DSH 的 Plugins 面板用本地安装，指向下载好的 tgz。
 3. **已发布 4.0.0（面向 DSH `0.3.0-rc.4`）**：从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 下载 `yitian951012-dsh-project-dev-flow-4.0.0.tgz` 安装，或运行：
 
    ```bash
    dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.0
    ```
 
-   4.0.0 的发布包仍带最大适配上界，在 `0.4.0-rc.1` 上会被版本门禁拒绝；要在 0.4.0-rc.1 上使用请装 4.0.1 候选。`@3.9.1` 仍可精确安装，但它不含 4.0.0 的阶段顾问，也没有 0.4.0-rc.1 适配。
+   4.0.0 的发布包仍带最大适配上界，在 `0.4.0-rc.1` 上会被版本门禁拒绝；要在 0.4.0-rc.1 上使用请装 4.0.1。`@3.9.1` 仍可精确安装，但它不含 4.0.0 的阶段顾问，也没有 0.4.0-rc.1 适配。
 
 4. **升级完以后新开一个会话。** 会话模式在创建时确定，旧会话不会自动切换。
 
-从很老的 1.x/2.x/早期 3.x 升上来也一样：先备份，再直接装目标版本（4.0.1 候选或 4.0.0）。旧版规范生成的 schema v1 看板仍可读；如果新版说看板或清单结构无效，先保留原文件，按提示修复或从备份恢复，不要强行重建覆盖。
+从很老的 1.x/2.x/早期 3.x 升上来也一样：先备份，再直接装目标版本（4.0.1 或 4.0.0）。旧版规范生成的 schema v1 看板仍可读；如果新版说看板或清单结构无效，先保留原文件，按提示修复或从备份恢复，不要强行重建覆盖。
 
 ## 5. 升级后怎么确认一切正常？
 

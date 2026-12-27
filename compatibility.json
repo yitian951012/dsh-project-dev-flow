@@ -11,7 +11,7 @@
     "node": "24.22.3",
     "evidence": "evidence/compat-4.0.1-dsh-0.4.0-rc.1.json",
     "historicalLiveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md",
-    "scope": "4.0.1：DSH 0.4.0-rc.1 适配候选。核对本机 0.4.0-rc.1 内置升级指南 v0.3.0-rc.4 / v0.4.0-alpha.1 / v0.4.0-alpha.2 / v0.4.0-alpha.3 与本插件使用的宿主/客户端契约；engines.dsh 改为无最大适配上限的 >=0.2.3-alpha.3；自动化测试与隔离 profile 烟测通过（11 项断言 + 1 项宿主组合观察）。desktop profile 的本地链接包读回 4.0.1 且 engines.dsh 无上界；已做 0.4.0-rc.1 真实桌面只读 GUI 复核：流程面板显示本会话已启用、五阶段与阶段顾问默认 off，侧栏项目看板可读出项目管理 rev 8 / 150 条记录 / 阶段 8 / 门禁 2（未同步、未发送消息、未做写操作）；dsh --profile desktop --dump-config 被 Electron 独占管理拒绝（exit 1），不计为通过。未在 0.4.0-rc.1 上重跑真实模型会话、自动顾问 E2E 或看板写操作；4.0.0 阶段顾问能力与权限边界不变，历史 rc.4 真实桌面/模型证据保留。"
+    "scope": "4.0.1：DSH 0.4.0-rc.1 适配（GitHub Release v4.0.1；npm 由正式 Release 自动 OIDC 发布）。核对本机 0.4.0-rc.1 内置升级指南 v0.3.0-rc.4 / v0.4.0-alpha.1 / v0.4.0-alpha.2 / v0.4.0-alpha.3 与本插件使用的宿主/客户端契约；engines.dsh 改为无最大适配上限的 >=0.2.3-alpha.3；自动化测试与隔离 profile 烟测通过（11 项断言 + 1 项宿主组合观察）。desktop profile 的本地链接包读回 4.0.1 且 engines.dsh 无上界；已做 0.4.0-rc.1 真实桌面只读 GUI 复核：流程面板显示本会话已启用、五阶段与阶段顾问默认 off，侧栏项目看板可读出项目管理 rev 8 / 150 条记录 / 阶段 8 / 门禁 2（未同步、未发送消息、未做写操作）；dsh --profile desktop --dump-config 被 Electron 独占管理拒绝（exit 1），不计为通过。未在 0.4.0-rc.1 上重跑真实模型会话、自动顾问 E2E 或看板写操作；4.0.0 阶段顾问能力与权限边界不变，历史 rc.4 真实桌面/模型证据保留。"
   },
   "verificationScope": {
     "verified": [
@@ -34,7 +34,6 @@
       "真实模型会话中的自动召唤质量/触发准确率/成本/延迟与技能自动路由成功率；工具 token 实测",
       "0.4.0-rc.1 上真实模型会话/自动顾问 E2E 与看板同步、完成确认等写操作未重跑；仅完成 desktop 流程面板与项目看板的只读 GUI 检查（DEC-037）",
       "超出 0.4.0-rc.1 的未来 DSH 版本按 >=0.2.3-alpha.3 下界准入，不自动视为已验证；每个版本需按 AUTHORING §10.2.1 完成轻量烟测后才更新 verifiedRuntime（DEC-037）；若宿主底层完全重构需重新评估",
-      "4.0.1 尚未远端推送、未建 tag/Release、未发布 npm（npm 当前最新仍为 4.0.0）",
       "专家继承的通用文件/shell 权限与 generic subagent 委派未被全局拦截；顾问只读为协议+部分守卫，非完整沙箱；因此不自动绕过用户确认策略（auto 仅在显式配置 mode=auto 时启用）",
       "自动召唤/专家团不直接调用 Agency 原生 team engine，而使用既有 summon_experts 按真实团成员并行执行；原生 Agent Team 模式下的团队行为尚未验证",
       "真实桌面 E2E 已覆盖：默认 off 只读面板、临时 suggest 真实会话（推荐/确认门槛/面板候选/插入草稿不发送/Ctrl-Z/不召唤）、真实 confirm 触发 3 专家但因旧配置 120s 超时未完成、以及修复后 auto 真实产品团 3 位专家 completed status ok 与 auto 单专家 Technical Writer completed status ok。真实 suggest→confirm 在修复后完成全部答案的路径未单独重跑（confirm 与 auto 共用 invokeConsultation，已由自动化与 auto 团队成功共同覆盖）。真实模型回答质量/延迟/成本仅记录一次观察（auto 单专家约29秒；产品团约1分钟），不作统计结论。",
@@ -44,11 +43,11 @@
   "release": {
     "current": {
       "version": "4.0.1",
-      "status": "local-candidate-not-published",
+      "status": "github-release-prepared",
       "npmPublishExecutedByAgent": false,
-      "tag": null,
-      "githubRelease": null,
-      "note": "DEC-035/036/037：DSH 0.4.0-rc.1 适配候选；只在 main 本地维护，未推送、未创建 tag/Release、未发布 npm。未来 DSH 版本只设下界准入，按 AUTHORING §10.2.1 每版轻量烟测后更新已验证状态。"
+      "tag": "v4.0.1",
+      "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.1",
+      "note": "DEC-035/036/037/038：DSH 0.4.0-rc.1 适配，正式发布准备完成；正式 GitHub Release 将触发 GitHub Actions OIDC 自动发布 npm（agent 不执行本地/手动 npm publish），发布回读在 Release 后写入。未来 DSH 版本只设下界准入，按 AUTHORING §10.2.1 每版轻量烟测后更新已验证状态。"
     },
     "previous": {
       "version": "4.0.0",
