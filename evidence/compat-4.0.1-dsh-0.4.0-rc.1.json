@@ -97,12 +97,23 @@
       "packageLink": "desktop profile package.json 的依赖 @yitian951012/dsh-project-dev-flow 指向本仓库目录",
       "installedVersion": "4.0.1",
       "installedEnginesDsh": ">=0.2.3-alpha.3",
+      "routeProbe": {
+        "GET /project-board/health": "401 (route registered, auth required)",
+        "GET /project-board/advisor": "401 (route registered, auth required)",
+        "GET /__dsh_route_probe_not_exists__": "404"
+      },
+      "guiReadOnly": {
+        "entry": "输入栏按钮「打开项目开发流程入口」",
+        "flowPanel": "打开后显示「本会话已启用」、五个阶段技能、阶段顾问「未启用（默认 off）；可在插件配置设置 expertAdvisor.mode 为 suggest 或 auto」",
+        "projectBoard": "点击侧栏「项目看板」打开「项目进度看板」，显示「项目管理 · rev 8 · 150 条记录 · 阶段 8 / 门禁 2」、已完成 104 / 未映射 36；页面提示文档目录有新改动，但未点击同步",
+        "writeActions": "无：未发送消息，未点击同步/完成/确认等写操作；工作区 .dsh/project-board/board.json 的 mtime 仍为 2026-12-24；已恢复原会话视图"
+      },
       "dumpConfig": "not counted: exit 1, profile \"desktop\" is managed exclusively by the Electron application"
     }
   },
   "notVerified": [
-    "fresh Computer Use real desktop GUI and real-model sessions on 0.4.0-rc.1",
-    "future DSH versions above the lower bound are admitted by range, not individually tested",
+    "real-model sessions, auto advisor E2E and board sync/complete-confirm write actions on 0.4.0-rc.1 were not rerun; only read-only desktop GUI check (flow panel + project board) was done (DEC-037)",
+    "future DSH versions above the lower bound are admitted by range, not automatically verified; verifiedRuntime advances only after per-version lightweight smoke per AUTHORING §10.2.1 / DEC-037",
     "真实会话工具面与自动顾问质量、延迟、成本未在本轮重测",
     "未推送、未创建 tag/Release、未发布 npm（4.0.1 为本地候选）"
   ]

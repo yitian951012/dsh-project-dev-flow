@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "package": "@yitian951012/dsh-project-dev-flow",
-  "note": "本文件是本插件依赖宿主哪些契约的机器可读清单，供 CI 断言与升级前人读。宿主不读本文件；版本门禁仍由 package.json 的 engines.dsh 在装配期裁决。engines.dsh 只设最低版本下界（>=0.2.3-alpha.3），不设最大适配版本；高于下界的版本按准入处理，但不等于每个未来版本都经过实机验证。",
+  "note": "本文件是本插件依赖宿主哪些契约的机器可读清单，供 CI 断言与升级前人读。宿主不读本文件；版本门禁仍由 package.json 的 engines.dsh 在装配期裁决。engines.dsh 只设最低版本下界（>=0.2.3-alpha.3），不设最大适配版本；高于下界的版本按准入处理，但不等于每个未来版本都经过实机验证。是否“已验证”以 verifiedRuntime 为准；每个新 DSH 版本需按 AUTHORING §10.2.1 完成轻量烟测并留证后才更新该字段（DEC-037）。",
   "engines": {
     "dsh": ">=0.2.3-alpha.3",
     "node": "^24.22.3 || >=26.13.1"
@@ -11,12 +11,13 @@
     "node": "24.22.3",
     "evidence": "evidence/compat-4.0.1-dsh-0.4.0-rc.1.json",
     "historicalLiveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md",
-    "scope": "4.0.1：DSH 0.4.0-rc.1 适配候选。核对本机 0.4.0-rc.1 内置升级指南 v0.3.0-rc.4 / v0.4.0-alpha.1 / v0.4.0-alpha.2 / v0.4.0-alpha.3 与本插件使用的宿主/客户端契约；engines.dsh 改为无最大适配上限的 >=0.2.3-alpha.3；自动化测试与隔离 profile 烟测通过（11 项断言 + 1 项宿主组合观察）。desktop profile 的本地链接包读回 4.0.1 且 engines.dsh 无上界；dsh --profile desktop --dump-config 被 Electron 独占管理拒绝（exit 1），不计为通过。未在 0.4.0-rc.1 上重跑真实模型会话或 Computer Use 真机 GUI；4.0.0 阶段顾问能力与权限边界不变，历史 rc.4 真实桌面/模型证据保留。"
+    "scope": "4.0.1：DSH 0.4.0-rc.1 适配候选。核对本机 0.4.0-rc.1 内置升级指南 v0.3.0-rc.4 / v0.4.0-alpha.1 / v0.4.0-alpha.2 / v0.4.0-alpha.3 与本插件使用的宿主/客户端契约；engines.dsh 改为无最大适配上限的 >=0.2.3-alpha.3；自动化测试与隔离 profile 烟测通过（11 项断言 + 1 项宿主组合观察）。desktop profile 的本地链接包读回 4.0.1 且 engines.dsh 无上界；已做 0.4.0-rc.1 真实桌面只读 GUI 复核：流程面板显示本会话已启用、五阶段与阶段顾问默认 off，侧栏项目看板可读出项目管理 rev 8 / 150 条记录 / 阶段 8 / 门禁 2（未同步、未发送消息、未做写操作）；dsh --profile desktop --dump-config 被 Electron 独占管理拒绝（exit 1），不计为通过。未在 0.4.0-rc.1 上重跑真实模型会话、自动顾问 E2E 或看板写操作；4.0.0 阶段顾问能力与权限边界不变，历史 rc.4 真实桌面/模型证据保留。"
   },
   "verificationScope": {
     "verified": [
       "node scripts/verify.mjs --json（validate / sources / lock / patch / test / test:source / pack；目标运行时 DSH 0.4.0-rc.1 / Node 24.22.3）",
       "node scripts/smoke-profile.mjs（一次性副本 + 隔离 DSH_HOME，真实 0.4.0-rc.1 CLI 安装/dump-config/卸载；11 项断言 + 1 项宿主组合观察；DEC-036：base-only 根行为 tool-subagent-fork=1 / workflow-ptc=0 / tool-workflow=0，根行仅观察不计入通过/失败）",
+      "desktop profile 真实桌面只读复核（Computer Use，DSH 0.4.0-rc.1，本地链接包 4.0.1，DEC-037）：输入栏「打开项目开发流程入口」→ 面板显示「本会话已启用」、五个阶段技能、阶段顾问「未启用（默认 off）…」；关闭后打开侧栏「项目看板」→「项目进度看板」显示「项目管理 · rev 8 · 150 条记录 · 阶段 8 / 门禁 2」、已完成 104 / 未映射 36；未点击同步/写入/确认按钮、未发送消息，已恢复原会话视图；工作区 board.json mtime 未变；GET /project-board/health 与 /advisor 均 401、未知路径 404；dsh --profile desktop --dump-config 被 Electron 独占管理拒绝（exit 1）不计为通过",
       "DSH 0.4.0-rc.1 升级指南逐项核对：v0.3.0-rc.4 / v0.4.0-alpha.1 / v0.4.0-alpha.2 / v0.4.0-alpha.3 未命中本插件使用面；preset 引用的宿主包均可解析；客户端槽位 main / sidebar.panellist / plugins.detail.badge / conversation.input.left 仍存在；tools.register/restrict、tools/pre-execute、agent/pre-step、agent/disposed、webServer.register、profileContext 与 Agency 可选服务口径保持",
       "0.4.0 工作区迁移核对：底层 dsh-workspace 移除 Workspace.path/status()，但升级指南明确客户端 WorkspaceView.path 名称不变并指向默认环境主目录；本插件只读取客户端 WorkspaceView.path/sessionIds，不消费 workspace/follow，不直接访问 workspaceRegistry",
       "engines.dsh 无上限断言：接受 0.4.0-rc.1、0.4.0、0.4.0-alpha.1、0.5.0、1.0.0 等未来版本，拒绝低于 0.2.3-alpha.3 的旧版本；兼容声明不再包含 '<' 上界",
@@ -31,8 +32,8 @@
     "notVerified": [
       "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
       "真实模型会话中的自动召唤质量/触发准确率/成本/延迟与技能自动路由成功率；工具 token 实测",
-      "0.4.0-rc.1 上重新执行真实桌面 Computer Use 与真实模型会话/自动顾问 E2E（本轮以升级指南、源码/包解析、自动化套件与隔离 CLI 烟测核对）",
-      "超出 0.4.0-rc.1 的未来 DSH 版本仅按 >=0.2.3-alpha.3 下界准入，不逐版实测；若宿主底层完全重构需重新评估",
+      "0.4.0-rc.1 上真实模型会话/自动顾问 E2E 与看板同步、完成确认等写操作未重跑；仅完成 desktop 流程面板与项目看板的只读 GUI 检查（DEC-037）",
+      "超出 0.4.0-rc.1 的未来 DSH 版本按 >=0.2.3-alpha.3 下界准入，不自动视为已验证；每个版本需按 AUTHORING §10.2.1 完成轻量烟测后才更新 verifiedRuntime（DEC-037）；若宿主底层完全重构需重新评估",
       "4.0.1 尚未远端推送、未建 tag/Release、未发布 npm（npm 当前最新仍为 4.0.0）",
       "专家继承的通用文件/shell 权限与 generic subagent 委派未被全局拦截；顾问只读为协议+部分守卫，非完整沙箱；因此不自动绕过用户确认策略（auto 仅在显式配置 mode=auto 时启用）",
       "自动召唤/专家团不直接调用 Agency 原生 team engine，而使用既有 summon_experts 按真实团成员并行执行；原生 Agent Team 模式下的团队行为尚未验证",
@@ -47,7 +48,7 @@
       "npmPublishExecutedByAgent": false,
       "tag": null,
       "githubRelease": null,
-      "note": "DEC-035：DSH 0.4.0-rc.1 适配候选；只在 main 本地维护，未推送、未创建 tag/Release、未发布 npm。"
+      "note": "DEC-035/036/037：DSH 0.4.0-rc.1 适配候选；只在 main 本地维护，未推送、未创建 tag/Release、未发布 npm。未来 DSH 版本只设下界准入，按 AUTHORING §10.2.1 每版轻量烟测后更新已验证状态。"
     },
     "previous": {
       "version": "4.0.0",

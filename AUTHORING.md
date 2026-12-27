@@ -184,7 +184,19 @@ node scripts/doctor.mjs --root <目标项目绝对路径>
 
 - `smoke-profile.mjs` 不应指向用户正在使用的 profile；建议复制包到一次性临时目录、清除继承的 `DSH_PROFILE` / `DSH_PROFILE_DIR` 后运行，并保留其隔离 `DSH_HOME` 的输出用于证据。
 - 修改 `docs/02` 等受来源锁约束的源文档后，先评审提炼内容再运行 `node scripts/gen-sources-lock.mjs --strict`，随后 `--check` 与完整 `verify`；不得手改哈希。
-- 改测试/判据必须与实际契约一致，保留上下界拒绝面和历史接受断言；不为了让红变绿而弱化断言。
+- 改测试/判据必须与实际契约一致；保留旧地板拒绝面与历史接受断言，不为了让红变绿而弱化断言。迁移或删除旧断言必须有决策与宿主实测依据（例如 DEC-036）。
+
+### 10.2.1 新 DSH 版本的轻量烟测与已验证状态（DEC-037）
+
+`engines.dsh` 只设最低下界 `>=0.2.3-alpha.3`，不设最大适配版本。高于下界的版本可以按范围安装，但**不自动等于已验证**。只有完成下面的轻量烟测并留证，才可更新 `compatibility.json` 的 `verifiedRuntime`、`evidence/compat-*` 与对外文案：
+
+1. 在本机实际目标 DSH 上运行 `dsh --version` 确认版本。
+2. 运行 `node scripts/verify.mjs --json`，exit 0（七步全过；目标 DSH 会参与 `engines.dsh` 比对）。
+3. 运行 `node scripts/smoke-profile.mjs`，exit 0（真实 CLI 的一次性隔离 profile 安装/装配/卸载回滚；不触碰用户 profile）。
+4. 若目标包含桌面 GUI，或改动触及客户端槽位/入口，补做一次**只读**桌面检查：能打开输入栏的「项目开发流程」面板（显示「本会话已启用」与阶段顾问状态）和侧栏「项目看板」；不点击「同步文档/立即同步文档」、完成确认或其他写操作，不发送消息；记录实际观察并恢复原视图。需要真实模型/写入结论时另做对应验证，不能用只读检查冒充。
+5. 通过后新建或更新 `evidence/compat-<版本>-dsh-<目标版本>.{md,json}`，写明命令、exit code、实际观察、未验证项与 commit；未通过则不更新 `verifiedRuntime`，如实记录失败或已知不兼容。
+
+未来版本按同一流程逐版记录；`engines.dsh` 保持只设下界。若未来要收紧上界或抬高下界，必须先登记决策；不能把“下界放行”写成“逐版实测通过”。
 
 ### 10.3 打包与发布交接
 

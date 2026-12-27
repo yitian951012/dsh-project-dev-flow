@@ -2,20 +2,22 @@
 
 ## 4.0.1 — 2026-12-27（DSH 0.4.0-rc.1 适配候选，本地未发布）
 
-**兼容性适配（DEC-035 / DEC-036；只在 `main` 维护）。** 版本 `4.0.0 → 4.0.1` 为本地候选：未推送、未创建 tag/Release、未发布 npm；npm `latest` 仍为 `4.0.0`。功能分支 `feature/knowledge-memory-map` 未改动。业务运行代码（`index.js`、`client/client.js`、`preset-budget.js`、`cordis.patch.yml`）未改；看板 schema 与阶段顾问行为不变。
+**兼容性适配（DEC-035 / DEC-036 / DEC-037；只在 `main` 维护）。** 版本 `4.0.0 → 4.0.1` 为本地候选：未推送、未创建 tag/Release、未发布 npm；npm `latest` 仍为 `4.0.0`。功能分支 `feature/knowledge-memory-map` 未改动。业务运行代码（`index.js`、`client/client.js`、`preset-budget.js`、`cordis.patch.yml`）未改；看板 schema 与阶段顾问行为不变。
 
 ### 变更
 
 1. **移除最大适配版本**：`engines.dsh` 由 `>=0.2.3-alpha.3 <0.4.0-0` 改为 **`>=0.2.3-alpha.3`**，只设最低版本下界。`compatibility.json`、`README.md`、`detail/DETAIL.md`、`MIGRATION.md` 与版本契约测试同步；接受 `0.4.0-rc.1`、`0.4.0` 及更高版本（含未来 major 预发布），继续拒绝低于 `0.2.3-alpha.3` 的旧版本。已验证运行时推进到 `0.4.0-rc.1`（Node `24.22.3`）。
 2. **DSH 0.4.0-rc.1 契约核对**：核对本机安装包内置升级指南 `v0.3.0-rc.4`、`v0.4.0-alpha.1/2/3` 与插件使用面：preset 引用的宿主包可解析；四个客户端槽位、`tools.register/restrict`、`tools/pre-execute`、`agent/pre-step`、`agent/disposed`、`webServer.register`、`profileContext` 与 `startSession(void)` 保持；底层 `Workspace.path/status()` 移除不影响本插件（只消费客户端 `WorkspaceView.path/sessionIds`，不消费 `workspace/follow`，不直接访问 `workspaceRegistry`）。
 3. **隔离烟测判据修正（DEC-036）**：0.4.0-rc.1 安装包中已无 workflow 相关包；`dsh-base` 只保留 `tool-subagent-fork` 根行，`dsh-web-app` 只禁用该项。`scripts/smoke-profile.mjs` 把旧的「三簇都必须有 base-only 根行」检查改为**不计入通过/失败的信息性观察**；保留「本包未声明这三个关闭 id」三条断言、安装/装配/卸载回滚断言，`preset-budget.js` 运行代码不变。烟测口径为 **11 项断言 + 1 项宿主组合观察**。
+4. **未来版本策略（DEC-037）**：`engines.dsh` 保持只设下界；未来 DSH 版本按范围可安装，但只有按 `AUTHORING.md` §10.2.1 在目标 DSH 上完成每版轻量烟测（`verify` + `smoke-profile`，涉及桌面 GUI/客户端槽位时补只读桌面检查）并留证后，才更新 `verifiedRuntime` 与对应证据；未通过不标为已验证。
 
 ### 验证
 
 - `node scripts/verify.mjs --json`（DSH `0.4.0-rc.1` / Node `v24.22.3`）：**exit 0**；validate / sources / lock / patch / test **380/380** / test:source **2/2** / pack **227 files** 全部通过。
 - `node scripts/smoke-profile.mjs`：**exit 0，11 项断言全过**；宿主组合观察 `tool-subagent-fork=1 / workflow-ptc=0 / tool-workflow=0`；临时 `DSH_HOME` 已清理。
-- desktop profile 的本地链接包读回 `4.0.1`、`engines.dsh >=0.2.3-alpha.3`；`dsh --profile desktop --dump-config` 被 Electron 独占管理拒绝（exit 1），不计为通过。
-- **未验证**：`0.4.0-rc.1` 上未重跑真实桌面 Computer Use、真实模型会话/自动顾问 E2E；高于下界的未来版本按下界准入但不逐版实测。详见 [4.0.1 适配证据](evidence/compat-4.0.1-dsh-0.4.0-rc.1.md) 与 [机器可读记录](evidence/compat-4.0.1-dsh-0.4.0-rc.1.json)。
+- desktop profile：本地链接包读回 `4.0.1`、`engines.dsh >=0.2.3-alpha.3`；只读 HTTP 探测 `GET /project-board/health` 与 `/project-board/advisor` 均 **401**、不存在的路径 **404**。
+- **真实桌面只读 GUI 复核（Computer Use，DEC-037）**：输入栏「打开项目开发流程入口」面板显示「本会话已启用」、五个阶段技能、阶段顾问「未启用（默认 off）…」；侧栏「项目看板」打开「项目进度看板」，显示「项目管理 · rev 8 · 150 条记录 · 阶段 8 / 门禁 2」、已完成 104 / 未映射 36。全程未发送消息，未点击同步/写入/确认按钮，已恢复原会话视图；工作区 `board.json` mtime 未变。`dsh --profile desktop --dump-config` 被 Electron 独占管理拒绝（exit 1），不计为通过。
+- **未验证**：`0.4.0-rc.1` 上未重跑真实模型会话/自动顾问 E2E、看板同步与完成确认等写操作；高于下界的未来版本按准入处理但不自动视为已验证，需按 `AUTHORING.md` §10.2.1 每版轻量烟测后才更新 `verifiedRuntime`（DEC-037）。详见 [4.0.1 适配证据](evidence/compat-4.0.1-dsh-0.4.0-rc.1.md) 与 [机器可读记录](evidence/compat-4.0.1-dsh-0.4.0-rc.1.json)。
 
 ## 4.0.0 — 2026-12-20（阶段顾问大更新 + 用户文档通俗化；GitHub Release 发布）
 
