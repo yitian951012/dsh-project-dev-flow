@@ -1178,12 +1178,17 @@ describe('负例：引擎版本与来源去向类型', () => {
     assert.match(result.errors.find((e) => e.rule === 'PKG-ENGINE').message, /9\.9\.9/);
   });
 
-  it('engineSatisfies 支持精确版本与 >=x <y 范围', async () => {
+  it('engineSatisfies 支持精确版本、>=x 单下界与 >=x <y 范围', async () => {
     const { engineSatisfies } = await import('../scripts/validate-package.mjs');
     assert.equal(engineSatisfies('0.2.2-rc.3', '0.2.2-rc.3'), true);
     assert.equal(engineSatisfies('0.2.2-rc.1', '0.2.2-rc.3'), false);
     assert.equal(engineSatisfies('>=0.2.2-rc.1 <0.3.0', '0.2.2-rc.3'), true);
     assert.equal(engineSatisfies('>=0.3.0', '0.2.2-rc.3'), false);
+    assert.equal(engineSatisfies('>=0.2.3-alpha.3', '0.2.3-alpha.2'), false, '单下界仍拒绝旧地板以下版本');
+    assert.equal(engineSatisfies('>=0.2.3-alpha.3', '0.4.0-rc.1'), true, '单下界接受 0.4.0-rc.1');
+    assert.equal(engineSatisfies('>=0.2.3-alpha.3', '0.4.0'), true, '单下界接受 0.4.0 正式版');
+    assert.equal(engineSatisfies('>=0.2.3-alpha.3', '1.0.0'), true, '单下界不设最大适配版本');
+    assert.equal(engineSatisfies('>=0.2.3-alpha.3', '10.0.0-rc.1'), true, '单下界接受未来 major 预发布');
   });
 
   it('engineSatisfies 支持 ^x.y.z 与 || 并集（Node 地板口径）', async () => {

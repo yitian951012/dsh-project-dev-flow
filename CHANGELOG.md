@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 4.0.1 — 2026-12-27（DSH 0.4.0-rc.1 适配候选，本地未发布）
+
+**兼容性适配（DEC-035 / DEC-036；只在 `main` 维护）。** 版本 `4.0.0 → 4.0.1` 为本地候选：未推送、未创建 tag/Release、未发布 npm；npm `latest` 仍为 `4.0.0`。功能分支 `feature/knowledge-memory-map` 未改动。业务运行代码（`index.js`、`client/client.js`、`preset-budget.js`、`cordis.patch.yml`）未改；看板 schema 与阶段顾问行为不变。
+
+### 变更
+
+1. **移除最大适配版本**：`engines.dsh` 由 `>=0.2.3-alpha.3 <0.4.0-0` 改为 **`>=0.2.3-alpha.3`**，只设最低版本下界。`compatibility.json`、`README.md`、`detail/DETAIL.md`、`MIGRATION.md` 与版本契约测试同步；接受 `0.4.0-rc.1`、`0.4.0` 及更高版本（含未来 major 预发布），继续拒绝低于 `0.2.3-alpha.3` 的旧版本。已验证运行时推进到 `0.4.0-rc.1`（Node `24.22.3`）。
+2. **DSH 0.4.0-rc.1 契约核对**：核对本机安装包内置升级指南 `v0.3.0-rc.4`、`v0.4.0-alpha.1/2/3` 与插件使用面：preset 引用的宿主包可解析；四个客户端槽位、`tools.register/restrict`、`tools/pre-execute`、`agent/pre-step`、`agent/disposed`、`webServer.register`、`profileContext` 与 `startSession(void)` 保持；底层 `Workspace.path/status()` 移除不影响本插件（只消费客户端 `WorkspaceView.path/sessionIds`，不消费 `workspace/follow`，不直接访问 `workspaceRegistry`）。
+3. **隔离烟测判据修正（DEC-036）**：0.4.0-rc.1 安装包中已无 workflow 相关包；`dsh-base` 只保留 `tool-subagent-fork` 根行，`dsh-web-app` 只禁用该项。`scripts/smoke-profile.mjs` 把旧的「三簇都必须有 base-only 根行」检查改为**不计入通过/失败的信息性观察**；保留「本包未声明这三个关闭 id」三条断言、安装/装配/卸载回滚断言，`preset-budget.js` 运行代码不变。烟测口径为 **11 项断言 + 1 项宿主组合观察**。
+
+### 验证
+
+- `node scripts/verify.mjs --json`（DSH `0.4.0-rc.1` / Node `v24.22.3`）：**exit 0**；validate / sources / lock / patch / test **380/380** / test:source **2/2** / pack **227 files** 全部通过。
+- `node scripts/smoke-profile.mjs`：**exit 0，11 项断言全过**；宿主组合观察 `tool-subagent-fork=1 / workflow-ptc=0 / tool-workflow=0`；临时 `DSH_HOME` 已清理。
+- desktop profile 的本地链接包读回 `4.0.1`、`engines.dsh >=0.2.3-alpha.3`；`dsh --profile desktop --dump-config` 被 Electron 独占管理拒绝（exit 1），不计为通过。
+- **未验证**：`0.4.0-rc.1` 上未重跑真实桌面 Computer Use、真实模型会话/自动顾问 E2E；高于下界的未来版本按下界准入但不逐版实测。详见 [4.0.1 适配证据](evidence/compat-4.0.1-dsh-0.4.0-rc.1.md) 与 [机器可读记录](evidence/compat-4.0.1-dsh-0.4.0-rc.1.json)。
+
 ## 4.0.0 — 2026-12-20（阶段顾问大更新 + 用户文档通俗化；GitHub Release 发布）
 
 **Major update（DEC-028 覆盖 DEC-020 的 3.x 限制；DEC-029/030 发布）。** 依据用户 4.0.0 大更新授权，将 DEC-027 后置能力落地；默认仍为 `off`。4.0.0 已发布到 **GitHub Release v4.0.0**（tag `v4.0.0`，含正式 tgz 附件）；**npm 上的 4.0.0（`latest`）由 GitHub Actions 工作流 `publish.yml` 在正式 Release 发布时通过 OIDC Trusted Publishing 自动发布成功**（run 50623313112，`_npmUser=GitHub Actions`，带 SLSA provenance v1 来源证明；没有本地/手动 `npm publish`）。维护者旧的手动发布规则已按用户指示取消；以后正式版只走自动发布。用户手册与证据见 `README.md`、`detail/DETAIL.md`、`MIGRATION.md`、`evidence/compat-4.0.0-dsh-0.3.0-rc.4.*`、`evidence/release-4.0.0.*`、`evidence/npm-publication-4.0.0.md`。

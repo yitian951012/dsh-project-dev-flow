@@ -2,19 +2,26 @@
 
 这份指南帮你安全地换版本：先判断要不要升，再备份、安装、确认结果；要退回旧版时，也告诉你“换回程序”和“恢复数据”各自能做什么。
 
-> 当前版本：**4.0.0**，[GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 提供 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`；**npm 上也已是 4.0.0（`latest`）**，由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 可信发布并生成来源证明（不需要本地手动 `npm publish`）。第一次安装看 [README](README.md)；日常操作看 [用户使用手册](detail/DETAIL.md)；自动发布回读见 [自动发布记录](evidence/npm-publication-4.0.0.md)。
+> 当前仓库版本：**4.0.1（DSH `0.4.0-rc.1` 适配候选，尚未发布）**。公开已发布版本是 **4.0.0**：[GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 提供 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`；**npm 上也是 4.0.0（`latest`）**，由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 可信发布并生成来源证明（不需要本地手动 `npm publish`）。4.0.1 与 4.0.0 的看板数据和用法兼容，详见 [CHANGELOG](CHANGELOG.md)。第一次安装看 [README](README.md)；日常操作看 [用户使用手册](detail/DETAIL.md)；自动发布回读见 [自动发布记录](evidence/npm-publication-4.0.0.md)。
 
 ## 1. 先看：我该用哪个版本？
 
-- **环境要求**：DSH `>=0.2.3-alpha.3 <0.4.0-0`；本次已校验运行时：`0.3.0-rc.4`，已验证 Node.js `24.22.3`（要求 `^24.22.3 || >=26.13.1`）。`0.2.3-alpha.2` 及更早、`0.4.0` 及以后预发布会被拒绝。区间是准入范围，不代表中间每个版本都逐一验证过。
+- **环境要求**：DSH `>=0.2.3-alpha.3`（只设最低版本，不设最大适配版本）；本次已校验运行时：`0.4.0-rc.1`，已验证 Node.js `24.22.3`（要求 `^24.22.3 || >=26.13.1`）。`0.2.3-alpha.2` 及更早会被拒绝；高于下界的新版本（包括 0.4.0 及以后版本）按无上限下界准入，但不代表每个未来版本都逐版实测过。
 
 | 你现在的情况 | 建议装什么 | 怎么装 |
 | :--- | :--- | :--- |
-| 在用 3.9.1 或更早的 3.x，DSH 是 `0.3.0-rc.4` | **4.0.0** | 下载 v4.0.0 Release 的 tgz，本地安装（见第 4 节） |
-| 想用 npm 自动安装 | **4.0.0** | `@yitian951012/dsh-project-dev-flow@4.0.0`（当前 `latest`，由正式 Release 自动发布并带来源证明） |
+| 在用 4.0.0 或更早版本，DSH 是 `0.4.0-rc.1` 或更新 | **4.0.1 候选（当前仓库）** | 在 Plugins 面板本地安装指向本仓库，或 `dsh plugin --profile <你的 profile> add <本仓库绝对路径>`；尚未发布（见第 4 节） |
+| 仍在 DSH `0.3.0-rc.4`，想装公开版 | **4.0.0** | 下载 v4.0.0 Release 的 tgz，或 npm 精确安装 `@yitian951012/dsh-project-dev-flow@4.0.0`（见第 4 节） |
+| 想用 npm 自动安装 | **4.0.0**（`latest`） | `@yitian951012/dsh-project-dev-flow@4.0.0`（4.0.1 尚未上传 npm） |
 | 还在用 DSH `0.3.0-rc.2`，暂时不升级宿主 | 可以继续用 `3.9.0` | 从 npm 精确安装 `@yitian951012/dsh-project-dev-flow@3.9.0`；它更旧，不含之后的适配和改进 |
 
-## 2. 从 3.9.1 升到 4.0.0，有什么变化？
+## 2. 从 4.0.0 升到 4.0.1，有什么变化？
+
+- **移除 DSH 最大适配版本**：`engines.dsh` 由带最大上界的范围改为 `>=0.2.3-alpha.3`，只保留最低版本要求；当前已校验 DSH `0.4.0-rc.1`。只要 DSH 底层没有完全重构，高于下界的版本按准入处理（不逐版实测）。
+- **用法和数据不变**：看板仍是 schema v1，已有项目绑定、备注、移列和 `docs/` 都不需要迁移；4.0.0 的阶段顾问与自动咨询行为不变。升级后新开一个会话即可。
+- **详细兼容说明**：见 [4.0.1 适配证据](evidence/compat-4.0.1-dsh-0.4.0-rc.1.md)。
+
+### 4.0.0 相对 3.9.1 的变化（仍适用）
 
 - **新增可选的阶段顾问**：可以请 Agency 的专家或专家团在阶段开始时给参考意见。默认 `off`（关闭），需要你另外安装并启用 `@michengai/dsh-agency-agents@1.6.0`，再在 profile 里配置 `expertAdvisor.mode` 才会用。不配置就和以前一样，不会叫专家、不会产生相关耗时或额度。
 - **自动咨询由宿主负责触发**：如果选了 `mode: auto`，你用 `/project-*` 进入阶段时系统会自动咨询一次，把顾问材料交给助手；不会依赖助手记得调用工具。每个会话每个阶段默认只问一次，失败/超时不重试。
@@ -32,33 +39,33 @@
 3. **可选：备份项目绑定列表**：`<profile>/plugin-data/yitian951012.dsh-project-dev-flow/projects.json`。丢了只是要重新绑定，不会丢项目文件。
 4. 把备份放到项目目录之外或你信任的版本库里。备份时尽量不要同时让 Agent 或多个页面写看板。你的 `docs/` 按项目自己的版本管理维护即可，插件不会改写它。
 
-## 4. 升级到 4.0.0
+## 4. 升级到 4.0.1（当前仓库候选）或 4.0.0（已发布）
 
 1. 先完成第 3 节备份；如果打算随时回滚，也可以把现在在用的旧版安装包或版本号记下来。
-2. 从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 下载 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`，然后安装：
+2. **当前 4.0.1 候选（DSH `0.4.0-rc.1` 适配，尚未发布）**：在 DSH 的 Plugins 面板用「本地目录安装」指向本仓库，或运行：
 
    ```bash
-   dsh plugin --profile <你的 profile> add <下载文件的绝对路径>
+   dsh plugin --profile <你的 profile> add <本仓库绝对路径>
    ```
 
-   不熟悉命令的话，可以在 DSH 的 Plugins 面板里用本地安装，指向下载好的 tgz。`<你的 profile>` 是你在 DSH 使用的配置档名称；不确定时用 Plugins 面板最省事。建议让 profile 里只保留目标版本，必要时先卸载旧版。
-3. **也可以直接用 npm 安装 4.0.0**（当前 `latest`，由 GitHub Release 自动触发可信发布并带来源证明）：
+   安装后在 Plugins 详情里应看到版本 **4.0.1**。4.0.1 尚未创建 GitHub Release，也未上传 npm。
+3. **已发布 4.0.0（面向 DSH `0.3.0-rc.4`）**：从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 下载 `yitian951012-dsh-project-dev-flow-4.0.0.tgz` 安装，或运行：
 
    ```bash
    dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.0
    ```
 
-   想继续留在旧版的话，`@yitian951012/dsh-project-dev-flow@3.9.1` 仍可精确安装，但它不含 4.0.0 的阶段顾问。
+   4.0.0 的发布包仍带最大适配上界，在 `0.4.0-rc.1` 上会被版本门禁拒绝；要在 0.4.0-rc.1 上使用请装 4.0.1 候选。`@3.9.1` 仍可精确安装，但它不含 4.0.0 的阶段顾问，也没有 0.4.0-rc.1 适配。
 
 4. **升级完以后新开一个会话。** 会话模式在创建时确定，旧会话不会自动切换。
 
-从很老的 1.x/2.x/早期 3.x 升上来也一样：先备份，再直接装 4.0.0。旧版规范生成的 schema v1 看板仍可读；如果新版说看板或清单结构无效，先保留原文件，按提示修复或从备份恢复，不要强行重建覆盖。
+从很老的 1.x/2.x/早期 3.x 升上来也一样：先备份，再直接装目标版本（4.0.1 候选或 4.0.0）。旧版规范生成的 schema v1 看板仍可读；如果新版说看板或清单结构无效，先保留原文件，按提示修复或从备份恢复，不要强行重建覆盖。
 
 ## 5. 升级后怎么确认一切正常？
 
 不用记内部测试数字，看用户能感知的地方：
 
-- Plugins 已安装列表或详情里显示版本 **4.0.0**。如果还看到旧版本号，先确认 profile 里装的是新包，再重启 DSH 或新开会话；旧会话不会自动切换。
+- Plugins 已安装列表或详情里显示版本 **4.0.1**（或公开版 **4.0.0**）。如果还看到旧版本号，先确认 profile 里装的是新包，再重启 DSH 或新开会话；旧会话不会自动切换。
 - 新开一个会话，模式选择里有 **「项目开发流程」**；选中后输入框工具行出现流程图标，点开显示「本会话已启用」。
 - 点左侧「更多」→ **「项目看板」** 能正常打开；原来绑定的项目、备注和移列都还在，刷新或重开后仍能读到。
 - 改了 `docs/` 后仍会提示文档有新改动，并能同步；你仍然只能在界面上点「调整 → 标记完成」来确认完成。
@@ -73,20 +80,20 @@
 - **回滚程序**：把插件换回旧版本。它**不会**还原看板文件、备注/移列、项目绑定或已经生成的初始台账。
 - **恢复项目数据**：用第 3 节的备份把某个项目的看板文件放回去。只换回旧版程序时，如果旧版能正常读当前数据，一般不用恢复数据；只有文件损坏、旧版不认或你想回到升级前状态时才恢复。
 
-### 6.2 退回 3.9.1
+### 6.2 退回 4.0.0（已发布）
 
-4.0.0 和 3.9.1 的看板数据格式同为 schema v1。退回步骤：
+4.0.1 和 4.0.0 的看板数据格式同为 schema v1。4.0.0 仍带最大适配上界，只适用于 DSH 0.3.0-rc.4 及更早受支持版本；如果当前已升级到 DSH 0.4.0-rc.1，退回 4.0.0 会被版本门禁拒绝。退回步骤：
 
 ```bash
-# 先卸载或替换当前插件，再精确安装 3.9.1
-dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9.1
+# 先卸载或替换当前插件，再精确安装 4.0.0
+dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.0
 ```
 
-也可以用 [GitHub Release v3.9.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1) 的 tgz 本地安装。3.9.1 没有阶段顾问功能；如果你在 4.0.0 里配置过 `expertAdvisor`，退回后那段配置不生效，不影响看板；想彻底干净可以删掉它。安装后新开会话，确认模式、看板和项目绑定即可。
+也可以用 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 的 tgz 本地安装。更早的 3.9.1 没有阶段顾问功能；如果你在 4.0.x 里配置过 `expertAdvisor`，退回 3.9.1 后那段配置不生效，不影响看板；想彻底干净可以删掉它。安装后新开会话，确认模式、看板和项目绑定即可。
 
 ### 6.3 退到更早版本
 
-- npm 上仍可能有 `3.9.0`、`@3.3.1` 等精确版本，但它们更旧，缺少之后的适配和加固，不推荐在 DSH rc.4 上日常使用；只在你明确需要旧行为且已备份时临时回退。
+- npm 上仍可能有 `3.9.0`、`@3.3.1` 等精确版本，但它们更旧，缺少之后的适配和加固，不推荐在 DSH 0.4.0-rc.1 或 0.3.0-rc.4 上日常使用；只在你明确需要旧行为且已备份时临时回退。
 - `3.8.0` 只在你曾经保存过它的 Release 附件时可用；更早的 2.x 属于历史线，不建议作为现在的通用回滚目标。历史改动看 [CHANGELOG](CHANGELOG.md)。
 
 ### 6.4 从备份恢复看板（需要时）
@@ -108,6 +115,6 @@ dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@3.9
 - `actor='agent'` 的 `move` 不能把卡设为 `done`，`undo` 也不能把卡恢复成 `done`；越权会返回 `403 forbidden_done`。最终完成由人在界面确认。
 - 调用前已被取消时直接返回 `{ok:false, code:'aborted'}`，不读不写；等锁时被取消会尽快返回 `aborted`，不写盘、不增加版本号。调用方应把 `aborted` 当作取消，而不是写入成功。
 - 文档、看板和配置文件必须位于项目真实根目录内，指向项目外会被拒绝。看板数据格式仍是 schema v1，不需要批量改字段。
-- 4.0.0 新增的阶段顾问工具 `project_experts` 默认不注册；`mode:auto` 时宿主会在显式 `/project-*` 阶段入口自动执行咨询并注入顾问材料。子代理/专家调用阶段顾问会被拒绝（`caller-not-root`），写看板会被拒绝（`forbidden_delegated`）。完整契约见 [compatibility.json](compatibility.json) 与 [4.0.0 证据](evidence/compat-4.0.0-dsh-0.3.0-rc.4.md)。
+- 4.0.0 新增的阶段顾问工具 `project_experts` 默认不注册；`mode:auto` 时宿主会在显式 `/project-*` 阶段入口自动执行咨询并注入顾问材料。子代理/专家调用阶段顾问会被拒绝（`caller-not-root`），写看板会被拒绝（`forbidden_delegated`）。完整契约见 [compatibility.json](compatibility.json)、[4.0.1 适配证据](evidence/compat-4.0.1-dsh-0.4.0-rc.1.md) 与 [4.0.0 证据](evidence/compat-4.0.0-dsh-0.3.0-rc.4.md)。
 
 更早的 rc.4 兼容记录见 [evidence/README.md](evidence/README.md)；维护者验证命令在 [AUTHORING.md](AUTHORING.md#10-维护与验证维护者参考)。

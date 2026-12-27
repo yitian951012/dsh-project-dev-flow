@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "kind": "compat-evidence",
+  "version": "4.0.1",
+  "date": "2026-12-27",
+  "status": "local-candidate-not-published",
+  "runtime": {
+    "dsh": "0.4.0-rc.1",
+    "node": "24.22.3",
+    "npm": "11.19.1"
+  },
+  "engines": {
+    "before": {
+      "dsh": ">=0.2.3-alpha.3 <0.4.0-0"
+    },
+    "after": {
+      "dsh": ">=0.2.3-alpha.3",
+      "node": "^24.22.3 || >=26.13.1"
+    }
+  },
+  "upgradeGuidesReviewed": [
+    "v0.3.0-rc.4",
+    "v0.4.0-alpha.1",
+    "v0.4.0-alpha.2",
+    "v0.4.0-alpha.3"
+  ],
+  "surfaceChecks": [
+    "preset referenced host packages resolve from installed @deepseek-ai/dsh",
+    "client slots main / sidebar.panellist / plugins.detail.badge / conversation.input.left still declared",
+    "tools.register / tools.restrict / tools/pre-execute / agent/pre-step / agent/disposed / webServer.register unchanged for plugin usage",
+    "WorkspaceView.path remains on the client view and points to the default environment main directory; low-level Workspace.path/status() removal does not affect plugin code",
+    "plugin does not consume workspace/follow or access workspaceRegistry directly"
+  ],
+  "codeChanges": "运行逻辑零改动：index.js、client/client.js、preset-budget.js、cordis.patch.yml 未改。仅更新版本/兼容声明、契约测试、文档与证据，并按 DEC-036 修正 scripts/smoke-profile.mjs 的验证判据。",
+  "verification": {
+    "verify": {
+      "command": "node scripts/verify.mjs --json",
+      "exitCode": 0,
+      "ok": true,
+      "dshVersion": "0.4.0-rc.1",
+      "node": "v24.22.3",
+      "steps": [
+        "validate",
+        "sources",
+        "lock",
+        "patch",
+        "test",
+        "test:source",
+        "pack"
+      ],
+      "tests": {
+        "total": 380,
+        "passed": 380,
+        "failed": 0
+      },
+      "sourceIntegration": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0
+      },
+      "pack": {
+        "files": 227,
+        "filename": "yitian951012-dsh-project-dev-flow-4.0.1.tgz"
+      },
+      "note": "候选工作树实跑；pack 字节数会随证据定稿变化，这里只记录文件名与文件数。"
+    },
+    "smokeProfile": {
+      "command": "node scripts/smoke-profile.mjs",
+      "firstRun": {
+        "exitCode": 1,
+        "failedAssertions": 1,
+        "failure": "旧断言要求 base-only 根行同时含 tool-subagent-fork / workflow-ptc / tool-workflow"
+      },
+      "afterCriterionCorrection": {
+        "exitCode": 0,
+        "assertions": 11,
+        "passed": 11,
+        "failed": 0
+      },
+      "hostCompositionObservation": {
+        "tool-subagent-fork": 1,
+        "workflow-ptc": 0,
+        "tool-workflow": 0
+      },
+      "note": "DEC-036：宿主组合观察不计入断言；插件自身的 3 条未声明断言与安装/装配/卸载回滚闭环全部通过。"
+    },
+    "hostBundleProbe": {
+      "method": "读取本机 DSH 0.4.0-rc.1 安装包 app.asar 内 @deepseek-ai 包目录与 dsh-base / dsh-web-app 的 cordis.patch.yml",
+      "findings": [
+        "安装包内无名称含 workflow 的 @deepseek-ai 包",
+        "dsh-base 仍声明 tool-subagent-fork，未包含 workflow-ptc / tool-workflow",
+        "dsh-web-app 仍禁用 tool-subagent-fork，未包含 workflow-ptc / tool-workflow",
+        "隔离临时 DSH_HOME 的 base-only + 本插件 --dump-config 观察一致：tool-subagent-fork=1 / workflow-ptc=0 / tool-workflow=0"
+      ]
+    },
+    "desktopProfile": {
+      "packageLink": "desktop profile package.json 的依赖 @yitian951012/dsh-project-dev-flow 指向本仓库目录",
+      "installedVersion": "4.0.1",
+      "installedEnginesDsh": ">=0.2.3-alpha.3",
+      "dumpConfig": "not counted: exit 1, profile \"desktop\" is managed exclusively by the Electron application"
+    }
+  },
+  "notVerified": [
+    "fresh Computer Use real desktop GUI and real-model sessions on 0.4.0-rc.1",
+    "future DSH versions above the lower bound are admitted by range, not individually tested",
+    "真实会话工具面与自动顾问质量、延迟、成本未在本轮重测",
+    "未推送、未创建 tag/Release、未发布 npm（4.0.1 为本地候选）"
+  ]
+}

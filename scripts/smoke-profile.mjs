@@ -10,7 +10,7 @@
  *   1. dsh plugin --profile smoke add <本包目录>
  *   2. dsh --profile smoke --dump-config  → 断言 preset 已装配
  *   3. 断言 tool-schedule 带 disabled: true
- *   4. 断言本包没有声明这三簇（它们由 profile 根的 dsh-base 行提供）
+ *   4. 断言本包没有声明这三簇（宿主 base-only 组合的根行随版本变化，只作信息观察）
  *   5. 移除插件 → 再 dump → 断言 preset 消失（回滚闭环）
  *   6. 清理临时目录
  *
@@ -100,19 +100,16 @@ function main(argv) {
     check('模式名可见（项目开发流程）', text1.includes('项目开发流程'));
     check('tool-schedule 保留 disabled: true', /disabled: true/.test(segment(text1, 'tool-schedule')));
 
-    // 这三簇由 profile 根的 dsh-base 行提供：web/desktop 面会被 dsh-web-app 在根上逐个 disabled
-    // （cordis.patch.yml:649-662），再由各 preset 自行声明；本探针 profile 只装 dsh-base，
-    // 所以它们仍在组合里。这里断言两件事：「本包没有写一条在 preset 内关不掉的行」，
-    // 以及「base-only 探针面确实观察得到根行」——后者只对该 profile 成立，不构成 web 面的结论。
+    // 插件的契约是「本包没有写一条在 preset 内关不掉的行」。
+    // 这三簇的根行属于宿主组合：0.4.0-rc.1 的 base-only 面仍有 tool-subagent-fork，
+    // 但已不再提供 workflow-ptc / tool-workflow（DEC-036）。因此根行只作信息观察，
+    // 不作为插件烟测的通过/失败条件，避免未来宿主组合变化被误判成插件回归。
     const patchText = readFileSyncSafe(path.join(PLUGIN_ROOT, 'cordis.patch.yml'));
     for (const id of FORBIDDEN) {
       check(`本包未声明不生效的关闭：${id}`, countId(patchText, id) === 0, countId(patchText, id) > 0 ? 'patch 里仍有该 id' : '');
     }
-    check(
-      '三簇在 base-only 探针 profile 里由根行提供（web 面由 web-app 在根上 disabled）',
-      FORBIDDEN.every((id) => countId(text1, id) >= 1),
-      '若 base-only 面不再提供根行，本项会变红，需要重新评估',
-    );
+    const baseOnlyRootRows = FORBIDDEN.map((id) => `${id}=${countId(text1, id)}`).join(' / ');
+    process.stdout.write(`ℹ base-only 探针根行（宿主组合观察，不计入断言）：${baseOnlyRootRows}\n`);
 
     if (upgradeFrom) {
       const upgraded = installedVersion(home);

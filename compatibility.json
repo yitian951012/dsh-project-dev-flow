@@ -1,22 +1,26 @@
 {
   "schemaVersion": 1,
   "package": "@yitian951012/dsh-project-dev-flow",
-  "note": "本文件是本插件依赖宿主哪些契约的机器可读清单，供 CI 断言与升级前人读。宿主不读本文件；版本门禁仍由 package.json 的 engines.dsh 在装配期裁决。engines 区间是准入范围，不等于区间内每个版本都经过实机验证。",
+  "note": "本文件是本插件依赖宿主哪些契约的机器可读清单，供 CI 断言与升级前人读。宿主不读本文件；版本门禁仍由 package.json 的 engines.dsh 在装配期裁决。engines.dsh 只设最低版本下界（>=0.2.3-alpha.3），不设最大适配版本；高于下界的版本按准入处理，但不等于每个未来版本都经过实机验证。",
   "engines": {
-    "dsh": ">=0.2.3-alpha.3 <0.4.0-0",
+    "dsh": ">=0.2.3-alpha.3",
     "node": "^24.22.3 || >=26.13.1"
   },
   "verifiedRuntime": {
-    "dsh": "0.3.0-rc.4",
+    "dsh": "0.4.0-rc.1",
     "node": "24.22.3",
-    "evidence": "evidence/compat-4.0.0-dsh-0.3.0-rc.4.json",
+    "evidence": "evidence/compat-4.0.1-dsh-0.4.0-rc.1.json",
     "historicalLiveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md",
-    "scope": "4.0.0：自动化单测 380/380（auto/auto 专家团/suggest confirm/宿主 pre-step 真自动注入/事件阶段追踪/stage:auto/自定义专家团/HTTP 只读预览/客户端推荐面板/预算超时失败守卫）+ 真实已安装 Agency 1.6.0 目录与团队字段静态核对 + 隔离 rc.4 profile 烟测 12 项 + 真实 rc.4 CLI 组合探针 + Computer Use 真实桌面 E2E：默认 off 面板、suggest 推荐/确认门槛/面板候选/插入草稿不发送/Ctrl-Z、真实 confirm 触发 3 专家（发现并修复 swallowed-abort 超时分类）、修复后宿主 auto 真实产品团 3 位专家 completed status ok（注入 3705 字、父 0 次工具调用）与 auto 单专家 Technical Writer completed status ok（注入 769 字、父 0 次工具调用）；临时 profile 已按原 SHA-256 恢复默认 off。真实顾问质量/延迟/成本只作单次观察，残余权限风险与未单独重跑的 suggest→confirm 成功路径见证据"
+    "scope": "4.0.1：DSH 0.4.0-rc.1 适配候选。核对本机 0.4.0-rc.1 内置升级指南 v0.3.0-rc.4 / v0.4.0-alpha.1 / v0.4.0-alpha.2 / v0.4.0-alpha.3 与本插件使用的宿主/客户端契约；engines.dsh 改为无最大适配上限的 >=0.2.3-alpha.3；自动化测试与隔离 profile 烟测通过（11 项断言 + 1 项宿主组合观察）。desktop profile 的本地链接包读回 4.0.1 且 engines.dsh 无上界；dsh --profile desktop --dump-config 被 Electron 独占管理拒绝（exit 1），不计为通过。未在 0.4.0-rc.1 上重跑真实模型会话或 Computer Use 真机 GUI；4.0.0 阶段顾问能力与权限边界不变，历史 rc.4 真实桌面/模型证据保留。"
   },
   "verificationScope": {
     "verified": [
-      "node scripts/verify.mjs --json（validate / sources / lock / patch / test / test:source / pack；DSH 0.3.0-rc.4 / Node 24.22.3）",
-      "node scripts/smoke-profile.mjs（一次性副本 + 隔离 DSH_HOME，真实 rc.4 CLI 安装/dump-config/卸载；12 项）",
+      "node scripts/verify.mjs --json（validate / sources / lock / patch / test / test:source / pack；目标运行时 DSH 0.4.0-rc.1 / Node 24.22.3）",
+      "node scripts/smoke-profile.mjs（一次性副本 + 隔离 DSH_HOME，真实 0.4.0-rc.1 CLI 安装/dump-config/卸载；11 项断言 + 1 项宿主组合观察；DEC-036：base-only 根行为 tool-subagent-fork=1 / workflow-ptc=0 / tool-workflow=0，根行仅观察不计入通过/失败）",
+      "DSH 0.4.0-rc.1 升级指南逐项核对：v0.3.0-rc.4 / v0.4.0-alpha.1 / v0.4.0-alpha.2 / v0.4.0-alpha.3 未命中本插件使用面；preset 引用的宿主包均可解析；客户端槽位 main / sidebar.panellist / plugins.detail.badge / conversation.input.left 仍存在；tools.register/restrict、tools/pre-execute、agent/pre-step、agent/disposed、webServer.register、profileContext 与 Agency 可选服务口径保持",
+      "0.4.0 工作区迁移核对：底层 dsh-workspace 移除 Workspace.path/status()，但升级指南明确客户端 WorkspaceView.path 名称不变并指向默认环境主目录；本插件只读取客户端 WorkspaceView.path/sessionIds，不消费 workspace/follow，不直接访问 workspaceRegistry",
+      "engines.dsh 无上限断言：接受 0.4.0-rc.1、0.4.0、0.4.0-alpha.1、0.5.0、1.0.0 等未来版本，拒绝低于 0.2.3-alpha.3 的旧版本；兼容声明不再包含 '<' 上界",
+      "4.0.0 阶段顾问能力保持：off/suggest/auto、专家团、事件阶段追踪、自定义专家团、宿主自动咨询与权限守卫的实现未改动；历史 rc.4 真实桌面/模型证据保留在 evidence/compat-4.0.0-dsh-0.3.0-rc.4.* 与 evidence/live-4.0.0-dsh-0.3.0-rc.4/",
       "4.0.0 阶段顾问（DEC-028）：mode=off 默认不注册；suggest 仅建议、confirm:true 才由宿主调用既有 summon_expert/summon_experts；auto 由宿主在阶段入口自动调用单专家或 expert team；团队使用真实 team-product/team-technical 与成员 expertSlug，成员全员启用/无冲突才 ready；自定义专家团 expertAdvisor.customTeams 校验 2–8 个唯一 expertSlug/duty/instructions/stages，Agency 已启用自定义团也可参与；事件驱动阶段追踪（tools/pre-execute 的 skill 工具 + agent/pre-step 的 skill-invocation）按根会话隔离；stage:\"auto\" 读取追踪阶段，无阶段 no-stage；预算 maxExpertsPerSession=8/maxTeamsPerSession=2、超时/取消/部分失败类型化且不自动重试；subagent/专家调用者 caller-not-root，Agency 召唤/管理工具 deny，project_board 写 forbidden_delegated；客户端流程面板新增阶段顾问推荐区（GET /project-board/advisor 只读、只插入草稿不发送/不调用专家）；测试与证据见 evidence/compat-4.0.0-dsh-0.3.0-rc.4.json/.md",
       "真实已安装 Agency 1.6.0：331 份中文 persona；映射 11 个单专家 slug 与本地化名称存在；团队真实字段见 lib/src-*.js（team-product/team-technical、team.members[].expertSlug、enabledTeams/enabledExperts、TEAM_TASK_MAX_CHARS=2e4、EXPERT_TOOL_DENY 仅六项）",
       "历史 3.9.1/rc.4 真机只读证据保留在 evidence/live-3.9.1-dsh-0.3.0-rc.4.md；rc.2 全量写入 E2E 保留在 evidence/live-3.9.0-dsh-0.3.0-rc.2.md",
@@ -27,6 +31,9 @@
     "notVerified": [
       "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试",
       "真实模型会话中的自动召唤质量/触发准确率/成本/延迟与技能自动路由成功率；工具 token 实测",
+      "0.4.0-rc.1 上重新执行真实桌面 Computer Use 与真实模型会话/自动顾问 E2E（本轮以升级指南、源码/包解析、自动化套件与隔离 CLI 烟测核对）",
+      "超出 0.4.0-rc.1 的未来 DSH 版本仅按 >=0.2.3-alpha.3 下界准入，不逐版实测；若宿主底层完全重构需重新评估",
+      "4.0.1 尚未远端推送、未建 tag/Release、未发布 npm（npm 当前最新仍为 4.0.0）",
       "专家继承的通用文件/shell 权限与 generic subagent 委派未被全局拦截；顾问只读为协议+部分守卫，非完整沙箱；因此不自动绕过用户确认策略（auto 仅在显式配置 mode=auto 时启用）",
       "自动召唤/专家团不直接调用 Agency 原生 team engine，而使用既有 summon_experts 按真实团成员并行执行；原生 Agent Team 模式下的团队行为尚未验证",
       "真实桌面 E2E 已覆盖：默认 off 只读面板、临时 suggest 真实会话（推荐/确认门槛/面板候选/插入草稿不发送/Ctrl-Z/不召唤）、真实 confirm 触发 3 专家但因旧配置 120s 超时未完成、以及修复后 auto 真实产品团 3 位专家 completed status ok 与 auto 单专家 Technical Writer completed status ok。真实 suggest→confirm 在修复后完成全部答案的路径未单独重跑（confirm 与 auto 共用 invokeConsultation，已由自动化与 auto 团队成功共同覆盖）。真实模型回答质量/延迟/成本仅记录一次观察（auto 单专家约29秒；产品团约1分钟），不作统计结论。",
@@ -35,6 +42,14 @@
   },
   "release": {
     "current": {
+      "version": "4.0.1",
+      "status": "local-candidate-not-published",
+      "npmPublishExecutedByAgent": false,
+      "tag": null,
+      "githubRelease": null,
+      "note": "DEC-035：DSH 0.4.0-rc.1 适配候选；只在 main 本地维护，未推送、未创建 tag/Release、未发布 npm。"
+    },
+    "previous": {
       "version": "4.0.0",
       "status": "github-released-and-npm-published-automatically",
       "npmPublishExecutedByAgent": false,
@@ -71,32 +86,6 @@
         "note": "GitHub Actions OIDC Trusted Publishing 自动发布成功；agent 未执行本地/手动 npm publish。旧的手动 npm 发布规则已按用户指示取消；AUTHORING §10.3 与 workflow 注释已更新。"
       },
       "note": "DEC-028/029/030：4.0.0 阶段顾问大更新 + 用户文档通俗化；GitHub Release v4.0.0 已发布并回读；npm 4.0.0 latest 已由 GitHub Actions 自动发布，带 SLSA provenance v1；记录 evidence/release-4.0.0.* 与 evidence/npm-publication-4.0.0.md"
-    },
-    "previous": {
-      "version": "3.9.1",
-      "status": "github-released-and-npm-published-manually-by-maintainer",
-      "tag": "v3.9.1",
-      "tagObject": "ea79dfaaceddd4cdaa2a626cc63cdf0e8be084f1",
-      "commit": "9a9a41d4f3a5a740b0b398b05175cd3d04a81c29",
-      "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v3.9.1",
-      "publishedAt": "2026-12-19T02:44:30Z",
-      "assetSize": 5775920,
-      "assetDigest": "sha256:f2524aa3011495dcf61e3c103d4f50418cb1fddbb0bc8809ae10107660b784a1",
-      "npm": {
-        "status": "published-by-maintainer-manual-upload",
-        "publishedAt": "2026-12-19T02:56:07.775Z",
-        "distTagsObserved": {
-          "latest": "3.9.1"
-        },
-        "gitHead": "4bc6f9ea7de6f81ec5842b60bb1cb23c481b166c",
-        "integrity": "sha512-ZFA2e9O5eAXDvAXQ67Wipwl3XRqDmgPynnf5FMz7V7p5NQn7iwsTUYGpi8UzXXFq4YfW/KBwJf7AJ/9Mshh3FA==",
-        "shasum": "1d058878fcacd35698b045c8e528c77e029d8fbc",
-        "fileCount": 205,
-        "unpackedSize": 7723217,
-        "attestationsObserved": false,
-        "provenanceNote": "manual maintainer upload; registry artifact not byte-identical to v3.9.1 GitHub tag asset; registry authoritative for npm",
-        "guide": "evidence/npm-publication-3.9.1.md"
-      }
     }
   },
   "hostContracts": {
@@ -141,7 +130,7 @@
         "plugins.detail.badge",
         "conversation.input.left"
       ],
-      "slotRegistration": "四个槽位统一经 ctx.slots.inject(name, () => ctx.slots.register(...))，等待声明并随声明生命周期重挂",
+      "slotRegistration": "四个槽位统一经 ctx.slots.inject(name, () => ctx.slots.register(...))，等待声明并随声明生命周期重挂；0.4.0-rc.1 复核四个槽位仍存在",
       "clientServices": [
         "layout",
         "uiWorkspace",
@@ -156,8 +145,8 @@
         "useProjection",
         "useSession"
       ],
-      "startSession": "rc.2 起至 rc.4 返回 void；插件按乐观收起处理，同步异常保留面板并显示 footer，异步失败由宿主 Workspace notice 呈现",
-      "workspaceFallback": "主面板回退读取当前 viewed Session（retainedBy.mainView>0）所属 Workspace 的 path；无 viewed Session 时仅单工作区可无歧义回退，多工作区不猜",
+      "startSession": "rc.2 起经 0.4.0-rc.1 复核返回 void；插件按乐观收起处理，同步异常保留面板并显示 footer，异步失败由宿主 Workspace notice 呈现",
+      "workspaceFallback": "主面板回退读取当前 viewed Session（retainedBy.mainView>0）所属 Workspace 的 path；无 viewed Session 时仅单工作区可无歧义回退，多工作区不猜。0.4.0 底层 dsh-workspace 移除 Workspace.path/status()，但客户端 WorkspaceView.path 保留并指向默认环境主目录；本插件只消费客户端 WorkspaceView.path/sessionIds，不消费 workspace/follow，不直接访问 workspaceRegistry",
       "readOnlyInputPhases": [
         "adjudicating",
         "submitting",
@@ -167,7 +156,7 @@
   },
   "rejected": [
     "DSH 0.2.3-alpha.2 及更早：低于 engines.dsh 下界",
-    "DSH 0.4.0 及其预发布：高于上界 <0.4.0-0"
+    "DSH 0.4.0 及以上（含预发布）：不再拒绝；只按下界 >=0.2.3-alpha.3 准入，不设最大适配版本（未逐版实测）"
   ],
   "upgradeCheck": [
     "node scripts/verify.mjs",

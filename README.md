@@ -4,30 +4,38 @@
 
 **它帮你把下一步想清楚，但不替你做决定。** 是否需要、做成什么样、能不能验收，最后都由你点头；它不会把没验证的结果说成“完成”。
 
-> **当前版本：4.0.0（GitHub Release 与 npm 均已发布）。** 这次大更新加入了可选的「阶段顾问」：可以让 AI 在阶段开始时请专家或专家团给参考意见，支持先推荐、确认后再问，也可以开启自动咨询。它**默认关闭**，不配置就还是原来的用法。详见 [阶段顾问](#可选的阶段顾问400-新功能)。
+> **当前仓库版本：4.0.1（DSH `0.4.0-rc.1` 适配候选，尚未发布）。** 4.0.0 已在 GitHub Release 与 npm 发布；4.0.1 在 4.0.0 基础上移除 DSH 最大适配版本，只保留最低版本要求 `>=0.2.3-alpha.3`，并已校验当前 DSH `0.4.0-rc.1`。阶段顾问等 4.0.0 能力不变，详见 [CHANGELOG](CHANGELOG.md)。
 
 ## 先看这里：我该装哪个版本？
 
 | 你的情况 | 装什么 | 怎么装 |
 | :--- | :--- | :--- |
-| 在 DSH `0.3.0-rc.4` 上使用 | **4.0.0** | 从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 下载 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`，或直接用 npm 安装（见下方） |
-| 想用 npm 安装 | **4.0.0**（`latest`） | `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.0`；4.0.0 由 GitHub Actions 自动发布并带来源证明 |
+| 在 DSH `0.4.0-rc.1` 或更新的 DSH 上使用 | **4.0.1 候选（当前仓库）** | 在 DSH 的 Plugins 面板用本地目录安装指向本仓库，或运行 `dsh plugin --profile <你的 profile> add <本仓库绝对路径>`；4.0.1 尚未发布到 GitHub Release/npm |
+| 在 DSH `0.3.0-rc.4` 上使用已发布版 | **4.0.0** | 从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 下载 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`，或直接用 npm 安装（见下方） |
+| 想用 npm 安装 | **4.0.0**（`latest`） | `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.0`；4.0.0 由 GitHub Actions 自动发布并带来源证明；4.0.1 尚未上传 npm |
 
-- **环境要求**：本次已校验运行时：`0.3.0-rc.4`，已验证 Node `24.22.3`。DSH 可接受 `>=0.2.3-alpha.3 <0.4.0-0`，Node.js 要求 `^24.22.3 || >=26.13.1`；太旧或 `0.4.0` 及以后的预发布版本会被拒绝。
-- **推荐安装（GitHub Release 的 tgz）**：先下载 Release 里的 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`，然后运行：
+- **环境要求**：本次已校验运行时：`0.4.0-rc.1`，已验证 Node `24.22.3`。DSH 要求 `>=0.2.3-alpha.3`（只设最低版本，不设最大适配版本）；Node.js 要求 `^24.22.3 || >=26.13.1`；低于 `0.2.3-alpha.3` 的旧版本会被拒绝。
+- **当前仓库安装（4.0.1 候选，适配 DSH 0.4.0-rc.1）**：在 Plugins 面板选择本仓库目录，或运行：
+
+  ```bash
+  dsh plugin --profile <你的 profile> add <本仓库绝对路径>
+  ```
+
+  4.0.1 尚未创建 tag/Release，也未上传 npm。`<你的 profile>` 是你在 DSH 使用的配置档名称；不确定时用 Plugins 面板最省事。
+- **已发布 4.0.0（面向 DSH 0.3.0-rc.4）**：先下载 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 的 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`，然后运行：
 
   ```bash
   dsh plugin --profile <你的 profile> add <下载文件的绝对路径>
   ```
 
-  不熟悉命令的话，可以在 DSH 的 Plugins 面板选择本地安装，指向这个 tgz 文件。`<你的 profile>` 是你在 DSH 使用的配置档名称；不确定时用 Plugins 面板最省事。
+  不熟悉命令的话，可以在 DSH 的 Plugins 面板选择本地安装，指向这个 tgz 文件。
 - **npm 安装（当前最新是 4.0.0）**：
 
   ```bash
   dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.0
   ```
 
-  日常安装建议写清版本号。4.0.0 由仓库的 GitHub Actions 在正式 Release 发布时通过 OIDC 可信发布自动上传到 npm，并自动生成来源证明；不需要、也不应再在本地手动 `npm publish`。npm 上的版本、指纹与来源证明回读见 [自动发布记录](evidence/npm-publication-4.0.0.md)。
+  日常安装建议写清版本号。4.0.0 由仓库的 GitHub Actions 在正式 Release 发布时通过 OIDC 可信发布自动上传到 npm，并自动生成来源证明；不需要、也不应再在本地手动 `npm publish`。npm 上的版本、指纹与来源证明回读见 [自动发布记录](evidence/npm-publication-4.0.0.md)。4.0.0 的发布包仍带最大适配上界，不适用于 `0.4.0-rc.1`。
 - **装完或升级后，新开一个会话。** 会话的模式在创建时就确定了，旧会话不会自己变。
 
 ## 它能在日常里帮你做什么？
@@ -140,6 +148,6 @@
 | 学会所有界面、看板操作、常见提示怎么处理 | [用户使用手册](detail/DETAIL.md) |
 | 升级、备份、回滚或恢复数据 | [升级与回滚指南](MIGRATION.md) |
 | 看 4.0.0 与历史版本改了什么 | [CHANGELOG.md](CHANGELOG.md) |
-| 看真实桌面验证、截图与兼容记录 | [4.0.0 兼容与验证证据](evidence/compat-4.0.0-dsh-0.3.0-rc.4.md)、[真实桌面自动咨询摘录](evidence/live-4.0.0-dsh-0.3.0-rc.4/real-auto-observation.json) |
+| 看真实桌面验证、截图与兼容记录 | [4.0.1 适配证据](evidence/compat-4.0.1-dsh-0.4.0-rc.1.md)、[4.0.0 兼容与验证证据](evidence/compat-4.0.0-dsh-0.3.0-rc.4.md)、[真实桌面自动咨询摘录](evidence/live-4.0.0-dsh-0.3.0-rc.4/real-auto-observation.json) |
 | 编写或修改流程方法、模板、案例 | [AUTHORING.md](AUTHORING.md) |
 | 维护者验证命令、打包与发布记录 | [AUTHORING.md · 维护与验证](AUTHORING.md#10-维护与验证维护者参考)、[evidence/README.md](evidence/README.md) |

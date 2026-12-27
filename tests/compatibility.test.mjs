@@ -15,22 +15,26 @@ test('compatibility.json：engines 与 package.json 逐字一致', async () => {
   assert.deepEqual(compat.engines, pkg.engines, 'engines 漂移会让清单与真实门禁不一致')
 })
 
-test('compatibility.json：verifiedRuntime 推进到 DSH 0.3.0-rc.4，证据文件存在且仍在 engines 区间内', async () => {
+test('compatibility.json：verifiedRuntime 推进到 DSH 0.4.0-rc.1，证据文件存在且引擎只设下界', async () => {
   const compat = JSON.parse(await read('compatibility.json'))
   assert.equal(engineSatisfies(compat.engines.dsh, compat.verifiedRuntime.dsh), true)
   assert.equal(engineSatisfies(compat.engines.node, compat.verifiedRuntime.node), true)
   assert.equal(engineSatisfies(compat.engines.dsh, '0.2.3-alpha.2'), false, '清单必须覆盖下界拒绝面')
-  assert.equal(engineSatisfies(compat.engines.dsh, '0.4.0-alpha.1'), false, '清单必须覆盖上界拒绝面')
-  assert.equal(compat.verifiedRuntime.dsh, '0.3.0-rc.4', '当前认证运行时必须是本机实际安装的 rc.4（DEC-023）')
+  for (const future of ['0.4.0-alpha.1', '0.4.0-rc.1', '0.4.0', '0.5.0', '1.0.0', '10.0.0-rc.1']) {
+    assert.equal(engineSatisfies(compat.engines.dsh, future), true, `engines.dsh=${compat.engines.dsh} 未按无上限下界接受 ${future}`)
+  }
+  assert.equal(compat.engines.dsh.includes('<'), false, 'engines.dsh 不得再声明最大适配版本（DEC-035）')
+  assert.equal(compat.verifiedRuntime.dsh, '0.4.0-rc.1', '当前认证运行时必须是本机实际安装的 0.4.0-rc.1（DEC-035）')
   assert.equal(compat.verifiedRuntime.node, '24.22.3')
-  assert.match(compat.verifiedRuntime.evidence, /compat-4\.0\.0-dsh-0\.3\.0-rc\.4\.json$/)
+  assert.match(compat.verifiedRuntime.evidence, /compat-4\.0\.1-dsh-0\.4\.0-rc\.1\.json$/)
   assert.equal(existsSync(fileURLToPath(new URL(`../${compat.verifiedRuntime.evidence}`, import.meta.url))), true, 'verifiedRuntime 指向的证据文件必须存在')
   assert.match(compat.verifiedRuntime.historicalLiveEvidence, /live-3\.9\.1-dsh-0\.3\.0-rc\.4\.md$/)
   assert.equal(existsSync(fileURLToPath(new URL(`../${compat.verifiedRuntime.historicalLiveEvidence}`, import.meta.url))), true, '历史真机证据文件必须存在')
-  assert.match(compat.verifiedRuntime.scope, /4\.0\.0/, 'verifiedRuntime 必须写明 4.0.0 范围')
+  assert.match(compat.verifiedRuntime.scope, /4\.0\.1/, 'verifiedRuntime 必须写明 4.0.1 范围')
+  assert.match(compat.verifiedRuntime.scope, /0\.4\.0-rc\.1/)
 })
 
-test('compatibility.json：四个槽位都经 slots.inject 声明感知注册，rc.2→rc.4 客户端假设仍对齐', async () => {
+test('compatibility.json：四个槽位都经 slots.inject 声明感知注册，rc.2 起至 0.4.0-rc.1 客户端假设仍对齐', async () => {
   const compat = JSON.parse(await read('compatibility.json'))
   const client = await read('client/client.js')
   assert.deepEqual([...compat.hostContracts.client.slots].sort(), [
@@ -69,7 +73,7 @@ test('compatibility.json：宿主与客户端服务清单与实现一致', async
   }
 })
 
-test('compatibility.json：4.0.0 阶段顾问契约与实现/skill 一致（off/suggest/auto、自动团队、事件阶段、面板、自定义团）', async () => {
+test('compatibility.json：4.0.x 阶段顾问契约与实现/skill 一致（off/suggest/auto、自动团队、事件阶段、面板、自定义团）', async () => {
   const compat = JSON.parse(await read('compatibility.json'))
   const idx = await read('index.js')
   const advisor = await read('scripts/expert-advisor.mjs')
@@ -77,12 +81,15 @@ test('compatibility.json：4.0.0 阶段顾问契约与实现/skill 一致（off/
   const c = compat.hostContracts.expertAdvisor
   const pkg = JSON.parse(await read('package.json'))
   assert.ok(c, '必须登记 expertAdvisor 契约')
-  assert.equal(pkg.version, '4.0.0')
-  assert.equal(compat.release.current.version, '4.0.0')
-  assert.match(compat.release.current.status, /^github-(release-prepared|released-npm-not-published|released-and-npm-published-automatically)$/)
+  assert.equal(pkg.version, '4.0.1')
+  assert.equal(compat.release.current.version, '4.0.1')
+  assert.match(compat.release.current.status, /^(local-candidate-not-published|github-(release-prepared|released-npm-not-published|released-and-npm-published-automatically))$/)
   assert.equal(compat.release.current.npmPublishExecutedByAgent, false)
-  assert.equal(compat.release.current.tag, 'v4.0.0')
-  assert.equal(compat.release.current.githubRelease, 'https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0')
+  assert.equal(compat.release.current.tag, null)
+  assert.equal(compat.release.current.githubRelease, null)
+  assert.equal(compat.release.previous.version, '4.0.0')
+  assert.equal(compat.release.previous.tag, 'v4.0.0')
+  assert.equal(compat.release.previous.githubRelease, 'https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0')
   assert.match(c.mode, /off \| suggest \| auto/)
   assert.match(c.mode, /默认 off/)
   assert.match(c.mode, /auto 由宿主自动调用/)

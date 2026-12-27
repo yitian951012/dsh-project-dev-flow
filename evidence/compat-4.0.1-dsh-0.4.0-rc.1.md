@@ -1,0 +1,61 @@
+# 4.0.1 · DSH 0.4.0-rc.1 适配证据
+
+> 结论：**本地候选验证通过，业务代码零改动**。版本 `4.0.0 → 4.0.1`（DEC-035），只在 `main` 维护，未推送、未创建 tag/Release、未发布 npm。
+
+## 1. 环境与版本声明
+
+| 项 | 实测/结果 |
+| :--- | :--- |
+| 运行中的 DSH | `0.4.0-rc.1`（`dsh --version` 与安装包 manifest 一致） |
+| Node / npm | `24.22.3` / `11.19.1` |
+| `engines.dsh` 之前 | `>=0.2.3-alpha.3 <0.4.0-0` |
+| `engines.dsh` 之后 | `>=0.2.3-alpha.3`（只设最低版本，不设最大适配版本） |
+| 已校验运行时 | `0.4.0-rc.1`（Node `24.22.3`） |
+
+## 2. 升级指南核对（v0.3.0-rc.4 → v0.4.0-rc.1）
+
+逐项阅读本机 DSH `0.4.0-rc.1` 内置 `docs/upgrade-guide` 的 `v0.3.0-rc.4`、`v0.4.0-alpha.1`、`v0.4.0-alpha.2`、`v0.4.0-alpha.3` 四节并对照插件使用面。命中的相关项与结论：
+
+- **workspace-environment / workspace-client-environments**：底层 `dsh-workspace` 移除 `Workspace.path`/`status()`，但指南明确线上 `WorkspaceView.path` 名称不变并指向默认环境主目录。插件客户端只读取 `WorkspaceView.path` 与 `sessionIds`，不消费 `workspace/follow`，不直接访问 `workspaceRegistry`，无需改动。
+- **tool-registry-selector**（rc.4）：插件 preset 未引用已移除的 `@deepseek-ai/dsh-agent-tool-presentation`。
+- **cordis-event-options / cordis-associate-colon**：插件 `ctx.on()` 未使用布尔第三参；未使用 `remote.*` / `connection.authentication` / `uiSession.*` 服务键。
+- **compaction / subagent-results / agent-loop-create / session-search / 其它条目**：插件未使用对应被改接口（不调用 `ctx.agentLoop.create`、不声明 `outputSchema`、不消费 `session/search` 等）。
+
+## 3. 源码与运行面核对
+
+- preset 引用的宿主包均可从已安装 DSH 解析；`@deepseek-ai/dsh-plugin-manager/tools` 与 `@deepseek-ai/dsh-plugin-market/tools` 包存在。
+- 客户端槽位 `main`、`sidebar.panellist`（`dsh-client-ui-sidebar`）、`plugins.detail.badge`（`dsh-client-ui-plugin-manager`）、`conversation.input.left`（`dsh-client-ui-conversation`）仍声明。
+- 宿主插件使用的 `ctx.tools.register` / `restrict`、`tools/pre-execute`、`agent/pre-step`、`agent/disposed`、`webServer.register`、`profileContext`、可选 Agency 服务契约保持。
+- `startSession` 仍为 void 语义；四个槽位统一走 `slots.inject`。
+
+## 4. 自动化与真实宿主验证
+
+执行日期 2026-12-27，候选工作树（DEC-035 / DEC-036；版本 4.0.1 本地候选）。
+
+| 命令 / 检查 | 结果 |
+| :--- | :--- |
+| `dsh --version` / `node --version` / `npm --version` | `0.4.0-rc.1` / `v24.22.3` / `11.19.1` |
+| `node scripts/verify.mjs --json` | **exit 0**；7 步全过：validate / sources / lock / patch / test **380/380**（fail 0）/ test:source **2/2**（fail 0）/ pack **227 files**（`yitian951012-dsh-project-dev-flow-4.0.1.tgz`） |
+| `node scripts/smoke-profile.mjs`（修判据前） | **exit 1**：唯一失败为旧断言「三簇在 base-only 探针 profile 里由根行提供」；其余 11 项通过（安装、bundle 依赖、dump-config、preset 装配、模式名、tool-schedule disabled、3 条本包未声明、卸载、卸载后预设消失） |
+| `node scripts/smoke-profile.mjs`（DEC-036 修判据后） | **exit 0**：**11 项断言全过**；宿主组合观察 `tool-subagent-fork=1 / workflow-ptc=0 / tool-workflow=0`；临时 DSH_HOME 已清理 |
+| 本机 DSH 0.4.0-rc.1 安装包核对 | `@deepseek-ai` 394 个包中无名称含 workflow 的包；`dsh-base/cordis.patch.yml` 仍含 `tool-subagent-fork`，不含 `workflow-ptc` / `tool-workflow`；`dsh-web-app/cordis.patch.yml` 只禁 `tool-subagent-fork`；与隔离 dump 一致 |
+| desktop profile 读回 | `package.json` 依赖本仓库目录链接；链接包 `package.json` 读回 `version=4.0.1`、`engines.dsh=>=0.2.3-alpha.3`；`dsh --profile desktop --dump-config` **exit 1**（`profile "desktop" is managed exclusively by the Electron application`），不计为通过 |
+
+### 4.1 烟测判据修正（DEC-036）
+
+- 旧断言（`smoke-profile.mjs` 原第 10 项）描述的是**宿主 base-only 组合**（旧版 dsh-base 提供 `tool-subagent-fork` / `workflow-ptc` / `tool-workflow` 根行），不是插件契约。
+- 0.4.0-rc.1 的实际组合：只保留 `tool-subagent-fork` 根行；`workflow-ptc` 与 `tool-workflow` 已不在安装包中。`preset-budget.js` 仍为 `restrict({ deny: ['subagent_fork','workflow'] })`，运行代码未改；对仍存在的 `subagent_fork` 保持预算声明，对已不存在的工具无需预算。
+- 修正后仍守住的插件断言：三条「本包未声明不生效的关闭」；安装 / 依赖记录 / dump-config / preset 装配 / 模式名 / tool-schedule disabled / 卸载 / 卸载后 preset 消失。
+- 未在本轮真实会话中实测活体工具面（预算在运行中工具清单的实际生效情况）；由现有单测与配置组合核对覆盖。
+
+### 4.2 未计入通过的检查 / 未执行项
+
+- `dsh --profile desktop --dump-config` 被 Electron 专用管理拒绝；desktop profile 本地链接仅做包元数据读回，不等同于 config dump 或运行时工具验证。
+- 未在 0.4.0-rc.1 上重跑真实桌面 Computer Use、真实模型会话/自动顾问 E2E；4.0.0 的历史 rc.4 真机证据保留，不冒充本轮结果。
+
+## 5. 未验证与边界
+
+- 本轮未在 `0.4.0-rc.1` 上重跑真实桌面 Computer Use、真实模型会话与自动顾问 E2E；4.0.0 阶段顾问代码未改，历史 rc.4 真机证据保留。
+- `engines.dsh` 只保留下界；未来版本按准入处理但不逐版实测。若 DSH 底层完全重构，需要重新评估。
+- 4.0.1 尚未推送、未创建 tag/Release、未发布 npm（npm 当前 `latest` 仍为 4.0.0）。
+- `dsh --profile desktop --dump-config` 因 Electron 独占管理而拒绝（exit 1），运行中 desktop profile 只确认本地链接包元数据为 4.0.1，不做运行中 config dump 或真实模型通过声明。
