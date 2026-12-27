@@ -22,6 +22,7 @@ window.__ModuleLoader__.load({
      * ------------------------------------------------------------------ */
     const arr = (value) => (Array.isArray(value) ? value : [])
     const obj = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
+    const plainObjectOrNull = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : null)
     const text = (value, fallback) => {
       if (typeof value === 'string') return value
       if (typeof value === 'number' && Number.isFinite(value)) return String(value)
@@ -126,11 +127,24 @@ window.__ModuleLoader__.load({
     const ROLE_LABEL = { status: '状态', wbs: 'WBS', decisions: '裁决', issues: '缺口', next: '下一步' }
     const STATUS_LABEL = { done: '已完成', partial: '部分就绪', missing: '缺失', hold: '搁置', unknown: '待确认' }
     const STATUS_TAG = { done: '✅', partial: '🟡', missing: '⚠', hold: '⏸', unknown: '' }
+    // P0 保留三列以控范围：第一列是待办/进行中/待验收的合并桶，列头与图例不得再称“可开工”。
+    // 原始队列（derived.lane）与人工覆盖（overlay.lane）的差异在卡片上逐张标明。
     const LANE_COLUMNS = [
-      { id: 'todo', label: '待办', note: '可开工' },
-      { id: 'blocked', label: '阻塞', note: '等条件' },
-      { id: 'decision', label: '待裁决', note: '等人拍板' }
+      { id: 'todo', label: '待办 / 进行中 / 待验收', shortLabel: '待办/进行中/待验收', note: '合并列 · 原队列见卡片' },
+      { id: 'blocked', label: '阻塞', shortLabel: '阻塞', note: '等条件' },
+      { id: 'decision', label: '待裁决', shortLabel: '待裁决', note: '等人拍板' }
     ]
+    const RAW_LANE_LABEL = {
+      todo: '待办',
+      doing: '进行中',
+      verify: '待验收',
+      blocked: '阻塞',
+      hold: '搁置',
+      decision: '待裁决',
+      done: '已完成'
+    }
+    // DEC-039：未归类/待归属是矩阵里的常驻兜底行（有未完成未归类项时才出现），不是开发期产物。
+    const UNASSIGNED_ROW = { id: '__unassigned__', no: '—', title: '未归类 / 待归属', unassigned: true }
     // 固定 8 阶段 + 2 门禁只是回退模板：看板带 kind=stage/gate 节点卡时，
     // 行集合、行序、行头标题都以卡片为准（见 deriveNodeRows）。
     const STAGE_ROWS = [
@@ -187,12 +201,104 @@ window.__ModuleLoader__.load({
       if (lane === 'blocked' || lane === 'hold' || raw === '阻塞' || raw === '搁置') return 'blocked'
       if (lane === 'decision' || raw === '待裁决' || raw === '裁决') return 'decision'
       if (lane === 'done' || raw === '已完成' || raw === '完成') return 'done'
-      return 'todo' // todo / doing / verify 都归“待办（含进行中）”，不另立列
+      // P0 仍为三列合并桶：todo/doing/verify 都归入第一列（列头已如实写明），原始队列在卡片上单独显示。
+      return 'todo'
     }
 
     function stageOf(item) {
       const raw = text(obj(item.derived).stage) || text(item.stage) || text(obj(item.extra).stage)
       return raw.trim().toUpperCase()
+    }
+
+    /** 原始队列/人工覆盖的中文标签（只做展示，不参与写入语义）。 */
+    function queueLabelOf(raw) {
+      const key = text(raw).trim().toLowerCase()
+      if (!key) return '未标注'
+      return Object.hasOwn(RAW_LANE_LABEL, key) ? RAW_LANE_LABEL[key] : text(raw).trim()
+    }
+
+    /** 证据状态（derived.status）的自有键守卫：非法/原型键降级为“待确认”，不当 React 子节点。 */
+    function statusKeyOf(item) {
+      const raw = (text(obj(obj(item).derived).status) || text(obj(item).status) || 'unknown').trim()
+      return Object.hasOwn(STATUS_LABEL, raw) ? raw : 'unknown'
+    }
+
+    const finiteNum = (value) => {
+      if (value === null || value === undefined || value === '') return null
+      const parsed = Number(value)
+      return Number.isFinite(parsed) ? parsed : null
+    }
+
+    /** 诊断里的告警/跳过表条目形状由后端决定：字符串、对象、数字都安全降级为可读文本。 */
+    function warningLabel(entry) {
+      if (typeof entry === 'string') return entry.trim()
+      if (typeof entry === 'number' && Number.isFinite(entry)) return String(entry)
+      const value = obj(entry)
+      return text(value.message) || text(value.code) || text(value.text) || text(value.detail) || ''
+    }
+
+    function skippedTableLabel(entry) {
+      if (typeof entry === 'string') return entry.trim()
+      const value = obj(entry)
+      const name = text(value.table) || text(value.doc) || text(value.path) || text(value.name) || text(value.id) || text(value.file)
+      const reason = text(value.reason) || text(value.code) || text(value.message) || text(value.note)
+      if (!name && !reason) return ''
+      return reason ? `${name || '未命名表'}（${reason}）` : name
+    }
+
+    const keyNameOf = (entry) => {
+      if (typeof entry === 'string') return entry.trim()
+      const value = obj(entry)
+      return text(value.key) || text(value.name) || text(value.id)
+    }
+
+    /**
+     * DEC-039 映射诊断：只读展示 /project-board/board 顶层 diagnostics，绝不写回 board.json。
+     * 任何字段缺失/类型不对都不抛；返回 null 表示“没有可用诊断”，由调用方降级为仅显示 items 计算的未归类数。
+     */
+    function normalizeDiagnostics(raw) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+      const value = obj(raw)
+      const docs = obj(value.docs)
+      const mapping = obj(value.mapping)
+      const keys = arr(mapping.keys)
+        .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+        .map((entry) => ({
+          key: text(entry.key),
+          target: text(entry.target),
+          hits: finiteNum(entry.hits),
+          targetExists: entry.targetExists === true ? true : (entry.targetExists === false ? false : null)
+        }))
+      const zeroHitKeys = Array.isArray(mapping.zeroHitKeys)
+        ? mapping.zeroHitKeys.map(keyNameOf).filter(Boolean)
+        : keys.filter((entry) => entry.key && entry.hits === 0).map((entry) => entry.key)
+      const invalidTargetKeys = Array.isArray(mapping.invalidTargetKeys)
+        ? mapping.invalidTargetKeys.map(keyNameOf).filter(Boolean)
+        : keys.filter((entry) => entry.key && entry.targetExists === false).map((entry) => entry.key)
+      const skippedRaw = value.skippedTables
+      let skipped = { count: 0, labels: [] }
+      if (Array.isArray(skippedRaw)) {
+        const labels = skippedRaw.map(skippedTableLabel).filter(Boolean)
+        skipped = { count: labels.length, labels }
+      } else if (finiteNum(skippedRaw) !== null) {
+        skipped = { count: finiteNum(skippedRaw), labels: [] }
+      }
+      const discovered = finiteNum(docs.discovered)
+      const registered = finiteNum(docs.registered)
+      return {
+        docs: { discovered, registered },
+        mapping: {
+          present: mapping.present === true,
+          mapped: finiteNum(mapping.mapped),
+          unmapped: finiteNum(mapping.unmapped),
+          total: finiteNum(mapping.total)
+        },
+        keys,
+        zeroHitKeys,
+        invalidTargetKeys,
+        skipped,
+        warnings: arr(value.warnings).map(warningLabel).filter(Boolean)
+      }
     }
 
     /** 节点卡锚点：同一份文档内 anchor.line 升序即流程顺序，跨文档的行号不可比。 */
@@ -294,18 +400,22 @@ window.__ModuleLoader__.load({
       const unmappedItems = []
       const doneItems = []
       let adjustedCount = 0
+      // 未归类行是否出现看“全量数据里有没有未完成且未归类的非节点项”，不受搜索/筛选影响：
+      // 行始终可见，格内计数与卡片随筛选变化。已完成项只进“已完成行动项”，不在未归类行重复出现。
+      let unassignedOpenTotal = 0
       for (const raw of arr(items)) {
         const item = obj(raw)
         const kind = text(item.kind)
         if (kind === 'stage' || kind === 'gate') continue
         const overlay = obj(item.overlay)
         if ((overlay.lane && overlay.lane !== text(obj(item.derived).lane)) || text(overlay.note)) adjustedCount += 1
-        if (!itemMatchesFilter(item, query, adjustedOnly)) continue
         const stage = stageOf(item)
         const inMatrix = Boolean(stage && byRow.has(stage))
+        const lane = laneOf(item)
+        if (!inMatrix && lane !== 'done') unassignedOpenTotal += 1
+        if (!itemMatchesFilter(item, query, adjustedOnly)) continue
         const target = inMatrix ? byRow.get(stage) : unassigned
         target.total += 1
-        const lane = laneOf(item)
         if (lane === 'done') {
           doneItems.push(item)
         } else {
@@ -314,6 +424,11 @@ window.__ModuleLoader__.load({
           else if (lane === 'decision') target.decision.push(item)
           else if (lane === 'todo') target.todo.push(item)
         }
+      }
+      const unassignedOpen = unassigned.todo.length + unassigned.blocked.length + unassigned.decision.length
+      let nodeDoneCount = 0
+      for (const node of nodes.values()) {
+        if (statusKeyOf(node) === 'done') nodeDoneCount += 1
       }
       const stageCount = rows.reduce((count, row) => count + (row.gate ? 0 : 1), 0)
       return {
@@ -324,6 +439,10 @@ window.__ModuleLoader__.load({
         unmappedItems,
         doneItems,
         adjustedCount,
+        unassignedOpen,
+        unassignedOpenTotal,
+        nodeDoneCount,
+        nodeCount: nodes.size,
         stageCount,
         gateCount: rows.length - stageCount
       }
@@ -424,6 +543,18 @@ window.__ModuleLoader__.load({
       'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}',
       '.pbp-ov{font-size:9px;border:1px solid var(--dsw-alias-brand-primary);border-radius:4px;',
       'padding:0 4px;color:var(--dsw-alias-brand-primary);flex:none}',
+      '.pbp-cmeta{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:9.5px;line-height:1.4;color:var(--dsw-alias-label-secondary)}',
+      '.pbp-cev{white-space:nowrap}',
+      '.pbp-cq,.pbp-covq{white-space:normal;word-break:break-word}',
+      '.pbp-covq{color:var(--dsw-alias-brand-primary)}',
+      '.pbp-ccount{font-size:10px;color:var(--dsw-alias-label-secondary);white-space:nowrap}',
+      '.pbp-diag{display:flex;flex-direction:column;gap:3px;padding:8px 12px;border-radius:8px;',
+      'border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);',
+      'font-size:11px;line-height:1.5;color:var(--dsw-alias-label-primary)}',
+      '.pbp-diagrow{word-break:break-word}',
+      '.pbp-diagstrong{font-weight:600}',
+      '.pbp-diagwarn{color:var(--dsw-alias-state-error-primary)}',
+      '.pbp-donecounts{white-space:nowrap;color:var(--dsw-alias-label-secondary)}',
       '.pbp-cbtn{border:0;background:transparent;padding:0 4px;border-radius:4px;font:inherit;font-size:10px;',
       'color:var(--dsw-alias-label-secondary);cursor:pointer;flex:none}',
       '.pbp-cbtn:hover{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
@@ -527,6 +658,11 @@ window.__ModuleLoader__.load({
       const editing = Boolean(key && input.activeCardKey === key)
       const busy = input.writeBusy === true
       const canWrite = typeof input.onMove === 'function' || typeof input.onPatch === 'function'
+      // 证据状态（来自文档派生）与工作队列分开显示；人工覆盖写清“人工：X（文档：Y）”，不再混为一谈。
+      const statusKey = statusKeyOf(item)
+      const statusLabel = STATUS_LABEL[statusKey]
+      const docLane = text(obj(item.derived).lane) || text(item.lane)
+      const manualLane = text(overlay.lane)
 
       return h('article', {
         className: 'pbp-card',
@@ -559,6 +695,11 @@ window.__ModuleLoader__.load({
               }, editing ? '收起' : '调整')
             : null),
         h('h4', { className: 'pbp-ct' }, title),
+        h('div', { className: 'pbp-cmeta' },
+          h('span', { className: 'pbp-cev', 'data-status': statusKey }, `证据：${statusLabel}`),
+          manualLane
+            ? h('span', { className: 'pbp-covq', 'data-queue': 'manual' }, `人工：${queueLabelOf(manualLane)}（文档：${queueLabelOf(docLane)}）`)
+            : h('span', { className: 'pbp-cq', 'data-queue': 'derived' }, `原始队列：${queueLabelOf(docLane)}`)),
         note ? h('div', { className: 'pbp-cnote' }, `备注：${note}`) : null,
         editing
           ? h('div', { className: 'pbp-cedit' },
@@ -601,6 +742,8 @@ window.__ModuleLoader__.load({
       const onToggle = typeof input.onToggle === 'function' ? input.onToggle : null
       const lane = text(input.lane)
       const isDropTarget = Boolean(cellKey && input.dragOverCell === cellKey)
+      const showCount = input.showCount === true
+      const column = LANE_COLUMNS.find((entry) => entry.id === lane) || null
       return h('div', {
         className: 'pbp-cell',
         role: 'cell',
@@ -619,6 +762,9 @@ window.__ModuleLoader__.load({
             }
           : undefined
       },
+        showCount
+          ? h('span', { className: 'pbp-ccount', 'data-lane': lane }, `${column ? column.shortLabel : lane} ${list.length}`)
+          : null,
         shown.length === 0 ? h('span', { className: 'pbp-none' }, '无事项') : null,
         shown.map((it, index) => {
           const ck = `${cellKey}:${cardKeyOf(it, index)}`
@@ -661,8 +807,9 @@ window.__ModuleLoader__.load({
       const statusLabel = node
         ? (Object.hasOwn(STATUS_LABEL, statusKey) ? STATUS_LABEL[statusKey] : STATUS_LABEL.unknown)
         : '节点未建'
+      const openCount = arr(bucket.todo).length + arr(bucket.blocked).length + arr(bucket.decision).length
       const meta = row.unassigned
-        ? `缺 stage 证据 · ${num(bucket.total)} 张卡`
+        ? `缺 stage 证据 · 未归类 ${openCount} 张未完成卡`
         : `${statusLabel} · ${num(bucket.total)} 张卡`
       return h('div', {
         className: 'pbp-row',
@@ -681,6 +828,7 @@ window.__ModuleLoader__.load({
           cellKey: `${text(row.id, 'row')}|${column.id}`,
           lane: column.id,
           items: arr(bucket[column.id]),
+          showCount: row.unassigned === true,
           expanded: input.expanded,
           onToggle: input.onToggle,
           activeCardKey: input.activeCardKey,
@@ -715,27 +863,32 @@ window.__ModuleLoader__.load({
           h('span', null, column.label),
           h('span', { className: 'pbp-chnote' }, column.note))))
       const rowDefs = Array.isArray(grid.rows) && grid.rows.length > 0 ? grid.rows : STAGE_ROWS
-      const rows = rowDefs.map((row) => h(StageRow, {
-        key: row.id,
-        row,
-        node: nodes.get(row.id) || null,
-        bucket: byRow.get(row.id) || {},
-        expanded: input.expanded,
-        onToggle: input.onToggle,
-        activeCardKey: input.activeCardKey,
-        noteDraft: input.noteDraft,
-        writeBusy: input.writeBusy,
-        dragOverCell: input.dragOverCell,
-        onToggleEdit: input.onToggleEdit,
-        onNoteChange: input.onNoteChange,
-        onMove: input.onMove,
-        onPatch: input.onPatch,
-        onDragStart: input.onDragStart,
-        onDragEnd: input.onDragEnd,
-        onDragOver: input.onDragOver,
-        onDragLeave: input.onDragLeave,
-        onDrop: input.onDrop
-      }))
+      // DEC-039：存在未归类非完成项时，未归类/待归属行永远跟在节点行之后、始终可见。
+      const displayRows = num(grid.unassignedOpenTotal) > 0 ? [...rowDefs, UNASSIGNED_ROW] : rowDefs
+      const rows = displayRows.map((row) => {
+        const unassignedRow = row.unassigned === true
+        return h(StageRow, {
+          key: row.id,
+          row,
+          node: unassignedRow ? null : (nodes.get(row.id) || null),
+          bucket: unassignedRow ? obj(grid.unassigned) : (byRow.get(row.id) || {}),
+          expanded: input.expanded,
+          onToggle: input.onToggle,
+          activeCardKey: input.activeCardKey,
+          noteDraft: input.noteDraft,
+          writeBusy: input.writeBusy,
+          dragOverCell: input.dragOverCell,
+          onToggleEdit: input.onToggleEdit,
+          onNoteChange: input.onNoteChange,
+          onMove: input.onMove,
+          onPatch: input.onPatch,
+          onDragStart: input.onDragStart,
+          onDragEnd: input.onDragEnd,
+          onDragOver: input.onDragOver,
+          onDragLeave: input.onDragLeave,
+          onDrop: input.onDrop
+        })
+      })
       return h('div', { className: 'pbp-matrix', role: 'table', 'aria-label': '按流程节点的项目看板矩阵' },
         head, rows)
     }
@@ -745,10 +898,96 @@ window.__ModuleLoader__.load({
       const stages = num(input.stageCount, 8)
       const gates = num(input.gateCount, 2)
       return h('div', { className: 'pbp-foot' },
-        h('span', { className: 'pbp-lg' }, h(Dot, { tone: 'todo' }), '待办（含进行中）'),
+        h('span', { className: 'pbp-lg' }, h(Dot, { tone: 'todo' }), '待办 / 进行中 / 待验收（合并列，原始队列见卡片）'),
         h('span', { className: 'pbp-lg' }, h(Dot, { tone: 'blocked' }), '阻塞（等条件）'),
         h('span', { className: 'pbp-lg' }, h(Dot, { tone: 'decision' }), '待裁决（等人拍板）'),
+        // 节点完成（阶段/门禁）与行动项完成分开计数，口径不混。
+        h('span', { className: 'pbp-donecounts' },
+          `节点已完成 ${num(input.nodeDoneCount)}/${num(input.nodeCount)} · 行动项已完成 ${num(input.actionDoneCount)}`),
         h('span', { className: 'pbp-tip' }, `行 = 流程节点（${stages} 阶段 + ${gates} 门禁）· 格内上限 2 张`))
+    }
+
+    /**
+     * P0 映射诊断（只读）：覆盖率、文档登记、stageMap 命中/零命中键、无效目标键、跳过表与告警。
+     * 诊断缺失或不完整时只显示由 items 计算的未归类数，保证面板不崩、不假装健康。
+     */
+    function Diagnostics(props) {
+      const input = props || {}
+      const diag = input.diag && typeof input.diag === 'object' ? input.diag : null
+      const fallback = num(input.unassignedCount)
+      const rows = []
+      if (!diag) {
+        rows.push(h('div', {
+          key: 'coverage', className: 'pbp-diagrow pbp-diagstrong', 'data-diag': 'coverage'
+        }, `未归类（未完成）：${fallback}`))
+        rows.push(h('div', {
+          key: 'missing', className: 'pbp-diagrow pbp-mute', 'data-diag': 'missing'
+        }, '映射诊断未提供：未归类数仅按看板条目计算（后端未返回 diagnostics）。'))
+        return h('div', {
+          className: 'pbp-diag', 'data-diagnostics': 'missing', role: 'status', 'aria-label': '映射诊断'
+        }, rows)
+      }
+      const mapping = obj(diag.mapping)
+      const docs = obj(diag.docs)
+      const mapped = mapping.mapped
+      const unmapped = mapping.unmapped
+      const total = mapping.total !== null && mapping.total !== undefined
+        ? mapping.total
+        : (mapped !== null && mapped !== undefined && unmapped !== null && unmapped !== undefined ? mapped + unmapped : null)
+      if (mapped !== null && mapped !== undefined && unmapped !== null && unmapped !== undefined) {
+        rows.push(h('div', {
+          key: 'coverage', className: 'pbp-diagrow pbp-diagstrong', 'data-diag': 'coverage'
+        }, `映射覆盖：已归类 ${mapped}/${total !== null && total !== undefined ? total : '—'} · 未归类 ${unmapped}`))
+      } else {
+        rows.push(h('div', {
+          key: 'coverage', className: 'pbp-diagrow pbp-diagstrong', 'data-diag': 'coverage'
+        }, `未归类（未完成）：${fallback}`))
+        rows.push(h('div', {
+          key: 'incomplete', className: 'pbp-diagrow pbp-mute', 'data-diag': 'incomplete'
+        }, '映射诊断缺少覆盖计数：未归类数仅按看板条目计算。'))
+      }
+      if (docs.discovered !== null || docs.registered !== null) {
+        rows.push(h('div', {
+          key: 'docs', className: 'pbp-diagrow', 'data-diag': 'docs'
+        }, `文档登记：已登记 ${docs.registered !== null ? docs.registered : '—'}/${docs.discovered !== null ? docs.discovered : '—'}`))
+      }
+      const keys = arr(diag.keys).filter((entry) => entry && entry.key)
+      if (keys.length > 0 || mapping.present === false) {
+        const keyText = keys.length > 0
+          ? keys.map((entry) => `${entry.key} → ${entry.target || '（空目标）'}（命中 ${entry.hits !== null ? entry.hits : '—'}${entry.targetExists === false ? '，目标不存在' : ''}）`).join('；')
+          : '未配置任何映射键'
+        rows.push(h('div', {
+          key: 'keys', className: 'pbp-diagrow', 'data-diag': 'keys'
+        }, `stageMap：${keyText}`))
+      }
+      const zeroHitKeys = arr(diag.zeroHitKeys).filter(Boolean)
+      if (zeroHitKeys.length > 0) {
+        rows.push(h('div', {
+          key: 'zero-hit', className: 'pbp-diagrow pbp-diagwarn', 'data-diag': 'zero-hit'
+        }, `零命中键：${zeroHitKeys.join('、')}`))
+      }
+      const invalidTargetKeys = arr(diag.invalidTargetKeys).filter(Boolean)
+      if (invalidTargetKeys.length > 0) {
+        rows.push(h('div', {
+          key: 'invalid-targets', className: 'pbp-diagrow pbp-diagwarn', 'data-diag': 'invalid-targets'
+        }, `目标不存在键：${invalidTargetKeys.join('、')}`))
+      }
+      const skipped = obj(diag.skipped)
+      if (num(skipped.count) > 0) {
+        const labels = arr(skipped.labels).filter(Boolean)
+        rows.push(h('div', {
+          key: 'skipped', className: 'pbp-diagrow', 'data-diag': 'skipped'
+        }, `跳过表 ${num(skipped.count)} 张${labels.length > 0 ? `：${labels.join('；')}` : ''}`))
+      }
+      const warnings = arr(diag.warnings).filter(Boolean)
+      if (warnings.length > 0) {
+        rows.push(h('div', {
+          key: 'warnings', className: 'pbp-diagrow pbp-diagwarn', 'data-diag': 'warnings'
+        }, `告警：${warnings.join('；')}`))
+      }
+      return h('div', {
+        className: 'pbp-diag', 'data-diagnostics': 'present', role: 'status', 'aria-label': '映射诊断'
+      }, rows)
     }
 
     function GroupsLine(props) {
@@ -953,6 +1192,8 @@ window.__ModuleLoader__.load({
         configReceived: true,
         currentId: null,
         board: null,
+        // /project-board/board 顶层只读诊断（docs/mapping/skippedTables/warnings）；缺失时为 null，UI 降级。
+        diagnostics: null,
         boardLoading: false,
         boardError: null,
         reloadTick: 0,
@@ -982,8 +1223,7 @@ window.__ModuleLoader__.load({
         projectNotices: [],
         searchQuery: '',
         filterAdjusted: false,
-        showDone: false,
-        showUnmapped: false
+        showDone: false
       }
     }
 
@@ -1045,7 +1285,7 @@ window.__ModuleLoader__.load({
                 }
                 return {
                   ...prev, ...meta, phase: 'ready', currentId: keepId,
-                  board: null, boardError: null, boardLoading: true, expanded: {}
+                  board: null, diagnostics: null, boardError: null, boardLoading: true, expanded: {}
                 }
               })
               return
@@ -1064,6 +1304,7 @@ window.__ModuleLoader__.load({
                 }],
                 currentId: '__workspace__',
                 board: null,
+                diagnostics: null,
                 boardError: null,
                 boardLoading: true
               }))
@@ -1113,6 +1354,7 @@ window.__ModuleLoader__.load({
               setState((prev) => ({
                 ...prev,
                 board: null,
+                diagnostics: null,
                 boardLoading: false,
                 boardError: text(payload.message, '读取看板失败'),
                 // 404/400 也可能带解析提示（如清单路径越界），一并展示。
@@ -1123,6 +1365,9 @@ window.__ModuleLoader__.load({
             setState((prev) => ({
               ...prev,
               board: obj(payload.board),
+              // DEC-039：只读诊断来自 /board 顶层 diagnostics，缺失/损坏时置 null 由 UI 降级；
+              // 不写入 board，也不把诊断字段混进 board.json v1。
+              diagnostics: plainObjectOrNull(payload.diagnostics),
               drift: payload.drift && typeof payload.drift === 'object' ? payload.drift : null,
               // 解析相关的提示（旧绑定按清单调整 / 清单损坏等）只新增字段，空数组也要覆盖旧值。
               boardNotices: arr(payload.notices),
@@ -1135,6 +1380,7 @@ window.__ModuleLoader__.load({
             setState((prev) => ({
               ...prev,
               board: null,
+              diagnostics: null,
               boardLoading: false,
               boardError: text(error && error.message, '读取看板失败')
             }))
@@ -1157,6 +1403,7 @@ window.__ModuleLoader__.load({
             currentId: id,
             pickerOpen: false,
             board: null,
+            diagnostics: null,
             boardError: null,
             boardLoading: true,
             writeBusy: false,
@@ -1332,6 +1579,7 @@ window.__ModuleLoader__.load({
           bindSnippet: '',
           currentId: newId || prev.currentId,
           board: null,
+          diagnostics: null,
           boardLoading: true,
           boardError: null,
           notice: `已绑定「${newName || '新项目'}」${importOk
@@ -1387,6 +1635,8 @@ window.__ModuleLoader__.load({
               ...prev,
               importBusy: false,
               board: obj(payload.board),
+              // 导入接口若带顶层 diagnostics 就更新；不带则置空避免展示过期诊断，等下一次 /board 刷新。
+              diagnostics: plainObjectOrNull(payload.diagnostics),
               drift: { checked: true, hasDrift: false },
               projects: arr(prev.projects).map((p) => (
                 text(obj(p).id) === text(id) || (root && text(obj(p).root) === text(root))
@@ -1443,6 +1693,7 @@ window.__ModuleLoader__.load({
             projects: remaining,
             currentId: removedCurrent ? (remaining[0] ? text(obj(remaining[0]).id) : null) : prev.currentId,
             board: removedCurrent ? null : prev.board,
+            diagnostics: removedCurrent ? null : prev.diagnostics,
             pickerOpen: false,
             notice: `已移除绑定「${text(name, id)}」（本地项目文件未改动）`,
             reloadTick: num(prev.reloadTick) + 1
@@ -1604,6 +1855,8 @@ window.__ModuleLoader__.load({
       const board = page.board && typeof page.board === 'object' ? page.board : null
       const items = board ? arr(board.items).filter((entry) => entry && typeof entry === 'object') : []
       const matrix = buildMatrix(items, { query: page.searchQuery, adjustedOnly: page.filterAdjusted === true })
+      // 诊断只来自 /board 顶层；缺失时 normalizeDiagnostics 返回 null，由 Diagnostics 降级为 items 口径的未归类数。
+      const diagnostics = normalizeDiagnostics(page.diagnostics)
       const groups = board ? arr(board.groups).filter((entry) => entry && typeof entry === 'object') : []
       const errors = arr(page.errors)
       const notice = text(page.notice)
@@ -1636,7 +1889,7 @@ window.__ModuleLoader__.load({
         subParts.push(`rev ${num(board.rev)}`)
         subParts.push(`${items.length} 条记录`)
         subParts.push(`阶段 ${num(matrix.stageCount)} / 门禁 ${num(matrix.gateCount)}`)
-        subParts.push('每行三态：待办 / 阻塞 / 待裁决')
+        subParts.push('每行三列：待办/进行中/待验收 合并 · 阻塞 · 待裁决')
       }
       if (!current) subParts.push(phase === 'loading' ? '正在读取项目注册表…' : '还没有选中项目')
       const subText = subParts.filter(Boolean).join(' · ')
@@ -1773,15 +2026,7 @@ window.__ModuleLoader__.load({
                   className: 'pbp-chip',
                   'data-on': page.showDone === true ? 'true' : 'false',
                   onClick: () => setState((prev) => ({ ...prev, showDone: prev.showDone !== true }))
-                }, `已完成 (${matrix.doneItems.length})`),
-                matrix.unmappedItems.length > 0
-                  ? h('button', {
-                      type: 'button',
-                      className: 'pbp-chip',
-                      'data-on': page.showUnmapped === true ? 'true' : 'false',
-                      onClick: () => setState((prev) => ({ ...prev, showUnmapped: prev.showUnmapped !== true }))
-                    }, `未映射 (${matrix.unmappedItems.length})`)
-                  : null,
+                }, `已完成行动项 (${matrix.doneItems.length})`),
                 hasFilters
                   ? h('button', {
                       type: 'button',
@@ -1790,6 +2035,7 @@ window.__ModuleLoader__.load({
                     }, '清除筛选')
                   : null)
             : null,
+          h(Diagnostics, { diag: diagnostics, unassignedCount: num(matrix.unassignedOpenTotal) }),
           h(Matrix, {
             matrix,
             expanded: page.expanded,
@@ -1811,7 +2057,7 @@ window.__ModuleLoader__.load({
           page.showDone === true
             ? h('div', { className: 'pbp-drawer', 'data-drawer': 'done' },
                 h('div', { className: 'pbp-dhead' },
-                  h('span', null, `已完成记录 · ${matrix.doneItems.length}`),
+                  h('span', null, `已完成行动项 · ${matrix.doneItems.length}`),
                   h('button', {
                     type: 'button',
                     className: 'pbp-cbtn',
@@ -1822,20 +2068,15 @@ window.__ModuleLoader__.load({
                   : h('div', { className: 'pbp-dgrid' },
                       matrix.doneItems.map((it, idx) => renderExtraCard(it, idx, 'done'))))
             : null,
-          page.showUnmapped === true && matrix.unmappedItems.length > 0
-            ? h('div', { className: 'pbp-drawer', 'data-drawer': 'unmapped' },
-                h('div', { className: 'pbp-dhead' },
-                  h('span', null, `未映射阶段的记录 · ${matrix.unmappedItems.length}`),
-                  h('button', {
-                    type: 'button',
-                    className: 'pbp-cbtn',
-                    onClick: () => setState((prev) => ({ ...prev, showUnmapped: false }))
-                  }, '收起')),
-                h('div', { className: 'pbp-dgrid' },
-                  matrix.unmappedItems.map((it, idx) => renderExtraCard(it, idx, laneOf(it)))))
-            : null,
+          // DEC-039：未归类非完成项只在矩阵的“未归类 / 待归属”行渲染一次；旧平铺抽屉入口已移除，避免同卡出现两处。
           h(GroupsLine, { groups }),
-          h(Legend, { stageCount: matrix.stageCount, gateCount: matrix.gateCount }))
+          h(Legend, {
+            stageCount: matrix.stageCount,
+            gateCount: matrix.gateCount,
+            nodeDoneCount: matrix.nodeDoneCount,
+            nodeCount: matrix.nodeCount,
+            actionDoneCount: matrix.doneItems.length
+          }))
       }
 
       let pane

@@ -1,0 +1,248 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { buildBoard, buildBoardDiagnostics } from '../scripts/import-board.mjs'
+import { importIntoBoard } from '../scripts/board-store.mjs'
+import { boardRouteHandler } from '../index.js'
+
+const STATUS = `# 状态
+
+| 阶段 | 名称 | 状态 | 交付物 | 关键说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| **1** | 调研 | ✅ | — | 完成 |
+| **2** | PRD | 🟡 部分就绪 | — | 进行 |
+| 🛑 **门禁 1** | 需求定稿 | ✅ 通过 | — | 通过 |
+`
+
+// 第 9 行起是一张表头认不出的辅助表（2 行数据），用来验证 skippedTables。
+const WBS = `# WBS
+
+| ID | 区域 | 功能点 | 验收标准（可失败） | 证据 | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| FE-01 | 壳 | 四区并列 | 断言一 | — | ✅ |
+| FE-02 | 壳 | 次栏互斥 | 断言二 | — | 🟡 |
+| BE-01 | 服务 | 建项目 | 断言三 | — | ❌ |
+
+| 备注 | 说明 |
+| :--- | :--- |
+| 辅助一 | 不是卡片表 |
+| 辅助二 | 也不是卡片表 |
+`
+
+const WBS_DOC = '31_验收_WBS拆解明细.md'
+
+/** 4 份顶层 .md：登记 2 份（status+wbs），另 2 份仅参考（notes/extra）。 */
+function fixture({ stageMap } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'diag-'))
+  const docs = join(root, 'docs')
+  mkdirSync(docs, { recursive: true })
+  writeFileSync(join(docs, '01_入口_项目状态看板.md'), STATUS)
+  writeFileSync(join(docs, WBS_DOC), WBS)
+  writeFileSync(join(docs, 'notes.md'), '# 参考\n\n只有叙述，不是卡片表。\n')
+  writeFileSync(join(docs, 'extra.md'), '# 参考二\n\n| 列一 | 列二 |\n| --- | --- |\n| a | b |\n')
+
+  const manifestDir = join(root, '.dsh', 'project-board')
+  mkdirSync(manifestDir, { recursive: true })
+  const manifest = {
+    schemaVersion: 1,
+    docsRoot: 'docs',
+    tables: [
+      { role: 'status', file: '01_入口_项目状态看板.md' },
+      { role: 'wbs', file: WBS_DOC }
+    ],
+    ...(stageMap !== undefined ? { stageMap } : {})
+  }
+  const manifestPath = join(manifestDir, 'manifest.json')
+  const manifestText = `${JSON.stringify(manifest, null, 2)}\n`
+  writeFileSync(manifestPath, manifestText)
+  return { root, docs, manifestPath, manifestText }
+}
+
+test('buildBoardDiagnostics：零命中键、部分命中、无效目标、discovered/registered、跳过表与 warnings', () => {
+  const { root, manifestPath, manifestText } = fixture({
+    stageMap: { FE: 'STAGE-2', BE: 'STAGE-3', A: 'STAGE-2', GHOST: 'STAGE-2' }
+  })
+  const beforeBuilt = buildBoard(root)
+  assert.equal(beforeBuilt.body.items.filter((i) => i.kind === 'stage' || i.kind === 'gate').length, 3)
+  assert.equal(beforeBuilt.docs.length, 2)
+
+  const diag = buildBoardDiagnostics(root)
+  assert.deepEqual(Object.keys(diag).sort(), ['docs', 'mapping', 'skippedTables', 'warnings'])
+  assert.deepEqual(Object.keys(diag.docs).sort(), ['discovered', 'registered'])
+  assert.deepEqual(
+    Object.keys(diag.mapping).sort(),
+    ['invalidTargetKeys', 'keys', 'mapped', 'present', 'total', 'unmapped', 'zeroHitKeys']
+  )
+
+  // docs：顶层 .md 4 份，实际登记 2 份（notes.md / extra.md 不参与派生）。
+  assert.deepEqual(diag.docs, { discovered: 4, registered: 2 })
+
+  // 只统计非 stage/gate 记录：FE-01 / FE-02 / BE-01 共 3 条。
+  assert.equal(diag.mapping.present, true)
+  assert.equal(diag.mapping.total, 3)
+  assert.equal(diag.mapping.mapped, 2, '只有 derived.stage 指向现存节点的 FE-01/FE-02 算已映射')
+  assert.equal(diag.mapping.unmapped, 1, 'BE-01 的目标 STAGE-3 不存在，仍算未映射')
+
+  assert.deepEqual(diag.mapping.keys, [
+    { key: 'FE', target: 'STAGE-2', hits: 2, targetExists: true },
+    { key: 'BE', target: 'STAGE-3', hits: 1, targetExists: false },
+    { key: 'A', target: 'STAGE-2', hits: 0, targetExists: true },
+    { key: 'GHOST', target: 'STAGE-2', hits: 0, targetExists: true }
+  ])
+  assert.deepEqual(diag.mapping.zeroHitKeys, ['A', 'GHOST'])
+  assert.deepEqual(diag.mapping.invalidTargetKeys, ['BE'])
+
+  assert.deepEqual(diag.skippedTables, [{ file: WBS_DOC, line: 9, forced: 'wbs' }], '跳过表要带 file/line/forced')
+
+  const warnings = diag.warnings.join('\n')
+  assert.match(warnings, /零命中键[^\n]*A[^\n]*GHOST/, '零命中键必须明确告警')
+  assert.match(warnings, /目标节点不存在[^\n]*BE[^\n]*STAGE-3/, '无效目标必须明确告警')
+  assert.match(warnings, /未映射/, '未映射记录数必须可见')
+  assert.match(warnings, /4 份[^\n]*2 份[^\n]*未登记 2 份/, '未登记参考文档要可见')
+
+  // 纯读：不改 manifest，也不生成 board.json。
+  assert.equal(readFileSync(manifestPath, 'utf8'), manifestText)
+  assert.equal(existsSync(join(root, '.dsh', 'project-board', 'board.json')), false)
+})
+
+test('buildBoardDiagnostics：完整 ID 优先于首段前缀（hits 与导入器写 stage 同口径）', () => {
+  const { root } = fixture({ stageMap: { 'FE-01': 'STAGE-1', FE: 'STAGE-2' } })
+  const diag = buildBoardDiagnostics(root)
+  assert.deepEqual(diag.mapping.keys, [
+    { key: 'FE-01', target: 'STAGE-1', hits: 1, targetExists: true },
+    { key: 'FE', target: 'STAGE-2', hits: 1, targetExists: true }
+  ], 'FE-01 被完整 ID 命中后，不能再算到 FE 前缀键上')
+  assert.deepEqual(diag.mapping.zeroHitKeys, [])
+  assert.deepEqual(diag.mapping.invalidTargetKeys, [])
+  assert.equal(diag.mapping.total, 3)
+  assert.equal(diag.mapping.mapped, 2, 'FE-01 / FE-02 已映射，BE-01 无映射')
+  assert.equal(diag.mapping.unmapped, 1)
+
+  const built = buildBoard(root).body
+  assert.equal(built.items.find((i) => i.id === 'FE-01').derived.stage, 'STAGE-1')
+  assert.equal(built.items.find((i) => i.id === 'FE-02').derived.stage, 'STAGE-2')
+})
+
+test('buildBoardDiagnostics：无 manifest 时 present=false、全部非节点记录未映射、不落盘', () => {
+  const root = mkdtempSync(join(tmpdir(), 'diag-nomanifest-'))
+  const docs = join(root, 'docs')
+  mkdirSync(docs, { recursive: true })
+  writeFileSync(join(docs, '01_入口_项目状态看板.md'), STATUS)
+  writeFileSync(join(docs, WBS_DOC), WBS)
+
+  const diag = buildBoardDiagnostics(root)
+  assert.deepEqual(diag.docs, { discovered: 2, registered: 2 })
+  assert.equal(diag.mapping.present, false)
+  assert.deepEqual(diag.mapping.keys, [])
+  assert.deepEqual(diag.mapping.zeroHitKeys, [])
+  assert.deepEqual(diag.mapping.invalidTargetKeys, [])
+  assert.equal(diag.mapping.total, 3)
+  assert.equal(diag.mapping.mapped, 0)
+  assert.equal(diag.mapping.unmapped, 3)
+  assert.deepEqual(diag.skippedTables, [{ file: WBS_DOC, line: 9, forced: null }])
+  assert.ok(diag.warnings.some((w) => w.includes('未配置 stageMap') && w.includes('3 条')), '未配置映射不能静默')
+  assert.equal(existsSync(join(root, '.dsh')), false, '诊断不得创建任何文件')
+})
+
+test('/project-board/board 200 带顶层 diagnostics；board.json 字节不变且不新增字段，drift 仍工作', async () => {
+  const { root, docs } = fixture({
+    stageMap: { FE: 'STAGE-2', BE: 'STAGE-3', A: 'STAGE-2', GHOST: 'STAGE-2' }
+  })
+  const imported = await importIntoBoard({ root, ifRev: 0, actor: 'test' })
+  assert.equal(imported.ok, true, imported.message)
+  const boardPath = join(root, '.dsh', 'project-board', 'board.json')
+  const before = readFileSync(boardPath, 'utf8')
+  const beforeKeys = Object.keys(JSON.parse(before)).sort()
+  assert.deepEqual(beforeKeys, ['groups', 'items', 'journal', 'project', 'rev', 'schemaVersion', 'source'])
+
+  const callBoard = () => {
+    const res = { status: 0, body: '', writeHead(status) { this.status = status }, end(body) { this.body = body } }
+    boardRouteHandler({ url: `/project-board/board?root=${encodeURIComponent(root)}` }, res)
+    return { status: res.status, payload: JSON.parse(res.body) }
+  }
+
+  const first = callBoard()
+  assert.equal(first.status, 200)
+  assert.equal(first.payload.ok, true)
+  assert.equal(first.payload.drift.hasDrift, false)
+  assert.ok(first.payload.diagnostics, '/board 200 响应必须带顶层 diagnostics')
+  assert.deepEqual(first.payload.diagnostics, buildBoardDiagnostics(root, { docs }), '响应诊断应与只读诊断一致')
+  assert.equal(first.payload.diagnostics.docs.discovered, 4)
+  assert.equal(first.payload.diagnostics.docs.registered, 2)
+  assert.deepEqual(first.payload.diagnostics.mapping.zeroHitKeys, ['A', 'GHOST'])
+  assert.deepEqual(first.payload.diagnostics.mapping.invalidTargetKeys, ['BE'])
+  assert.equal(first.payload.diagnostics.mapping.total, 3)
+  assert.equal(first.payload.diagnostics.mapping.mapped, 2)
+  assert.equal(first.payload.diagnostics.mapping.unmapped, 1)
+
+  // 响应里的 board 对象也不得夹带 diagnostics；磁盘 board.json 一个字节都不能变。
+  assert.equal(Object.hasOwn(first.payload.board, 'diagnostics'), false)
+  assert.equal(readFileSync(boardPath, 'utf8'), before, '/board 读取不得写 board.json')
+
+  // docs 改动后 drift 仍然为 true，诊断继续可用，board.json 仍不被写。
+  writeFileSync(join(docs, WBS_DOC), WBS.replace(
+    '| FE-02 | 壳 | 次栏互斥 | 断言二 | — | 🟡 |',
+    '| FE-02 | 壳 | 次栏互斥 | 断言二 | — | ✅ |'
+  ))
+  const second = callBoard()
+  assert.equal(second.status, 200)
+  assert.equal(second.payload.drift.hasDrift, true, '新增诊断不得破坏原有 drift 判断')
+  assert.deepEqual(second.payload.diagnostics.docs, { discovered: 4, registered: 2 })
+  assert.equal(readFileSync(boardPath, 'utf8'), before, '改动 docs 后 /board 也只读')
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(boardPath, 'utf8'))).sort(), beforeKeys)
+  assert.equal('diagnostics' in JSON.parse(readFileSync(boardPath, 'utf8')), false)
+})
+
+test('诊断失败优雅降级：docs 缺失 / manifest 损坏时 /board 仍 200，返回空诊断与 warnings', () => {
+  const callBoard = (root) => {
+    const res = { status: 0, body: '', writeHead(status) { this.status = status }, end(body) { this.body = body } }
+    boardRouteHandler({ url: `/project-board/board?root=${encodeURIComponent(root)}` }, res)
+    return { status: res.status, payload: JSON.parse(res.body) }
+  }
+  const boardJson = (root) => `${JSON.stringify({
+    schemaVersion: 1,
+    rev: 0,
+    project: { root },
+    source: { sha: 'abc123', docs: [] },
+    items: [],
+    groups: []
+  }, null, 2)}\n`
+
+  // 1) board 在但 docs 目录缺失：原有读取仍 200，drift 给出 no_docs，诊断降级为空形状 + 原因。
+  const noDocs = mkdtempSync(join(tmpdir(), 'diag-nodocs-'))
+  mkdirSync(join(noDocs, '.dsh', 'project-board'), { recursive: true })
+  const noDocsBoard = join(noDocs, '.dsh', 'project-board', 'board.json')
+  writeFileSync(noDocsBoard, boardJson(noDocs))
+  const first = callBoard(noDocs)
+  assert.equal(first.status, 200)
+  assert.equal(first.payload.ok, true)
+  assert.equal(first.payload.drift.checked, false)
+  assert.equal(first.payload.drift.code, 'no_docs')
+  assert.deepEqual(first.payload.diagnostics.docs, { discovered: 0, registered: 0 })
+  assert.deepEqual(first.payload.diagnostics.mapping, {
+    present: false, keys: [], zeroHitKeys: [], invalidTargetKeys: [], mapped: 0, unmapped: 0, total: 0
+  })
+  assert.deepEqual(first.payload.diagnostics.skippedTables, [])
+  assert.ok(first.payload.diagnostics.warnings.some((w) => w.includes('诊断不可用')), '降级要说明原因')
+  assert.equal(readFileSync(noDocsBoard, 'utf8'), boardJson(noDocs))
+
+  // 2) manifest 损坏：不抛错，drift 报 manifest_invalid，诊断同样降级且不改坏清单。
+  const badManifest = mkdtempSync(join(tmpdir(), 'diag-badmanifest-'))
+  mkdirSync(join(badManifest, '.dsh', 'project-board'), { recursive: true })
+  const manifestPath = join(badManifest, '.dsh', 'project-board', 'manifest.json')
+  writeFileSync(manifestPath, '{ 这不是 JSON')
+  const badBoard = join(badManifest, '.dsh', 'project-board', 'board.json')
+  writeFileSync(badBoard, boardJson(badManifest))
+  const second = callBoard(badManifest)
+  assert.equal(second.status, 200)
+  assert.equal(second.payload.ok, true)
+  assert.equal(second.payload.drift.checked, false)
+  assert.equal(second.payload.drift.code, 'manifest_invalid')
+  assert.ok(Array.isArray(second.payload.diagnostics.warnings))
+  assert.ok(second.payload.diagnostics.warnings.some((w) => w.includes('诊断不可用')))
+  assert.equal(second.payload.diagnostics.mapping.total, 0)
+  assert.equal(readFileSync(manifestPath, 'utf8'), '{ 这不是 JSON', '诊断不得修复/改写损坏清单')
+  assert.equal(readFileSync(badBoard, 'utf8'), boardJson(badManifest))
+})
