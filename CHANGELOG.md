@@ -2,7 +2,7 @@
 
 ## 4.0.1 — 2026-12-27（DSH 0.4.0-rc.1 适配 + 移除最大适配版本；GitHub Release 发布）
 
-**兼容性适配（DEC-035 / DEC-036 / DEC-037 / DEC-038；只在 `main` 维护）。** 版本 `4.0.0 → 4.0.1` 正式发布到 **GitHub Release v4.0.1**；npm 4.0.1 由正式 GitHub Release 触发 GitHub Actions OIDC 自动发布（agent 不执行本地/手动 `npm publish`），发布回读在 Release 后写入 evidence。功能分支 `feature/knowledge-memory-map` 未改动。业务运行代码（`index.js`、`client/client.js`、`preset-budget.js`、`cordis.patch.yml`）未改；看板 schema 与阶段顾问行为不变。
+**兼容性适配（DEC-035 / DEC-036 / DEC-037 / DEC-038；只在 `main` 维护）。** 版本 `4.0.0 → 4.0.1` 正式发布到 **GitHub Release v4.0.1**；npm 4.0.1 由正式 GitHub Release 触发 GitHub Actions OIDC 自动发布（agent 不执行本地/手动 `npm publish`），发布回读见 [release-4.0.1.md](evidence/release-4.0.1.md) 与 [npm-publication-4.0.1.md](evidence/npm-publication-4.0.1.md)。功能分支 `feature/knowledge-memory-map` 未改动。业务运行代码（`index.js`、`client/client.js`、`preset-budget.js`、`cordis.patch.yml`）未改；看板 schema 与阶段顾问行为不变。
 
 ### 变更
 
@@ -17,6 +17,7 @@
 - `node scripts/smoke-profile.mjs`：**exit 0，11 项断言全过**；宿主组合观察 `tool-subagent-fork=1 / workflow-ptc=0 / tool-workflow=0`；临时 `DSH_HOME` 已清理。
 - desktop profile：本地链接包读回 `4.0.1`、`engines.dsh >=0.2.3-alpha.3`；只读 HTTP 探测 `GET /project-board/health` 与 `/project-board/advisor` 均 **401**、不存在的路径 **404**。
 - **真实桌面只读 GUI 复核（Computer Use，DEC-037）**：输入栏「打开项目开发流程入口」面板显示「本会话已启用」、五个阶段技能、阶段顾问「未启用（默认 off）…」；侧栏「项目看板」打开「项目进度看板」，显示「项目管理 · rev 8 · 150 条记录 · 阶段 8 / 门禁 2」、已完成 104 / 未映射 36。全程未发送消息，未点击同步/写入/确认按钮，已恢复原会话视图；工作区 `board.json` mtime 未变。`dsh --profile desktop --dump-config` 被 Electron 独占管理拒绝（exit 1），不计为通过。
+- **正式发布回读（DEC-038，2026-12-27）**：`main` 与 annotated tag `v4.0.1` 已推送并回读（tag object `46a45a1…` → commit `6d4a0e9…`）；GitHub Release v4.0.1 非 draft/非 prerelease/Latest，附件 `7,363,580 bytes` / SHA-256 `9499d68c…`；`Publish to npm` run `52050500627` **conclusion=success**；npm **4.0.1 latest**（`2026-12-27T03:28:32.985Z`，`_npmUser=GitHub Actions`，`gitHead=6d4a0e9…`，integrity `sha512-Heln6…`，shasum `569c58ac…`，227 files，2 份 attestations：npm publish v0.1 + SLSA provenance v1）；registry tarball `7,363,575 bytes` / SHA-256 `893858f3…` 与 GitHub 附件非同字节包；全新临时 `DSH_HOME` 安装 GitHub tgz 与 npm 4.0.1 各 exit 0、读回 4.0.1 且 `--dump-config` exit 0。详见 [发布记录](evidence/release-4.0.1.md) 与 [npm 自动发布记录](evidence/npm-publication-4.0.1.md)。
 - **未验证**：`0.4.0-rc.1` 上未重跑真实模型会话/自动顾问 E2E、看板同步与完成确认等写操作；高于下界的未来版本按准入处理但不自动视为已验证，需按 `AUTHORING.md` §10.2.1 每版轻量烟测后才更新 `verifiedRuntime`（DEC-037）。详见 [4.0.1 适配证据](evidence/compat-4.0.1-dsh-0.4.0-rc.1.md) 与 [机器可读记录](evidence/compat-4.0.1-dsh-0.4.0-rc.1.json)。
 
 ## 4.0.0 — 2026-12-20（阶段顾问大更新 + 用户文档通俗化；GitHub Release 发布）

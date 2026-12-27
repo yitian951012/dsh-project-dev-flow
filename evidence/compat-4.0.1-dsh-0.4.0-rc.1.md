@@ -1,6 +1,6 @@
 # 4.0.1 · DSH 0.4.0-rc.1 适配证据
 
-> 结论：**验证通过，业务代码零改动；GitHub Release v4.0.1 发布准备完成**。版本 `4.0.0 → 4.0.1`（DEC-035 / DEC-036 / DEC-037 / DEC-038），只在 `main` 维护；正式 GitHub Release 将触发 npm OIDC 自动发布，实际回读在 Release 后写入 `evidence/release-4.0.1.*` 与 `evidence/npm-publication-4.0.1.md`。
+> 结论：**验证通过，业务代码零改动；GitHub Release v4.0.1 与 npm 4.0.1 均已发布**。版本 `4.0.0 → 4.0.1`（DEC-035 / DEC-036 / DEC-037 / DEC-038），只在 `main` 维护；npm 4.0.1 由正式 Release 触发 GitHub Actions OIDC 自动发布。发布回读见 [release-4.0.1.md](release-4.0.1.md)、[release-4.0.1.json](release-4.0.1.json) 与 [npm-publication-4.0.1.md](npm-publication-4.0.1.md)。
 
 ## 1. 环境与版本声明
 
@@ -30,7 +30,7 @@
 
 ## 4. 自动化与真实宿主验证
 
-执行日期 2026-12-27，发布提交前工作树（DEC-035 / DEC-036 / DEC-037 / DEC-038；版本 4.0.1，目标 tag `v4.0.1`）。
+执行日期 2026-12-27，发布提交 `6d4a0e9`（tag `v4.0.1`）的同一工作树（DEC-035 / DEC-036 / DEC-037 / DEC-038；版本 4.0.1）。
 
 | 命令 / 检查 | 结果 |
 | :--- | :--- |
@@ -73,5 +73,5 @@
 
 - 本轮已完成 `0.4.0-rc.1` desktop profile 的只读 GUI 复核（流程面板 + 项目看板，见 §4.2）；**未重跑**真实模型会话、自动顾问 E2E 与看板同步/完成确认等写操作。4.0.0 阶段顾问代码未改，历史 rc.4 真机证据保留。
 - `engines.dsh` 只保留下界；未来版本按准入处理，不自动视为已验证，需按 `AUTHORING.md` §10.2.1 每版轻量烟测后才更新 `verifiedRuntime`（DEC-037）。若 DSH 底层完全重构，需要重新评估。
-- 4.0.1 正式发布到 GitHub Release v4.0.1；npm 4.0.1 由正式 Release 触发 GitHub Actions OIDC 自动发布，实际回读见发布后的 `evidence/release-4.0.1.*` 与 `evidence/npm-publication-4.0.1.md`。
+- 4.0.1 已发布到 GitHub Release v4.0.1（Latest），npm 4.0.1 已由 GitHub Actions OIDC 自动发布（latest）；回读见 [release-4.0.1.md](release-4.0.1.md) 与 [npm-publication-4.0.1.md](npm-publication-4.0.1.md)。
 - `dsh --profile desktop --dump-config` 因 Electron 独占管理而拒绝（exit 1）；运行中 desktop profile 仅确认本地链接包元数据为 4.0.1，并完成上述只读 GUI 与 HTTP 路由检查，不做运行中 config dump 或真实模型通过声明。

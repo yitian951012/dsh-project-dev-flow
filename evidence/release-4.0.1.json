@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "kind": "github-release-readback",
+  "package": "@yitian951012/dsh-project-dev-flow",
+  "version": "4.0.1",
+  "verifiedAt": "2026-12-27T03:30:00Z",
+  "status": "github-released-and-npm-published-automatically",
+  "repository": "https://github.com/yitian951012/dsh-project-dev-flow",
+  "authorization": "DEC-038 / user 2026-12-27: 推送远端、创建 tag/Release; option A confirmed formal Release with automatic npm publish",
+  "source": {
+    "releaseCommit": "6d4a0e97171d6519a0610290698af007cc00d080",
+    "tag": "v4.0.1",
+    "tagObject": "46a45a1aba8d57afd3259a9dae71f87fa0eda15b",
+    "tagPeeledCommit": "6d4a0e97171d6519a0610290698af007cc00d080",
+    "remoteMainAtRelease": "6d4a0e97171d6519a0610290698af007cc00d080",
+    "mainPushAttempts": [
+      {
+        "attempt": 1,
+        "exitCode": 128,
+        "error": "schannel: failed to receive handshake, SSL/TLS connection failed (remote unchanged)"
+      },
+      {
+        "attempt": 2,
+        "exitCode": 0,
+        "summary": "8819448..6d4a0e9 main -> main"
+      }
+    ],
+    "tagPushExitCode": 0,
+    "tagPushSummary": "[new tag] v4.0.1 -> v4.0.1",
+    "lsRemote": {
+      "refs/heads/main": "6d4a0e97171d6519a0610290698af007cc00d080",
+      "refs/tags/v4.0.1": "46a45a1aba8d57afd3259a9dae71f87fa0eda15b",
+      "refs/tags/v4.0.1^{}": "6d4a0e97171d6519a0610290698af007cc00d080"
+    }
+  },
+  "githubRelease": {
+    "id": 499133754,
+    "url": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.1",
+    "title": "v4.0.1 — DSH 0.4.0-rc.1 适配与移除最大适配版本",
+    "draft": false,
+    "prerelease": false,
+    "isLatest": true,
+    "author": "yitian951012",
+    "createdAt": "2026-12-27T03:25:38Z",
+    "publishedAt": "2026-12-27T03:26:32Z",
+    "targetCommitish": "main",
+    "assets": [
+      {
+        "name": "yitian951012-dsh-project-dev-flow-4.0.1.tgz",
+        "size": 7363580,
+        "digest": "sha256:9499d68c7efc069de89e37622f1c7b78fd5a62dd03ea0337c5da1d31dcb32d4c",
+        "state": "uploaded",
+        "downloadCountAtReadback": 0
+      }
+    ]
+  },
+  "localReleaseTarball": {
+    "command": "npm pack --json --ignore-scripts --pack-destination E:\\dsh-workspace\\项目管理\\release-assets",
+    "exitCode": 0,
+    "filename": "yitian951012-dsh-project-dev-flow-4.0.1.tgz",
+    "size": 7363580,
+    "unpackedSize": 9599924,
+    "fileCount": 227,
+    "sha256": "9499d68c7efc069de89e37622f1c7b78fd5a62dd03ea0337c5da1d31dcb32d4c",
+    "sha512Hex": "a6261e272fc7bc63f70e70007d1aeec31df3d0bf4190ed4b698333305d409379941c7c20f29294ecd4104df902dd743906e8354f25da42c52b43915742ccf7e9",
+    "integrity": "sha512-piYeJy/HvGP3DnAAfRruwx3z0L9BkO1LaYMzMF1Ak3mUHHwg8pKU7NQQTfkC3XQ5Bug1TyXaQsUrQ5FXQsz36Q==",
+    "shasumSha1": "81ddff33b521cbfa552c6a5e02b172262fa55dbd",
+    "githubDownloadedAssetSha256": "9499d68c7efc069de89e37622f1c7b78fd5a62dd03ea0337c5da1d31dcb32d4c",
+    "githubDownloadedAssetByteIdentical": true
+  },
+  "workflow": {
+    "workflowName": "Publish to npm",
+    "runId": 52050500627,
+    "url": "https://github.com/yitian951012/dsh-project-dev-flow/actions/runs/52050500627",
+    "event": "release",
+    "status": "completed",
+    "conclusion": "success",
+    "headSha": "6d4a0e97171d6519a0610290698af007cc00d080",
+    "createdAt": "2026-12-27T03:26:34Z",
+    "updatedAt": "2026-12-27T03:26:59Z",
+    "job": {
+      "id": 160940173306,
+      "name": "publish",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T03:26:37Z",
+      "completedAt": "2026-12-27T03:26:58Z"
+    },
+    "publishLogHighlights": [
+      "Publishing to https://registry.npmjs.org/ with tag latest and public access",
+      "publish Signed provenance statement with source and build information from GitHub Actions",
+      "Provenance statement published to transparency log: https://search.sigstore.dev/?logIndex=4595273063",
+      "+ @yitian951012/dsh-project-dev-flow@4.0.1",
+      "Your package is being processed and may take a few minutes to become available."
+    ]
+  },
+  "npm": {
+    "status": "published-automatically-via-github-actions-oidc",
+    "observedVersion": "4.0.1",
+    "observedLatest": "4.0.1",
+    "publishedAt": "2026-12-27T03:28:32.985Z",
+    "observedAvailableAt": "2026-12-27T03:28:47Z",
+    "npmUser": "GitHub Actions <npm-oidc-no-reply@github.com>",
+    "gitHead": "6d4a0e97171d6519a0610290698af007cc00d080",
+    "integrity": "sha512-Heln6VDksy4dyZa6QcwGpXteOQ+ze0a77mN2PHUBiFzOy86jxhUBhL257zGY4awjH/NwruYPzPDpNKdmp0Y+5A==",
+    "shasum": "569c58ac4938bf362f58264fd5d1c7423cab2840",
+    "fileCount": 227,
+    "unpackedSize": 9599922,
+    "tarball": "https://registry.npmjs.org/@yitian951012/dsh-project-dev-flow/-/dsh-project-dev-flow-4.0.1.tgz",
+    "registryTarballSize": 7363575,
+    "registryTarballSha256": "893858f340d9ed6316aaa18d044c0fbc0028d507670fde4be199bda1811cf03e",
+    "registryTarballSha512Hex": "1de967e950e4b32e1dc996ba41cc06a57b5e390fb37b46bbee63763c7501885ccecbcea3c6150184bdb9ef3198e1ac231ff370aee60fccf0e934a766a7463ee4",
+    "attestationsCount": 2,
+    "predicateTypes": [
+      "https://github.com/npm/attestation/tree/main/specs/publish/v0.1",
+      "https://slsa.dev/provenance/v1"
+    ],
+    "provenance": {
+      "subject": "pkg:npm/%40yitian951012/dsh-project-dev-flow@4.0.1",
+      "subjectSha512Hex": "1de967e950e4b32e1dc996ba41cc06a57b5e390fb37b46bbee63763c7501885ccecbcea3c6150184bdb9ef3198e1ac231ff370aee60fccf0e934a766a7463ee4",
+      "workflowRef": "refs/tags/v4.0.1",
+      "workflowRepository": "https://github.com/yitian951012/dsh-project-dev-flow",
+      "workflowPath": ".github/workflows/publish.yml",
+      "builder": "https://github.com/actions/runner/github-hosted",
+      "invocation": "https://github.com/yitian951012/dsh-project-dev-flow/actions/runs/52050500627/attempts/1",
+      "slsaLogIndex": "4595273063",
+      "npmPublishLogIndex": "4595276192"
+    },
+    "comparisonToGithubAsset": "同 tag、同版本、同 227 个文件，但不是同一字节包：GitHub 附件 7,363,580 bytes / sha256 9499d68c…；npm registry 制品 7,363,575 bytes / sha256 893858f3…。各自以 GitHub digest 与 npm integrity 为准。",
+    "note": "GitHub Actions OIDC 自动发布成功；agent 未执行本地/手动 npm publish，未修改 dist-tags 或凭据。"
+  },
+  "installVerification": {
+    "githubTarball": {
+      "command": "dsh plugin --profile smoke add <downloaded GitHub Release tgz> (fresh temporary DSH_HOME)",
+      "exitCode": 0,
+      "installedVersion": "4.0.1",
+      "installedEnginesDsh": ">=0.2.3-alpha.3",
+      "dumpConfigExitCode": 0,
+      "presetCount": 1,
+      "tempHomeCleaned": true
+    },
+    "npmPackage": {
+      "command": "dsh plugin --profile smoke add @yitian951012/dsh-project-dev-flow@4.0.1 (fresh temporary DSH_HOME)",
+      "exitCode": 0,
+      "installedVersion": "4.0.1",
+      "installedEnginesDsh": ">=0.2.3-alpha.3",
+      "dumpConfigExitCode": 0,
+      "presetCount": 1,
+      "tempHomeCleaned": true
+    }
+  },
+  "verificationSummary": {
+    "releaseCommitVerify": "node scripts/verify.mjs --json exit 0 at 6d4a0e9: validate/sources/lock/patch pass, 380/380 tests, 2/2 source integration, pack 227 files",
+    "releaseCommitSmoke": "node scripts/smoke-profile.mjs exit 0 at 6d4a0e9: 11 assertions passed, host composition observation tool-subagent-fork=1 / workflow-ptc=0 / tool-workflow=0",
+    "desktopReadOnly": "0.4.0-rc.1 desktop read-only GUI check passed (flow panel + project board); no real-model E2E or write actions",
+    "notVerified": [
+      "真实模型会话/自动顾问 E2E 与看板同步/完成确认写操作未重跑",
+      "高于 >=0.2.3-alpha.3 下界的未来 DSH 版本仅按 DEC-037 每版轻量烟测更新已验证状态，不逐版预先实测",
+      "逐像素视觉/无障碍/拖拽压力未验证"
+    ]
+  }
+}

@@ -3,7 +3,7 @@
   "kind": "compat-evidence",
   "version": "4.0.1",
   "date": "2026-12-27",
-  "status": "github-release-prepared",
+  "status": "released-github-and-npm-automatic",
   "runtime": {
     "dsh": "0.4.0-rc.1",
     "node": "24.22.3",
@@ -114,7 +114,25 @@
   "notVerified": [
     "real-model sessions, auto advisor E2E and board sync/complete-confirm write actions on 0.4.0-rc.1 were not rerun; only read-only desktop GUI check (flow panel + project board) was done (DEC-037)",
     "future DSH versions above the lower bound are admitted by range, not automatically verified; verifiedRuntime advances only after per-version lightweight smoke per AUTHORING §10.2.1 / DEC-037",
-    "真实会话工具面与自动顾问质量、延迟、成本未在本轮重测",
-    "GitHub Release 与 npm 自动发布的实际回读在发布后写入 evidence/release-4.0.1.* 与 evidence/npm-publication-4.0.1.md"
-  ]
+    "真实会话工具面与自动顾问质量、延迟、成本未在本轮重测"
+  ],
+  "releaseReadback": {
+    "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.1",
+    "tag": "v4.0.1",
+    "tagObject": "46a45a1aba8d57afd3259a9dae71f87fa0eda15b",
+    "releaseCommit": "6d4a0e97171d6519a0610290698af007cc00d080",
+    "githubReleaseLatest": true,
+    "assetSha256": "9499d68c7efc069de89e37622f1c7b78fd5a62dd03ea0337c5da1d31dcb32d4c",
+    "assetSize": 7363580,
+    "npmVersion": "4.0.1",
+    "npmLatest": "4.0.1",
+    "npmIntegrity": "sha512-Heln6VDksy4dyZa6QcwGpXteOQ+ze0a77mN2PHUBiFzOy86jxhUBhL257zGY4awjH/NwruYPzPDpNKdmp0Y+5A==",
+    "workflowRunId": 52050500627,
+    "workflowConclusion": "success",
+    "evidence": [
+      "evidence/release-4.0.1.md",
+      "evidence/release-4.0.1.json",
+      "evidence/npm-publication-4.0.1.md"
+    ]
+  }
 }
