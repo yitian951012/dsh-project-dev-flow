@@ -76,12 +76,13 @@ function printDiagnostics(diagnostics) {
 }
 
 function parseArgs(argv) {
-  const out = { root: null, docs: null, write: false }
+  const out = { root: null, docs: null, write: false, rebind: false }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
     if (a === '--root') out.root = argv[++i]
     else if (a === '--docs') out.docs = argv[++i]
     else if (a === '--write') out.write = true
+    else if (a === '--rebind') out.rebind = true
     else if (a === '--help') out.help = true
     else return { error: `未知参数：${a}` }
   }
@@ -115,7 +116,7 @@ function main(argv) {
   const args = parseArgs(argv)
   if (args.error) { console.error(args.error); return 2 }
   if (args.help) {
-    console.log('用法：node scripts/adapt-project.mjs --root <项目绝对路径> [--docs <目录>] [--write]')
+    console.log('用法：node scripts/adapt-project.mjs --root <项目绝对路径> [--docs <目录>] [--write] [--rebind]')
     return 0
   }
   if (!isAbsolute(args.root)) { console.error('--root 必须是绝对路径'); return 2 }
@@ -167,14 +168,21 @@ function main(argv) {
   }
 
   if (args.write) {
-    if (found.length === 0) { console.error('没有可写进清单的表，未写盘'); return 1 }
+    const existingTables = Array.isArray(manifest?.tables) && manifest.tables.length > 0
+    if (!existingTables && found.length === 0) { console.error('没有可写进清单的表，未写盘'); return 1 }
+    if (existingTables && !args.rebind && found.length === 0) {
+      console.log('ℹ 本次扫描未发现新表；已有 manifest 且未加 --rebind，保留现有 tables。')
+    }
     const docsRel = paths.docsRel
     const stageMap = manifest?.stageMap ?? defaultStageMapFor(root, docsDir)
+    const tables = existingTables && !args.rebind
+      ? manifest.tables
+      : found.map((f) => ({ role: f.role, file: f.file }))
     const payload = {
       schemaVersion: 1,
       docsRoot: docsRel || 'docs',
       boardPath: manifest?.boardPath || '.dsh/project-board/board.json',
-      tables: found.map((f) => ({ role: f.role, file: f.file })),
+      tables,
       ...(stageMap ? { stageMap } : {})
     }
     const out = join(root, '.dsh', 'project-board', 'manifest.json')
@@ -182,6 +190,11 @@ function main(argv) {
     writeFileSync(out, `${JSON.stringify(payload, null, 2)}\n`)
     console.log('')
     console.log(`✔ 已写入清单：${relative(root, out)}（${payload.tables.length} 条）`)
+    if (existingTables && !args.rebind) {
+      console.log('  已有 manifest：已保留现有 tables 绑定（不按扫描结果重绑）；如确需重绑，请显式加 --rebind 并复核 old/new diff。')
+    } else if (existingTables && args.rebind) {
+      console.log(`  已按 --rebind 重写 tables：${JSON.stringify(tables)}`)
+    }
     if (manifest?.stageMap) {
       console.log('  已保留现有清单的 stageMap 原样（不自动删改键；零命中/无效目标见上方诊断，请人工修正）')
     } else if (stageMap) {

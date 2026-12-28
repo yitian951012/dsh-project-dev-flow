@@ -177,3 +177,21 @@ test('适配脚本：--write 保留已有显式 stageMap（含零命中键）并
   const after = JSON.parse(readFileSync(manifestPath, 'utf8'))
   assert.deepEqual(after.stageMap, before.stageMap, '显式 stageMap 不因零命中被自动删除/改写')
 })
+
+test('适配脚本：已有 manifest 的 --write 默认不重绑 tables，只有 --rebind 才重写', () => {
+  const root = fixture()
+  let run = spawnSync(process.execPath, [ADAPT, '--root', root, '--write'], { encoding: 'utf8' })
+  assert.equal(run.status, 1)
+  const manifestPath = join(root, '.dsh', 'project-board', 'manifest.json')
+  const before = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  // 新增一个排序更靠前的 STATUS 表；无 --rebind 时不能把已钉住的来源悄悄换掉。
+  writeFileSync(join(root, 'docs', 'ALT.md'), STATUS)
+  run = spawnSync(process.execPath, [ADAPT, '--root', root, '--write'], { encoding: 'utf8' })
+  assert.equal(run.status, 1)
+  const afterDefault = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  assert.deepEqual(afterDefault.tables, before.tables, '默认 --write 保留现有 tables 绑定')
+  run = spawnSync(process.execPath, [ADAPT, '--root', root, '--write', '--rebind'], { encoding: 'utf8' })
+  assert.equal(run.status, 1)
+  const afterRebind = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  assert.equal(afterRebind.tables.find((t) => t.role === 'status').file, 'ALT.md', '显式 --rebind 才按扫描结果重写')
+})

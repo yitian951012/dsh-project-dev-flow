@@ -49,7 +49,7 @@ review_after: 2027-06-01
 - 待确认问题清单，逐条写明「不确认会导致什么」。
 - 明确结论：受理 / 部分受理 / 不受理，并给出理由。
 
-- 决策与待裁决项落成 [决策记录卡](../../templates/decision-record.md) / [待裁决项](../../templates/open-item.md)。
+- 决策与待裁决项落成 [决策记录卡](../../templates/decision-record.md) / [待裁决项](../../templates/open-item.md)；**默认追加到现有决策登记/待裁决台账，不另开独立文件；只有通过 ADR 四问的架构决策才新建 ADR，未批准提案不占 ADR 编号。**
 
 ## 停止条件
 

@@ -48,7 +48,7 @@ review_after: 2027-06-01
 - 剩余风险与残余问题（含不修的项与理由）。
 - 签认待办：需要谁签、签什么。
 
-- 产出一份 [验证报告](../../templates/verification-report.md) 与 [WBS 验收行](../../templates/wbs-acceptance.md)。
+- 产出一份 [验证报告](../../templates/verification-report.md) 与 [WBS 验收行](../../templates/wbs-acceptance.md)；**默认写入现有证据目录/SUMMARY 或现有 WBS 行，不默认在 `docs/` 顶层新建独立报告；确需新建先过文档准入并说明为什么不能并入。**
 
 ## 停止条件
 

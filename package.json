@@ -83,6 +83,8 @@
     "test": "node scripts/run-tests.mjs",
     "test:source": "node --test tests/source-integration.test.mjs",
     "doctor": "node scripts/doctor.mjs",
+    "doc:lint": "node scripts/doc-lint.mjs",
+    "doc:lint:strict": "node scripts/doc-lint.mjs --strict",
     "pack:dry": "npm pack --dry-run --json --ignore-scripts",
     "verify": "node scripts/verify.mjs",
     "smoke:profile": "node scripts/smoke-profile.mjs",

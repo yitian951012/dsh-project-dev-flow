@@ -38,7 +38,7 @@ review_after: 2027-06-01
 4. 经用户确认后才写回项目文档；未确认时只作会话内「临时 profile」使用并显式标注。
 5. 按 `references/stage-routing.md` **先定深度档位（直达 / 标准 / 完整）再判阶段**：逐条对照该文件 §0 的三条进入条件并写下档位理由，然后说出「档位 / 现在在哪一段 / 下一动作 / 谁确认」。减流程不减证据——低档只省阶段，不省证据块。
 6. 若项目存在章程（`project-charter.md` 或 profile 里登记的路径），**开场读一次**并在输出里复述适用原则；章程已过期（超复核期或范围已变）时先提复核，不直接当依据用。无章程不阻塞任何阶段。
-7. 阶段 2 设计定型：范围、契约、数据、判据变化先登记 {{doc:decision-log}} 再动代码；按节读 `node <技能base>/../../scripts/section.mjs design-and-invariants 2 3`。
+7. 阶段 2 设计定型：范围、契约、数据、判据变化先登记 {{doc:decision-log}} 再动代码；**登记优先追加现有决策登记/宿主小节，不把每个实现切片另开 ADR；只有通过 ADR 四问的跨边界/不可逆决策才新建 ADR，未批准提案进待裁决台账**；按节读 `node <技能base>/../../scripts/section.mjs design-and-invariants 2 3`。
 8. 阶段 3 实现：先写会失败的用例，再实现；跑 {{command:test}} 与 {{command:verify}}，记录 exit code 与 {{commit:head}}；按节读 `node <技能base>/../../scripts/section.mjs design-and-invariants 2 3`（契约→可失败断言）与 `node <技能base>/../../scripts/section.mjs evidence-and-acceptance 2 3`（证据与判级）。
 9. 阶段 4/5 与阶段 6 对应技能默认不可自动加载：提示用户单独一行发送 `/project-acceptance` 或 `/project-case-distill`（前后留空格或换行，否则不会注入）；用户未调用时，按节读 `node <技能base>/../../scripts/section.mjs evidence-and-acceptance 2 3`、`node <技能base>/../../scripts/section.mjs history-and-cases 2 3` 的判据自行执行，并标注「技能未加载」。文档治理类转 `project-docs`；阶段切换时只更新 {{doc:status}} 投影，不重写看板结论。
 10. 每次阶段切换输出证据块：命令原文 + exit code + commit；未执行的写「计划，未跑」。
@@ -50,7 +50,7 @@ review_after: 2027-06-01
 - 本次证据块与未执行项清单。
 - 需人工签认项单列，不由 agent 代签。
 
-- 适配结果落成 [项目档案](../../templates/project-profile.md)；进度投影落成 [状态看板](../../templates/status-dashboard.md)。
+- 适配结果落成 [项目档案](../../templates/project-profile.md)；进度投影落成 [状态看板](../../templates/status-dashboard.md)。**优先写入项目现有宿主；新建文档前先查宿主与准入（默认合并），一个事实只保留一个当前源；未确认前只作会话内临时 profile。**
 
 ## 停止条件
 

@@ -180,8 +180,10 @@ dsh --version
 node scripts/verify.mjs --json     # validate / sources / lock / patch / tests / test:source / pack 七步
 node scripts/smoke-profile.mjs     # 真实 DSH CLI、一次性隔离 profile 安装/装配/卸载
 node scripts/doctor.mjs --root <目标项目绝对路径>
+node scripts/doc-lint.mjs --root <目标项目绝对路径> [--json] [--strict]  # 只读：文档预算/准入/索引登记/重复检查
 ```
 
+- `doc-lint.mjs` 是只读检查器：默认把历史文档的 owner/复核/ADR 准入/预算问题列为 warn；`--strict` 把 warn 提升为 error，用于新增文档门禁。默认预算 active ≤20、ADR ≤4，可用 `--max-active/--max-adr` 按项目调整。文档治理默认先查现有宿主、默认合并；只有通过 ADR 四问的跨边界/不可逆决策才新建独立 ADR，未批准提案进待裁决台账/决策登记。
 - `smoke-profile.mjs` 不应指向用户正在使用的 profile；建议复制包到一次性临时目录、清除继承的 `DSH_PROFILE` / `DSH_PROFILE_DIR` 后运行，并保留其隔离 `DSH_HOME` 的输出用于证据。
 - 修改 `docs/02` 等受来源锁约束的源文档后，先评审提炼内容再运行 `node scripts/gen-sources-lock.mjs --strict`，随后 `--check` 与完整 `verify`；不得手改哈希。
 - 改测试/判据必须与实际契约一致；保留旧地板拒绝面与历史接受断言，不为了让红变绿而弱化断言。迁移或删除旧断言必须有决策与宿主实测依据（例如 DEC-036）。
