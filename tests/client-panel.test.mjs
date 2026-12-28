@@ -1696,3 +1696,42 @@ test('DEC-039 语义纠偏：列头/图例不再称 doing/verify“可开工”�
   assert.match(texts(doneDrawer).join(' '), /已完成行动卡/)
   assert.equal(elementsByClass(doneDrawer, 'pbp-card').length, 1)
 })
+
+test('DEC-039 诊断：大量跳过表去重并截断展示，不铺满首屏', async () => {
+  const baseItems = [
+    { id: 'STAGE-1', kind: 'stage', title: '需求', anchor: { doc: 'docs/01.md', line: 10 }, derived: { status: 'done', lane: 'done' } },
+    { id: 'ORPHAN-1', kind: 'wbs', title: '待归类行动卡', anchor: { doc: 'docs/31.md', line: 5 }, derived: { status: 'missing', lane: 'todo' } }
+  ]
+  const skippedTables = Array.from({ length: 12 }, (_, i) => ({ file: `0${i}_文档.md`, line: i + 1 }))
+  skippedTables.push({ file: '00_文档.md', line: 99 })
+  const app = createInteractivePanel(async (url) => {
+    if (url.includes('/project-board/projects')) {
+      return { status: 200, body: { ok: true, projects: [{ id: 'p1', name: '诊断项目', root: 'E:/p1', available: true }] } }
+    }
+    if (url.includes('/project-board/board')) {
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          board: { schemaVersion: 1, rev: 3, items: baseItems, groups: [] },
+          diagnostics: {
+            docs: { discovered: 40, registered: 5 },
+            mapping: { present: true, keys: [], zeroHitKeys: [], invalidTargetKeys: [], mapped: 0, unmapped: 1, total: 1 },
+            skippedTables,
+            warnings: []
+          }
+        }
+      }
+    }
+    return { status: 404, body: { ok: false } }
+  })
+  try {
+    await flush()
+    await flush()
+    const text = texts(elementsByClass(app.getTree(), 'pbp-diag')[0]).join(' ')
+    assert.match(text, /跳过表 13 张：00_文档\.md；01_文档\.md；02_文档\.md；03_文档\.md；04_文档\.md；等 12 个文件/)
+    assert.equal(text.includes('11_文档.md'), false, '只展示前 5 个文件，不把几十份文档铺满首屏')
+  } finally {
+    app.dispose()
+  }
+})

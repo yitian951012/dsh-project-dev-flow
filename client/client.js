@@ -278,8 +278,9 @@ window.__ModuleLoader__.load({
       const skippedRaw = value.skippedTables
       let skipped = { count: 0, labels: [] }
       if (Array.isArray(skippedRaw)) {
-        const labels = skippedRaw.map(skippedTableLabel).filter(Boolean)
-        skipped = { count: labels.length, labels }
+        const allLabels = skippedRaw.map(skippedTableLabel).filter(Boolean)
+        // 同一文件可能有多张非卡片表：计数保留总张数，展示去重，避免几十份文档的跳过表铺满首屏。
+        skipped = { count: allLabels.length, labels: [...new Set(allLabels)] }
       } else if (finiteNum(skippedRaw) !== null) {
         skipped = { count: finiteNum(skippedRaw), labels: [] }
       }
@@ -975,9 +976,10 @@ window.__ModuleLoader__.load({
       const skipped = obj(diag.skipped)
       if (num(skipped.count) > 0) {
         const labels = arr(skipped.labels).filter(Boolean)
+        const shown = labels.slice(0, 5)
         rows.push(h('div', {
           key: 'skipped', className: 'pbp-diagrow', 'data-diag': 'skipped'
-        }, `跳过表 ${num(skipped.count)} 张${labels.length > 0 ? `：${labels.join('；')}` : ''}`))
+        }, `跳过表 ${num(skipped.count)} 张${shown.length > 0 ? `：${shown.join('；')}${labels.length > shown.length ? `；等 ${labels.length} 个文件` : ''}` : ''}`))
       }
       const warnings = arr(diag.warnings).filter(Boolean)
       if (warnings.length > 0) {
