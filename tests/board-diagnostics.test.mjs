@@ -94,7 +94,13 @@ test('buildBoardDiagnostics：零命中键、部分命中、无效目标、disco
   assert.deepEqual(diag.mapping.zeroHitKeys, ['A', 'GHOST'])
   assert.deepEqual(diag.mapping.invalidTargetKeys, ['BE'])
 
-  assert.deepEqual(diag.skippedTables, [{ file: WBS_DOC, line: 9, forced: 'wbs' }], '跳过表要带 file/line/forced')
+  // 跳过表要带 file/line/forced/reason：WBS.md 被钉成 wbs，但第 9 行的辅助表表头不是 WBS 签名 → header-mismatch。
+  assert.deepEqual(diag.skippedTables, [{ file: WBS_DOC, line: 9, forced: 'wbs', reason: 'header-mismatch' }])
+
+  // 无效目标（BE→STAGE-3 不存在）不得落进 derived.stage；有效目标照常写入。
+  const builtItems = beforeBuilt.body.items
+  assert.equal(builtItems.find((i) => i.id === 'FE-01').derived.stage, 'STAGE-2')
+  assert.equal(Object.hasOwn(builtItems.find((i) => i.id === 'BE-01').derived, 'stage'), false, '无效目标不得写入 derived.stage')
 
   const warnings = diag.warnings.join('\n')
   assert.match(warnings, /零命中键[^\n]*A[^\n]*GHOST/, '零命中键必须明确告警')
@@ -125,6 +131,50 @@ test('buildBoardDiagnostics：完整 ID 优先于首段前缀（hits 与导入�
   assert.equal(built.items.find((i) => i.id === 'FE-02').derived.stage, 'STAGE-2')
 })
 
+test('buildBoard：target 大小写归一命中现存 stage/gate 才写 derived.stage；无效目标不写入，诊断仍报告零命中与无效目标', () => {
+  const { root } = fixture({
+    stageMap: { FE: ' stage-2 ', BE: 'STAGE-3', A: 'STAGE-2', GHOST: 'STAGE-2', 'STAGE-2': 'STAGE-1' }
+  })
+  const built = buildBoard(root).body
+  const derivedOf = (id) => built.items.find((i) => i.id === id).derived
+
+  assert.equal(derivedOf('FE-01').stage, 'stage-2', '去空白 + 大小写归一后命中现存 STAGE-2：写入 trim 后的清单值')
+  assert.equal(derivedOf('FE-02').stage, 'stage-2')
+  assert.equal(Object.hasOwn(derivedOf('BE-01'), 'stage'), false, 'BE→STAGE-3 目标不存在：不得写入 derived.stage')
+  assert.equal(Object.hasOwn(derivedOf('STAGE-2'), 'stage'), false, 'stageMap 只作用于非节点记录（与诊断统计口径一致），节点卡不落 derived.stage')
+
+  const diag = buildBoardDiagnostics(root)
+  assert.deepEqual(diag.mapping.invalidTargetKeys, ['BE'], '无效目标键仍必须报告')
+  assert.deepEqual(diag.mapping.zeroHitKeys, ['A', 'GHOST', 'STAGE-2'], '零命中键仍必须报告')
+  assert.deepEqual(diag.mapping.keys.map((k) => [k.key, k.targetExists]), [
+    ['FE', true], ['BE', false], ['A', true], ['GHOST', true], ['STAGE-2', true]
+  ])
+  assert.equal(diag.mapping.mapped, 2, '只有 FE-01/FE-02 落到现存节点')
+  assert.equal(diag.mapping.unmapped, 1)
+  assert.match(diag.warnings.join('\n'), /目标节点不存在[^\n]*BE[^\n]*STAGE-3/)
+  assert.match(diag.warnings.join('\n'), /零命中键[^\n]*A[^\n]*GHOST[^\n]*STAGE-2/)
+})
+
+test('skippedTables：reason 区分 unrecognized-header（forced 为空）与 header-mismatch（forced 非空但表头不相容）', () => {
+  // 有清单：WBS.md 被钉成 wbs，文件里第二张辅助表表头不是 WBS 签名 → header-mismatch。
+  const forced = fixture({ stageMap: { FE: 'STAGE-2' } })
+  assert.deepEqual(buildBoardDiagnostics(forced.root).skippedTables, [
+    { file: WBS_DOC, line: 9, forced: 'wbs', reason: 'header-mismatch' }
+  ])
+  assert.equal(buildBoard(forced.root).skipped[0].reason, 'header-mismatch')
+
+  // 无清单：forced 为空、表头签名认不出的辅助表 → unrecognized-header。
+  const plainRoot = mkdtempSync(join(tmpdir(), 'diag-skip-plain-'))
+  const docs = join(plainRoot, 'docs')
+  mkdirSync(docs, { recursive: true })
+  writeFileSync(join(docs, '01_入口_项目状态看板.md'), STATUS)
+  writeFileSync(join(docs, WBS_DOC), WBS)
+  assert.deepEqual(buildBoardDiagnostics(plainRoot).skippedTables, [
+    { file: WBS_DOC, line: 9, forced: null, reason: 'unrecognized-header' }
+  ])
+  assert.equal(buildBoard(plainRoot).skipped[0].reason, 'unrecognized-header')
+})
+
 test('buildBoardDiagnostics：无 manifest 时 present=false、全部非节点记录未映射、不落盘', () => {
   const root = mkdtempSync(join(tmpdir(), 'diag-nomanifest-'))
   const docs = join(root, 'docs')
@@ -141,7 +191,7 @@ test('buildBoardDiagnostics：无 manifest 时 present=false、全部非节点�
   assert.equal(diag.mapping.total, 3)
   assert.equal(diag.mapping.mapped, 0)
   assert.equal(diag.mapping.unmapped, 3)
-  assert.deepEqual(diag.skippedTables, [{ file: WBS_DOC, line: 9, forced: null }])
+  assert.deepEqual(diag.skippedTables, [{ file: WBS_DOC, line: 9, forced: null, reason: 'unrecognized-header' }])
   assert.ok(diag.warnings.some((w) => w.includes('未配置 stageMap') && w.includes('3 条')), '未配置映射不能静默')
   assert.equal(existsSync(join(root, '.dsh')), false, '诊断不得创建任何文件')
 })
@@ -152,6 +202,8 @@ test('/project-board/board 200 带顶层 diagnostics；board.json 字节不变�
   })
   const imported = await importIntoBoard({ root, ifRev: 0, actor: 'test' })
   assert.equal(imported.ok, true, imported.message)
+  assert.equal(imported.board.items.find((i) => i.id === 'FE-01').derived.stage, 'STAGE-2')
+  assert.equal(Object.hasOwn(imported.board.items.find((i) => i.id === 'BE-01').derived, 'stage'), false, '无效目标不得落进 board.json 的 derived.stage')
   const boardPath = join(root, '.dsh', 'project-board', 'board.json')
   const before = readFileSync(boardPath, 'utf8')
   const beforeKeys = Object.keys(JSON.parse(before)).sort()

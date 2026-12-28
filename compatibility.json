@@ -48,7 +48,7 @@
       "npmPublishExecutedByAgent": false,
       "tag": null,
       "githubRelease": null,
-      "note": "DEC-039/040：看板归类 P0 止血（未归类/待归属常驻行、只读映射诊断、最小语义纠偏）；版本 4.0.2 本地候选，未推送、未建 tag/Release、未发布 npm。4.0.1 已发布回读见 release.previous 与 evidence/release-4.0.1.*。"
+      "note": "DEC-039/040/041/042：看板归类 P0 止血（未归类/待归属常驻行、只读映射诊断、五开放队列、doing/verify 移列、无效 stageMap 目标不落盘、adapt --strict、role 零行告警、文档治理检查器）；版本 4.0.2 本地候选，未推送、未建 tag/Release、未发布 npm。4.0.1 已发布回读见 release.previous 与 evidence/release-4.0.1.*。"
     },
     "previous": {
       "version": "4.0.1",

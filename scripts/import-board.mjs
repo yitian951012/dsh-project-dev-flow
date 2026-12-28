@@ -30,7 +30,7 @@ const LANE_BY = {
   'gate:done': 'done', 'gate:partial': 'verify', 'gate:missing': 'todo', 'gate:hold': 'blocked', 'gate:unknown': 'todo',
   'wbs:done': 'done', 'wbs:partial': 'verify', 'wbs:missing': 'todo', 'wbs:hold': 'blocked', 'wbs:unknown': 'todo',
   'decision:unknown': 'decision',
-  'issue:done': 'done', 'issue:partial': 'todo', 'issue:missing': 'todo', 'issue:unknown': 'todo',
+  'issue:done': 'done', 'issue:partial': 'todo', 'issue:missing': 'todo', 'issue:hold': 'blocked', 'issue:unknown': 'todo',
   'next:done': 'done', 'next:partial': 'doing', 'next:missing': 'todo', 'next:hold': 'blocked', 'next:unknown': 'todo'
 }
 
@@ -310,6 +310,9 @@ export function isNodeKind(kind) {
   return kind === 'stage' || kind === 'gate'
 }
 
+/** 节点 ID 归一：与客户端 stageOf() 同口径（去空白 + 大写）。导入器写 derived.stage 与诊断判定目标有效性共用。 */
+const normNodeId = (value) => String(value ?? '').trim().toUpperCase()
+
 /**
  * stageMap 命中键：完整 ID 优先，其次首段前缀（id.split('-')[0]）。
  * 导入器写 derived.stage 与诊断统计命中数共用这一口径，避免两边算法漂移。
@@ -425,7 +428,15 @@ export function buildBoard(root, options = {}) {
         ? (headerMatchesRole(forced, t.header) ? (TABLE_ROLE_FOR_MANIFEST[forced] ?? null) : null)
         : tableRole(t.header)
       if (!tr) {
-        if (t.rows.length >= 2) skipped.push({ file: f, line: t.line, forced: forced ?? null })
+        if (t.rows.length >= 2) {
+          // reason：没有强制角色时是表头签名认不出；有强制角色仍被跳过，只能是强制角色与表头不相容。
+          skipped.push({
+            file: f,
+            line: t.line,
+            forced: forced ?? null,
+            reason: forced ? 'header-mismatch' : 'unrecognized-header'
+          })
+        }
         continue
       }
       const headers = t.header.map(deBold)
@@ -486,17 +497,27 @@ export function buildBoard(root, options = {}) {
         if (!id) { warnings.push(`${docPath}:${row.line} 无稳定 ID`); continue }
         if (!title) title = id
         if (!lane) lane = LANE_BY[`${kind}:${status}`] || 'todo'
-        // 阶段归属只认清单：完整 id 或前缀命中才写，没命中就不写——不猜。
-        if (manifest?.stageMap) {
-          const key = stageMapKeyOf(manifest.stageMap, id)
-          const mapped = key === null ? undefined : manifest.stageMap[key]
-          if (typeof mapped === 'string' && mapped.trim()) extra.stage = mapped.trim()
-        }
         items.push({
           id, kind, title: title.trim(), anchor: { doc: docPath, line: row.line, sha: docSha },
           derived: { status, lane, ...extra }
         })
       }
+    }
+  }
+
+  // 阶段归属只认清单：完整 id 或前缀命中才写，没命中就不写——不猜。
+  // 目标必须是现存 stage/gate 节点（ID 去空白 + 大写归一，与诊断同口径）；
+  // 无效目标不落 derived.stage（由 buildBoardDiagnostics 的 invalidTargetKeys / 零命中键报告，清单不自动改）。
+  if (manifest?.stageMap) {
+    const nodeIds = new Set(items.filter((it) => isNodeKind(it.kind)).map((it) => normNodeId(it.id)))
+    for (const it of items) {
+      if (isNodeKind(it.kind)) continue
+      const key = stageMapKeyOf(manifest.stageMap, String(it.id))
+      if (key === null) continue
+      const mapped = manifest.stageMap[key]
+      if (typeof mapped !== 'string') continue
+      const target = mapped.trim()
+      if (target && nodeIds.has(normNodeId(target))) it.derived.stage = target
     }
   }
 
@@ -550,7 +571,6 @@ export function buildBoardDiagnostics(root, options = {}) {
 
   const items = Array.isArray(built.body.items) ? built.body.items : []
   // 与客户端 stageOf() 同口径：节点 ID 按大写比较，避免 manifest 写小写目标时“界面已入格、诊断却判未归类”。
-  const normNodeId = (value) => String(value ?? '').trim().toUpperCase()
   const nodeIds = new Set(items.filter((it) => isNodeKind(it.kind)).map((it) => normNodeId(it.id)))
   const records = items.filter((it) => !isNodeKind(it.kind))
   const total = records.length
@@ -600,11 +620,25 @@ export function buildBoardDiagnostics(root, options = {}) {
   if (discovered > registered) {
     warnings.push(`docs 目录顶层 Markdown 共 ${discovered} 份，仅 ${registered} 份登记为看板来源（未登记 ${discovered - registered} 份仅作参考，不参与卡片派生）`)
   }
+  // manifest 明确绑定的角色解析出 0 行时必须告警：0 条不等于业务清零（如 04 待裁决是 bullet 而非表格）。
+  const ROLE_KINDS = { status: ['stage', 'gate'], wbs: ['wbs'], decisions: ['decision', 'task'], issues: ['issue'], next: ['next'] }
+  for (const t of (Array.isArray(manifest?.tables) ? manifest.tables : [])) {
+    const kinds = ROLE_KINDS[t?.role]
+    if (!kinds) continue
+    const fileName = String(t.file ?? '').split('/').pop()
+    const count = items.filter((it) => kinds.includes(it.kind) && String(it?.anchor?.doc ?? '').split('/').pop() === fileName).length
+    if (count === 0) warnings.push(`manifest 绑定的 ${t.role}（${t.file}）解析出 0 条记录；可能不是表格或表头不匹配，0 条不等于业务清零`)
+  }
 
   return {
     docs: { discovered, registered },
     mapping: { present, keys, zeroHitKeys, invalidTargetKeys, mapped, unmapped, total },
-    skippedTables: (built.skipped ?? []).map((t) => ({ file: t.file, line: t.line, forced: t.forced ?? null })),
+    skippedTables: (built.skipped ?? []).map((t) => ({
+      file: t.file,
+      line: t.line,
+      forced: t.forced ?? null,
+      reason: t.reason ?? (t.forced ? 'header-mismatch' : 'unrecognized-header')
+    })),
     warnings
   }
 }

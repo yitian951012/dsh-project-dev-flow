@@ -4,10 +4,11 @@
 
 **只做建议稿 P0，不含 P1 工作流视图/五队列/风险与文档分域。** 版本号 `4.0.2`（DEC-040）；本地候选，未推送、未建 tag/Release、未发布 npm。
 
-- **未归类可见可操作**：总览矩阵底部新增常驻「未归类 / 待归属」行（存在未完成未归类非节点项时出现），显示三列计数与卡片，卡片仍可调整/拖拽/备注/撤销（只写 overlay，遵守 `ifRev`/`opId`；节点不可移列、Agent 不可 done）；移除旧平铺「未映射」抽屉，避免同卡出现两处。
-- **最小语义纠偏**：第一列改名为「待办 / 进行中 / 待验收（合并列，原始队列见卡片）」并移除「可开工」文案；卡片显示证据状态、原始队列与人工覆盖（「人工：X（文档：Y）」）；节点完成数（`节点已完成 X/Y`）与行动项完成数（`已完成行动项 N`）分开。
+- **未归类可见可操作**：总览矩阵底部新增常驻「未归类 / 待归属」行（存在未完成未归类非节点项时出现），显示五列计数与卡片，卡片仍可调整/拖拽/备注/撤销（只写 overlay，遵守 `ifRev`/`opId`；节点不可移列、Agent 不可 done）；移除旧平铺「未映射」抽屉，避免同卡出现两处。
+- **五开放队列（DEC-042）**：列改为待开始 / 进行中 / 待验收 / 阻塞 / 待裁决；`laneOf` 不再把 doing/verify 折叠进 todo，移列按钮增加 doing/verify；卡片显示证据状态、原始队列与人工覆盖；节点完成数（`节点已完成 X/Y`）与行动项完成数（`已完成行动项 N`）分开。`issue:hold` 归阻塞；菜单 lanes 与矩阵统一只统计非节点记录。
 - **只读映射诊断**：`buildBoardDiagnostics(root)` 输出 docs 覆盖、stageMap 每键命中/目标有效性、零命中键、无效目标键、已归类/未归类数、跳过表与 warnings；`/project-board/board` 响应顶层增加 `diagnostics`（计算失败降级为空诊断，不影响 board 读取/drift），**不写入 board.json、不改 schema v1 字段**。`adapt-project` 只为有真实命中且目标存在的默认键生成 `stageMap`，对已有 manifest 的零命中键显式告警但不自动改配置。跳过表诊断对文件名去重并只展示前 5 个文件，避免多文档项目的跳过表铺满首屏。
-- **验证**：工作树 `node scripts/verify.mjs --json` exit 0（validate / sources / lock / patch / 测试 398/398 / test:source 2/2 / pack 235 files）；`node scripts/smoke-profile.mjs` exit 0；新增 `tests/board-diagnostics.test.mjs`，更新 `board-adapt` 与 `client-panel` 测试。详细证据见 `evidence/p0-board-classification.md` 与 `evidence/doc-governance.md`。
+- **后端修复（DEC-042）**：`buildBoard` 仅当 `stageMap` 目标存在于现存 stage/gate 时写入 `derived.stage`（无效目标不落盘但诊断仍报 `invalidTargetKeys`）；`adapt-project --strict` 对零命中键/无效目标键退出 1，普通模式兼容；`adapt-project` 复用 manifest 绑定与 `headerMatchesRole` 判定，避免 17 号表头变体误报缺 next；`skippedTables` 增加 `reason`（unrecognized-header / header-mismatch）；manifest 绑定角色解析 0 行时产生告警（如 04 待裁决为 bullet 时“待裁决 0”不再静默）。
+- **验证**：工作树 `node scripts/verify.mjs --json` exit 0（validate / sources / lock / patch / 测试 406/406 / test:source 2/2 / pack 237 files）；`node scripts/smoke-profile.mjs` exit 0；详细证据见 `evidence/p0-board-classification.md`、`evidence/doc-governance.md` 与 `evidence/dec-042-known-issues.md`。
 - **文档治理（DEC-041）**：新增只读 `scripts/doc-lint.mjs`（默认 active ≤20 / ADR ≤4 预算、frontmatter、ADR 准入声明、索引/登记覆盖、精确重复与 canonical_for 冲突；`--strict` 将 warn 升为 error）与 `npm run doc:lint` / `doc:lint:strict`；ADR、docs-index、验证报告、项目档案模板改为默认合并/先查宿主/准入四问；四个流程技能默认写现有宿主、未批准提案进待裁决台账、不把实现切片另开 ADR；`adapt-project --write` 对已有 manifest 默认保留现有 `tables`，仅 `--rebind` 才重写绑定。未修改皮套人项目文件。
 - **未验证**：真实桌面 GUI 截图/交互、皮套人真实同步/写操作、P1 目标态、正式发布。
 

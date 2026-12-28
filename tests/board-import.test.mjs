@@ -198,11 +198,22 @@ const SCHEMA = fileURLToPath(new URL('../schema/board.schema.json', import.meta.
 
 test('清单 stageMap：前缀命中才写 stage，未命中不猜', () => {
   const root = fixture()
+  // 目标必须是现存的 stage/gate 节点（DEC-042）：给本用例夹具补上 STAGE-4 / STAGE-5 两个阶段行。
+  writeFileSync(
+    join(root, 'docs', '01_入口_项目状态看板.md'),
+    STATUS_DOC.replace(
+      '| **2** | PRD | 🟡 部分就绪 | — | 进行 |\n',
+      '| **2** | PRD | 🟡 部分就绪 | — | 进行 |\n| **4** | 验证 | ❌ | — | 未开始 |\n| **5** | 交付 | ❌ | — | 未开始 |\n'
+    )
+  )
   mkdirSync(join(root, '.dsh', 'project-board'), { recursive: true })
   writeFileSync(join(root, '.dsh', 'project-board', 'manifest.json'), JSON.stringify({
     schemaVersion: 1,
     docsRoot: 'docs',
-    tables: [{ role: 'wbs', file: '31_验收_WBS拆解明细.md' }],
+    tables: [
+      { role: 'status', file: '01_入口_项目状态看板.md' },
+      { role: 'wbs', file: '31_验收_WBS拆解明细.md' }
+    ],
     stageMap: { FE: 'STAGE-5', 'BE-01': 'STAGE-4' }
   }))
   const body = buildBoard(root).body

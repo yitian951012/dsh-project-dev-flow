@@ -243,6 +243,8 @@ export function summarizeBoard(board) {
   const open = items.filter((i) => (i.overlay?.lane ?? i.derived?.lane) !== 'done' && i.kind !== 'stage' && i.kind !== 'gate')
   const lanes = {}
   for (const it of items) {
+    // 与矩阵同口径：项目菜单只统计非节点记录，stage/gate 不进入开放列计数。
+    if (it.kind === 'stage' || it.kind === 'gate') continue
     const lane = it.overlay?.lane ?? it.derived?.lane ?? 'todo'
     lanes[lane] = (lanes[lane] ?? 0) + 1
   }

@@ -5,13 +5,14 @@
  * 只读探测：找出 docs 里哪些表能被识别、哪些角色缺、清单该怎么写。
  * 只有 --write 才落 `.dsh/project-board/manifest.json`；不写 board.json（导入是另一条命令）。
  *
- * 用法：node scripts/adapt-project.mjs --root <项目绝对路径> [--docs <相对/绝对目录>] [--write]
+ * 用法：node scripts/adapt-project.mjs --root <项目绝对路径> [--docs <相对/绝对目录>] [--write] [--strict]
  * 退出码：0 五个角色齐；1 有缺口（仍会打印建议）；2 参数错误。
+ *   --strict：五个角色齐时，stageMap 含零命中键或无效目标键（诊断不可用）也返回 1；不自动清理/改写已有 stageMap。
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildBoard, buildBoardDiagnostics, isNodeKind, loadManifest, resolveProjectPaths, stageMapKeyOf, tableRole, tables } from './import-board.mjs'
+import { buildBoard, buildBoardDiagnostics, headerMatchesRole, isNodeKind, loadManifest, resolveProjectPaths, stageMapKeyOf, tableRole, tables } from './import-board.mjs'
 
 const DEFAULT_STAGE_PREFIXES = {
   A: 'STAGE-2',
@@ -76,13 +77,14 @@ function printDiagnostics(diagnostics) {
 }
 
 function parseArgs(argv) {
-  const out = { root: null, docs: null, write: false, rebind: false }
+  const out = { root: null, docs: null, write: false, rebind: false, strict: false }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
     if (a === '--root') out.root = argv[++i]
     else if (a === '--docs') out.docs = argv[++i]
     else if (a === '--write') out.write = true
     else if (a === '--rebind') out.rebind = true
+    else if (a === '--strict') out.strict = true
     else if (a === '--help') out.help = true
     else return { error: `未知参数：${a}` }
   }
@@ -90,20 +92,31 @@ function parseArgs(argv) {
   return out
 }
 
-function scan(docsDir) {
+function scan(docsDir, manifest) {
   const found = []
   const fileReport = []
   if (!existsSync(docsDir)) return { found, fileReport, error: `文档目录不存在：${docsDir}` }
 
+  const forcedRoles = new Map()
+  for (const t of (Array.isArray(manifest?.tables) ? manifest.tables : [])) {
+    if (typeof t?.file === 'string' && typeof t?.role === 'string') forcedRoles.set(t.file, t.role)
+  }
   const files = readdirSync(docsDir).filter((f) => f.endsWith('.md')).sort()
   for (const file of files) {
     const parsed = tables(readFileSync(join(docsDir, file), 'utf8'))
     const roles = []
+    const forced = forcedRoles.get(file)
     for (const t of parsed) {
-      const tableRole_ = tableRole(t.header)
+      let role = null
+      if (forced) {
+        // 已有 manifest 绑定优先用 buildBoard 同一套 headerMatchesRole 判定，避免 17 号表头变体被误报缺角色。
+        if (headerMatchesRole(forced, t.header)) role = forced
+      } else {
+        const tableRole_ = tableRole(t.header)
+        if (tableRole_) role = MANIFEST_ROLE[tableRole_] ?? tableRole_
+      }
       // 一条记录就是一条：脚手架刚生出的台账每张只有 1 行，不能判「角色缺失」。
-      if (!tableRole_ || t.rows.length < 1) continue
-      const role = MANIFEST_ROLE[tableRole_] ?? tableRole_
+      if (!role || t.rows.length < 1) continue
       roles.push({ role, line: t.line, rows: t.rows.length })
       if (!found.some((f) => f.role === role)) found.push({ role, file, line: t.line, rows: t.rows.length })
     }
@@ -116,7 +129,7 @@ function main(argv) {
   const args = parseArgs(argv)
   if (args.error) { console.error(args.error); return 2 }
   if (args.help) {
-    console.log('用法：node scripts/adapt-project.mjs --root <项目绝对路径> [--docs <目录>] [--write] [--rebind]')
+    console.log('用法：node scripts/adapt-project.mjs --root <项目绝对路径> [--docs <目录>] [--write] [--rebind] [--strict]')
     return 0
   }
   if (!isAbsolute(args.root)) { console.error('--root 必须是绝对路径'); return 2 }
@@ -139,7 +152,7 @@ function main(argv) {
   }
   if (paths.notice && !paths.boardOutsideRoot) console.error(`⚠ ${paths.notice.message}`)
 
-  const { found, fileReport, error } = scan(docsDir)
+  const { found, fileReport, error } = scan(docsDir, manifest)
   if (error) { console.error(error); return 2 }
 
   // 只读诊断：已有清单的零命中 stageMap 必须显式告警，不能静默当作健康；不自动改清单。
@@ -165,6 +178,23 @@ function main(argv) {
   } else {
     console.log(`⚠ 缺 ${missing.length} 个角色：${missing.map((m) => `${m.role}（${m.label}）`).join('、')}`)
     console.log('  缺的角色不会自动建卡；要么把该表加进文档，要么在清单里钉到已有文件（表头仍须相容）。')
+  }
+
+  // --strict：五个角色齐全时，stageMap 不得含零命中键或无效目标键；诊断不可用则无法确认健康，同样非零。
+  // 普通模式保持既有退出码（只看角色缺口）；--write 永远保留已有 stageMap，不自动清理（strict 只影响退出码）。
+  const zeroHitKeys = Array.isArray(diagnostics?.mapping?.zeroHitKeys) ? diagnostics.mapping.zeroHitKeys : []
+  const invalidTargetKeys = Array.isArray(diagnostics?.mapping?.invalidTargetKeys) ? diagnostics.mapping.invalidTargetKeys : []
+  let strictFailed = false
+  if (args.strict) {
+    if (!diagnostics) {
+      strictFailed = true
+      console.error('✘ --strict：映射诊断不可用，无法确认 stageMap 没有零命中键或无效目标键')
+    } else if (zeroHitKeys.length > 0 || invalidTargetKeys.length > 0) {
+      strictFailed = true
+      if (zeroHitKeys.length > 0) console.error(`✘ --strict：stageMap 存在零命中键：${zeroHitKeys.join('、')}`)
+      if (invalidTargetKeys.length > 0) console.error(`✘ --strict：stageMap 存在无效目标键：${invalidTargetKeys.join('、')}`)
+      console.error('  请人工修正清单里的 stageMap（--write 不会自动清理已有键）')
+    }
   }
 
   if (args.write) {
@@ -205,7 +235,7 @@ function main(argv) {
     console.log(`  然后：node scripts/import-board.mjs --root "${root}"`)
   }
 
-  return missing.length === 0 ? 0 : 1
+  return missing.length === 0 && !strictFailed ? 0 : 1
 }
 
 const invoked = fileURLToPath(import.meta.url)

@@ -176,6 +176,13 @@ test('适配脚本：--write 保留已有显式 stageMap（含零命中键）并
   assert.match(`${run.stdout}\n${run.stderr}`, /零命中/)
   const after = JSON.parse(readFileSync(manifestPath, 'utf8'))
   assert.deepEqual(after.stageMap, before.stageMap, '显式 stageMap 不因零命中被自动删除/改写')
+
+  // --strict 只收紧退出码：--write 仍然保留已有 stageMap（含零命中键），不自动清理。
+  const strictWrite = spawnSync(process.execPath, [ADAPT, '--root', root, '--write', '--strict'], { encoding: 'utf8' })
+  assert.equal(strictWrite.status, 1, `--write --strict：零命中键仍在，应退出 1\n${strictWrite.stdout}\n${strictWrite.stderr}`)
+  assert.match(`${strictWrite.stdout}\n${strictWrite.stderr}`, /--strict/)
+  const afterStrict = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  assert.deepEqual(afterStrict.stageMap, before.stageMap, '--strict --write 也不得自动清理/改写已有 stageMap')
 })
 
 test('适配脚本：已有 manifest 的 --write 默认不重绑 tables，只有 --rebind 才重写', () => {
@@ -194,4 +201,72 @@ test('适配脚本：已有 manifest 的 --write 默认不重绑 tables，只有
   assert.equal(run.status, 1)
   const afterRebind = JSON.parse(readFileSync(manifestPath, 'utf8'))
   assert.equal(afterRebind.tables.find((t) => t.role === 'status').file, 'ALT.md', '显式 --rebind 才按扫描结果重写')
+})
+
+test('适配脚本 --strict：角色齐全但 stageMap 有零命中键时退出 1；普通模式仍退出 0，且只读不改清单', async () => {
+  const { scaffoldDocs } = await import('../scripts/scaffold-docs.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'adapt-strict-dead-'))
+  scaffoldDocs(root, { write: true })
+  const manifestPath = join(root, '.dsh', 'project-board', 'manifest.json')
+  const before = readFileSync(manifestPath, 'utf8')
+  assert.ok(JSON.parse(before).stageMap.A, '脚手架夹具应自带 A/B 零命中键')
+
+  const normal = spawnSync(process.execPath, [ADAPT, '--root', root], { encoding: 'utf8' })
+  assert.equal(normal.status, 0, `普通模式保持兼容：五个角色齐全退出 0\n${normal.stdout}\n${normal.stderr}`)
+
+  const strict = spawnSync(process.execPath, [ADAPT, '--root', root, '--strict'], { encoding: 'utf8' })
+  assert.equal(strict.status, 1, `--strict：零命中键必须非零退出\n${strict.stdout}\n${strict.stderr}`)
+  const output = `${strict.stdout}\n${strict.stderr}`
+  assert.match(output, /--strict/)
+  assert.match(output, /零命中键：(A、B|B、A)/, '要报出具体零命中键')
+  assert.equal(readFileSync(manifestPath, 'utf8'), before, '--strict 只读，不得改写清单')
+})
+
+test('适配脚本 --strict：角色齐全但 stageMap 有无效目标键时退出 1；普通模式仍退出 0；无效目标不落 derived.stage', async () => {
+  const { scaffoldDocs } = await import('../scripts/scaffold-docs.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'adapt-strict-invalid-'))
+  scaffoldDocs(root, { write: true })
+  const manifestPath = join(root, '.dsh', 'project-board', 'manifest.json')
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  // 四个键都有真实命中（无零命中键），但 P→STAGE-99 目标不存在。
+  manifest.stageMap = { FE: 'STAGE-3', BE: 'STAGE-3', CONN: 'STAGE-3', P: 'STAGE-99' }
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+
+  const normal = spawnSync(process.execPath, [ADAPT, '--root', root], { encoding: 'utf8' })
+  assert.equal(normal.status, 0, `普通模式保持兼容：只看角色缺口\n${normal.stdout}\n${normal.stderr}`)
+  const normalOutput = `${normal.stdout}\n${normal.stderr}`
+  assert.match(normalOutput, /无效目标键：P/)
+  assert.doesNotMatch(normalOutput, /零命中键：/, '夹具不应有零命中键')
+
+  const strict = spawnSync(process.execPath, [ADAPT, '--root', root, '--strict'], { encoding: 'utf8' })
+  assert.equal(strict.status, 1, `--strict：无效目标键必须非零退出\n${strict.stdout}\n${strict.stderr}`)
+  const strictOutput = `${strict.stdout}\n${strict.stderr}`
+  assert.match(strictOutput, /--strict/)
+  assert.match(strictOutput, /无效目标键：P/)
+  assert.doesNotMatch(strictOutput, /零命中键：/)
+
+  // 端到端：无效目标不落 board.json 的 derived.stage，有效目标照常写入。
+  const imported = spawnSync(process.execPath, [IMPORT, '--root', root], { encoding: 'utf8' })
+  assert.equal(imported.status, 0, imported.stderr)
+  const board = JSON.parse(readFileSync(join(root, '.dsh', 'project-board', 'board.json'), 'utf8'))
+  assert.equal(board.items.find((i) => i.id === 'FE-01').derived.stage, 'STAGE-3')
+  assert.equal(Object.hasOwn(board.items.find((i) => i.id === 'P-1').derived, 'stage'), false, 'P→STAGE-99 目标不存在：不得写入 derived.stage')
+})
+
+test('适配脚本 --strict：stageMap 全部有命中且目标存在时退出 0；角色有缺口时仍退出 1', async () => {
+  const { scaffoldDocs } = await import('../scripts/scaffold-docs.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'adapt-strict-clean-'))
+  scaffoldDocs(root, { write: true })
+  const manifestPath = join(root, '.dsh', 'project-board', 'manifest.json')
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  manifest.stageMap = { FE: 'STAGE-3', BE: 'STAGE-3', CONN: 'STAGE-3', P: 'STAGE-4' }
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+
+  const clean = spawnSync(process.execPath, [ADAPT, '--root', root, '--strict'], { encoding: 'utf8' })
+  assert.equal(clean.status, 0, `无零命中键、无无效目标键应退出 0\n${clean.stdout}\n${clean.stderr}`)
+
+  const gapRoot = fixture()
+  const gap = spawnSync(process.execPath, [ADAPT, '--root', gapRoot, '--strict'], { encoding: 'utf8' })
+  assert.equal(gap.status, 1, '角色缺口在 --strict 下仍退出 1')
+  assert.match(gap.stdout, /缺 3 个角色/)
 })

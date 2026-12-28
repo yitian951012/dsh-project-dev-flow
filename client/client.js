@@ -127,15 +127,20 @@ window.__ModuleLoader__.load({
     const ROLE_LABEL = { status: '状态', wbs: 'WBS', decisions: '裁决', issues: '缺口', next: '下一步' }
     const STATUS_LABEL = { done: '已完成', partial: '部分就绪', missing: '缺失', hold: '搁置', unknown: '待确认' }
     const STATUS_TAG = { done: '✅', partial: '🟡', missing: '⚠', hold: '⏸', unknown: '' }
-    // P0 保留三列以控范围：第一列是待办/进行中/待验收的合并桶，列头与图例不得再称“可开工”。
+    // DEC-042：开放队列五列——待开始 / 进行中 / 待验收 / 阻塞 / 待裁决；done 只进“已完成行动项”，不进开放列。
     // 原始队列（derived.lane）与人工覆盖（overlay.lane）的差异在卡片上逐张标明。
     const LANE_COLUMNS = [
-      { id: 'todo', label: '待办 / 进行中 / 待验收', shortLabel: '待办/进行中/待验收', note: '合并列 · 原队列见卡片' },
+      { id: 'todo', label: '待开始', shortLabel: '待开始', note: '尚未开始' },
+      { id: 'doing', label: '进行中', shortLabel: '进行中', note: '正在推进' },
+      { id: 'verify', label: '待验收', shortLabel: '待验收', note: '等待验收' },
       { id: 'blocked', label: '阻塞', shortLabel: '阻塞', note: '等条件' },
       { id: 'decision', label: '待裁决', shortLabel: '待裁决', note: '等人拍板' }
     ]
+    // 列 id 的唯一来源：计数/分桶都按它遍历，避免新增列时漏算。
+    const OPEN_LANE_IDS = LANE_COLUMNS.map((column) => column.id)
+    const CN_COUNT = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
     const RAW_LANE_LABEL = {
-      todo: '待办',
+      todo: '待开始',
       doing: '进行中',
       verify: '待验收',
       blocked: '阻塞',
@@ -159,8 +164,11 @@ window.__ModuleLoader__.load({
       { id: 'STAGE-7', no: '07', title: '打包部署与交付' },
       { id: 'STAGE-8', no: '08', title: '运维监控与知识沉淀' }
     ]
+    // DEC-042：移列按钮覆盖五个开放列；done 仍只作为人工“标记完成”入口，节点卡不渲染成卡片、不可移列。
     const CARD_MOVE_TARGETS = [
-      { id: 'todo', label: '待办' },
+      { id: 'todo', label: '待开始' },
+      { id: 'doing', label: '进行中' },
+      { id: 'verify', label: '待验收' },
       { id: 'blocked', label: '阻塞' },
       { id: 'decision', label: '待裁决' },
       { id: 'done', label: '标记完成' }
@@ -189,19 +197,25 @@ window.__ModuleLoader__.load({
       err: 'var(--dsw-alias-state-error-primary)',
       blocked: 'var(--dsw-alias-state-error-primary)',
       decision: 'var(--dsw-alias-brand-primary)',
+      doing: 'var(--dsw-alias-brand-primary)',
+      verify: 'var(--dsw-alias-state-success-primary)',
       brand: 'var(--dsw-alias-brand-primary)',
       todo: 'var(--dsw-alias-label-secondary)',
       mute: 'var(--dsw-alias-label-secondary)'
     }
 
-    /** 行 = 流程节点（优先由节点卡派生，缺卡时回退固定模板）；列 = 三态；卡只进这三个列，done 只计入行内张数。 */
+    /** 行 = 流程节点（优先由节点卡派生，缺卡时回退固定模板）；列 = 开放队列五态；done 不进开放列，只计入已完成行动项。 */
     function laneOf(item) {
       const raw = text(obj(item.overlay).lane) || text(obj(item.derived).lane) || text(item.lane) || 'todo'
       const lane = raw.trim().toLowerCase()
-      if (lane === 'blocked' || lane === 'hold' || raw === '阻塞' || raw === '搁置') return 'blocked'
-      if (lane === 'decision' || raw === '待裁决' || raw === '裁决') return 'decision'
-      if (lane === 'done' || raw === '已完成' || raw === '完成') return 'done'
-      // P0 仍为三列合并桶：todo/doing/verify 都归入第一列（列头已如实写明），原始队列在卡片上单独显示。
+      if (lane === 'blocked' || lane === 'hold' || lane === '阻塞' || lane === '搁置') return 'blocked'
+      if (lane === 'decision' || lane === '待裁决' || lane === '裁决') return 'decision'
+      if (lane === 'done' || lane === '已完成' || lane === '完成') return 'done'
+      // DEC-042：doing/verify 各自成列，按原始 lane 返回，不再折进 todo。
+      if (lane === 'doing' || lane === '进行中') return 'doing'
+      if (lane === 'verify' || lane === '待验收') return 'verify'
+      if (lane === 'todo' || lane === '待办' || lane === '待开始') return 'todo'
+      // 只有未知/空队列才回退到待开始；hold 仍归阻塞（等条件）。
       return 'todo'
     }
 
@@ -372,7 +386,11 @@ window.__ModuleLoader__.load({
       const filter = obj(opts)
       const query = text(filter.query)
       const adjustedOnly = filter.adjustedOnly === true
-      const bucket = () => ({ todo: [], blocked: [], decision: [], total: 0 })
+      const bucket = () => {
+        const out = { total: 0 }
+        for (const laneId of OPEN_LANE_IDS) out[laneId] = []
+        return out
+      }
       // 节点卡只贡献行与行头状态，不作为卡片计入任何列（原行为不变）。
       const nodeEntries = new Map()
       for (const raw of arr(items)) {
@@ -421,12 +439,12 @@ window.__ModuleLoader__.load({
           doneItems.push(item)
         } else {
           if (!inMatrix) unmappedItems.push(item)
-          if (lane === 'blocked') target.blocked.push(item)
-          else if (lane === 'decision') target.decision.push(item)
-          else if (lane === 'todo') target.todo.push(item)
+          const list = target[lane]
+          if (Array.isArray(list)) list.push(item)
+          else target.todo.push(item)
         }
       }
-      const unassignedOpen = unassigned.todo.length + unassigned.blocked.length + unassigned.decision.length
+      const unassignedOpen = OPEN_LANE_IDS.reduce((count, laneId) => count + arr(unassigned[laneId]).length, 0)
       let nodeDoneCount = 0
       for (const node of nodes.values()) {
         if (statusKeyOf(node) === 'done') nodeDoneCount += 1
@@ -505,7 +523,8 @@ window.__ModuleLoader__.load({
       'padding:0 4px;color:var(--dsw-alias-state-error-primary)}',
       '.pbp-mpath{font:10px/1.3 ui-monospace,Consolas,monospace;color:var(--dsw-alias-label-secondary);',
       'overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.pbp-mmetrics{font-size:10px;color:var(--dsw-alias-label-secondary);white-space:nowrap;flex:none}',
+      '.pbp-mmetrics{font-size:10px;color:var(--dsw-alias-label-secondary);white-space:normal;text-align:right;',
+      'line-height:1.35;flex:none;max-width:150px}',
       '.pbp-mempty{padding:10px 12px;font-size:11px;color:var(--dsw-alias-label-secondary)}',
       '.pbp-newitem{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 12px;',
       'border:0;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);',
@@ -514,13 +533,13 @@ window.__ModuleLoader__.load({
       '.pbp-vstack{display:flex;flex-direction:column;gap:8px;min-width:0}',
       '.pbp-matrix{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;overflow:hidden;',
       'background:var(--dsw-alias-bg-layer-1)}',
-      '.pbp-mrowhead{display:grid;grid-template-columns:210px repeat(3,minmax(0,1fr));',
+      '.pbp-mrowhead{display:grid;grid-template-columns:210px repeat(5,minmax(0,1fr));',
       'border-bottom:1px solid var(--dsw-alias-border-l1)}',
       '.pbp-ch{display:flex;align-items:center;gap:6px;padding:8px 12px;font-size:11.5px;',
       'color:var(--dsw-alias-label-secondary);border-left:1px solid var(--dsw-alias-border-l1);min-width:0}',
       '.pbp-ch[data-first=true]{border-left:0}',
       '.pbp-chnote{font-size:10px;color:var(--dsw-alias-label-secondary)}',
-      '.pbp-row{display:grid;grid-template-columns:210px repeat(3,minmax(0,1fr));',
+      '.pbp-row{display:grid;grid-template-columns:210px repeat(5,minmax(0,1fr));',
       'border-top:1px solid var(--dsw-alias-border-l1);min-height:74px}',
       '.pbp-row[data-gate=true]{background:var(--dsw-alias-bg-layer-2)}',
       '.pbp-row[data-unassigned=true]{border-top:1px dashed var(--dsw-alias-border-l2)}',
@@ -808,7 +827,7 @@ window.__ModuleLoader__.load({
       const statusLabel = node
         ? (Object.hasOwn(STATUS_LABEL, statusKey) ? STATUS_LABEL[statusKey] : STATUS_LABEL.unknown)
         : '节点未建'
-      const openCount = arr(bucket.todo).length + arr(bucket.blocked).length + arr(bucket.decision).length
+      const openCount = OPEN_LANE_IDS.reduce((count, laneId) => count + arr(bucket[laneId]).length, 0)
       const meta = row.unassigned
         ? `缺 stage 证据 · 未归类 ${openCount} 张未完成卡`
         : `${statusLabel} · ${num(bucket.total)} 张卡`
@@ -899,9 +918,8 @@ window.__ModuleLoader__.load({
       const stages = num(input.stageCount, 8)
       const gates = num(input.gateCount, 2)
       return h('div', { className: 'pbp-foot' },
-        h('span', { className: 'pbp-lg' }, h(Dot, { tone: 'todo' }), '待办 / 进行中 / 待验收（合并列，原始队列见卡片）'),
-        h('span', { className: 'pbp-lg' }, h(Dot, { tone: 'blocked' }), '阻塞（等条件）'),
-        h('span', { className: 'pbp-lg' }, h(Dot, { tone: 'decision' }), '待裁决（等人拍板）'),
+        LANE_COLUMNS.map((column) => h('span', { className: 'pbp-lg', key: column.id },
+          h(Dot, { tone: column.id }), `${column.label}（${column.note}）`)),
         // 节点完成（阶段/门禁）与行动项完成分开计数，口径不混。
         h('span', { className: 'pbp-donecounts' },
           `节点已完成 ${num(input.nodeDoneCount)}/${num(input.nodeCount)} · 行动项已完成 ${num(input.actionDoneCount)}`),
@@ -1021,7 +1039,7 @@ window.__ModuleLoader__.load({
       const lanes = obj(obj(project.counts).lanes)
       const name = text(project.name) || text(project.id) || '未命名项目'
       const metrics = available
-        ? `待办 ${num(lanes.todo)} · 阻塞 ${num(lanes.blocked)} · 裁决 ${num(lanes.decision)}`
+        ? `待开始 ${num(lanes.todo)} · 进行中 ${num(lanes.doing)} · 待验收 ${num(lanes.verify)} · 阻塞 ${num(lanes.blocked)} · 裁决 ${num(lanes.decision)}`
         : '—'
       const badge = available
         ? ''
@@ -1891,7 +1909,7 @@ window.__ModuleLoader__.load({
         subParts.push(`rev ${num(board.rev)}`)
         subParts.push(`${items.length} 条记录`)
         subParts.push(`阶段 ${num(matrix.stageCount)} / 门禁 ${num(matrix.gateCount)}`)
-        subParts.push('每行三列：待办/进行中/待验收 合并 · 阻塞 · 待裁决')
+        subParts.push(`每行${CN_COUNT[LANE_COLUMNS.length] || LANE_COLUMNS.length}列：${LANE_COLUMNS.map((column) => column.label).join(' · ')}`)
       }
       if (!current) subParts.push(phase === 'loading' ? '正在读取项目注册表…' : '还没有选中项目')
       const subText = subParts.filter(Boolean).join(' · ')

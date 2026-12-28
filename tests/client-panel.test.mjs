@@ -1329,22 +1329,28 @@ test('DEC-039 未归类行：每列计数与卡片可见、卡片全树唯一、
   assert.equal(rows.at(-1).unassigned, true, '未归类行位于所有节点行之后')
   const unRow = unassignedRows[0]
   assert.equal(unRow.title, '未归类 / 待归属')
-  // 三列 = todo/doing/verify 合并桶 / blocked+hold 桶 / decision 桶；未完成未归类项共 5 张。
+  // DEC-042 五列 = todo / doing / verify / blocked(+hold) / decision；未完成未归类项共 5 张。
   assert.deepEqual(
     elementsByClass(unRow.row, 'pbp-ccount').map((el) => texts(el).join('')),
-    ['待办/进行中/待验收 2', '阻塞 2', '待裁决 1'],
-    '未归类行必须显示每列计数（doing 计入第一列、hold 计入阻塞、裁决单列）'
+    ['待开始 1', '进行中 1', '待验收 0', '阻塞 2', '待裁决 1'],
+    '未归类行必须显示五列计数（doing 单列、verify 单列、hold 计入阻塞、裁决单列）'
   )
   assert.match(unRow.meta, /缺 stage 证据 · 未归类 5 张未完成卡$/)
 
   const cardIds = (root) => elementsByClass(root, 'pbp-card').map((el) => el.props['data-card-id'])
+  const cellIds = (row) => elementsByClass(row, 'pbp-cell').map((cell) => cardIds(cell))
   assert.deepEqual(cardIds(unRow.row).sort(), ['T-01', 'T-02', 'T-04', 'T-05', 'T-06'],
     '未归类行内可见 5 张未完成未归类卡，已完成 T-08 不在其中')
+  assert.deepEqual(cellIds(unRow.row),
+    [['T-01'], ['T-02'], [], ['T-04', 'T-05'], ['T-06']],
+    '未归类行五列各自落位：todo/doing/verify/blocked(+hold)/decision')
   const row03 = nodeRows.find((row) => row.no === '03')
   const row01 = nodeRows.find((row) => row.no === '01')
   assert.ok(row03 && row01)
-  assert.deepEqual(cardIds(row03.row), ['T-03'], 'verify 已归类卡落在 STAGE-3 行的合并首列，不进未归类行')
-  assert.deepEqual(cardIds(row01.row), ['T-07'], 'doing 已归类卡留在 STAGE-1 行')
+  assert.deepEqual(cellIds(row03.row), [[], [], ['T-03'], [], []],
+    'verify 已归类卡落在 STAGE-3 行的待验收列（第 3 格），不进未归类行')
+  assert.deepEqual(cellIds(row01.row), [[], ['T-07'], [], [], []],
+    'doing 已归类卡留在 STAGE-1 行的进行中列（第 2 格）')
   assert.equal(row03.meta, '部分就绪 · 1 张卡')
   assert.equal(row01.meta, '已完成 · 1 张卡', '节点状态与节点下挂的行动项卡片数分开')
   assert.equal(elementsByClass(unRow.row, 'pbp-card').every((el) => texts(el).join(' ').includes('证据：')), true,
@@ -1532,9 +1538,9 @@ test('DEC-039 未归类行写通道：调整/备注/拖拽/撤销只走原有 mo
   try {
     await flush()
     await flush()
-    // 0) 初始：诊断来自 /board 顶层；两张未归类卡分别在待办/阻塞列；节点卡不是卡片
+    // 0) 初始：诊断来自 /board 顶层；两张未归类卡分别在待开始/阻塞列；节点卡不是卡片
     assert.match(texts(elementsByClass(app.getTree(), 'pbp-diag')[0]).join(' '), /已归类 0\/2 · 未归类 2/)
-    assert.deepEqual(counts(), ['待办/进行中/待验收 1', '阻塞 1', '待裁决 0'])
+    assert.deepEqual(counts(), ['待开始 1', '进行中 0', '待验收 0', '阻塞 1', '待裁决 0'])
     assert.ok(cardById('ORPHAN-A') && cardById('ORPHAN-B'))
     assert.equal(cardById('STAGE-1'), undefined, '节点卡只做行头，不能调整或拖拽移列')
     assert.equal(requests.some((r) => r.method !== 'GET'), false, '初始加载不得产生任何写请求')
@@ -1556,8 +1562,8 @@ test('DEC-039 未归类行写通道：调整/备注/拖拽/撤销只走原有 mo
     assert.equal(moveReq.body.ifRev, 1, '首次调整必须带当前 rev 做 CAS')
     assert.equal(typeof moveReq.body.opId, 'string')
     assert.equal(requests.some((r) => r.url.includes('/project-board/import')), false, '调整不得触发导入/derived 重写')
-    assert.deepEqual(counts(), ['待办/进行中/待验收 0', '阻塞 2', '待裁决 0'], '移列后未归类行计数立即变化')
-    assert.match(texts(cardById('ORPHAN-A')).join(' '), /人工：阻塞（文档：待办）/, '人工覆盖必须写清“人工：X（文档：Y）”')
+    assert.deepEqual(counts(), ['待开始 0', '进行中 0', '待验收 0', '阻塞 2', '待裁决 0'], '移列后未归类行计数立即变化')
+    assert.match(texts(cardById('ORPHAN-A')).join(' '), /人工：阻塞（文档：待开始）/, '人工覆盖必须写清“人工：X（文档：Y）”')
     assert.equal(elementsByClass(app.getTree(), 'pbp-card').filter((el) => el.props['data-card-id'] === 'ORPHAN-A').length, 1,
       '移列后卡片仍只出现一次')
     assert.match(texts(app.getTree()).join(' '), /已将 ORPHAN-A 移至「阻塞」/)
@@ -1585,8 +1591,8 @@ test('DEC-039 未归类行写通道：调整/备注/拖拽/撤销只走原有 mo
     assert.equal(dragReq.body.id, 'ORPHAN-B')
     assert.equal(dragReq.body.lane, 'todo')
     assert.equal(dragReq.body.ifRev, 3)
-    assert.deepEqual(counts(), ['待办/进行中/待验收 1', '阻塞 1', '待裁决 0'])
-    assert.match(texts(cardById('ORPHAN-B')).join(' '), /人工：待办（文档：阻塞）/)
+    assert.deepEqual(counts(), ['待开始 1', '进行中 0', '待验收 0', '阻塞 1', '待裁决 0'])
+    assert.match(texts(cardById('ORPHAN-B')).join(' '), /人工：待开始（文档：阻塞）/)
 
     // 4) 撤销：POST /project-board/undo（targetRev + ifRev），恢复计数
     const undoBtn = findByText(elementsByClass(app.getTree(), 'pbp-undo')[0], '撤销')
@@ -1597,7 +1603,7 @@ test('DEC-039 未归类行写通道：调整/备注/拖拽/撤销只走原有 mo
     assert.ok(undoReq)
     assert.equal(undoReq.body.targetRev, 4)
     assert.equal(undoReq.body.ifRev, 4)
-    assert.deepEqual(counts(), ['待办/进行中/待验收 0', '阻塞 2', '待裁决 0'], '撤销后未归类行计数恢复')
+    assert.deepEqual(counts(), ['待开始 0', '进行中 0', '待验收 0', '阻塞 2', '待裁决 0'], '撤销后未归类行计数恢复')
     assert.match(texts(app.getTree()).join(' '), /已撤销刚才的看板调整/)
 
     // 所有写请求只落在原有 move/patch/undo 通道，且都带 ifRev/opId；没有直接写 board/derived 的入口
@@ -1643,16 +1649,25 @@ test('DEC-039 语义纠偏：列头/图例不再称 doing/verify“可开工”�
   assert.equal(out.includes('待办（含进行中）'), false, '旧的合并口径文案必须更新')
 
   const headers = elementsByClass(tree, 'pbp-ch').map((el) => texts(el).join(' '))
-  assert.equal(headers.length, 4, '流程节点列 + 3 个工作列')
+  assert.equal(headers.length, 6, '流程节点列 + 5 个工作列')
   assert.match(headers[0], /流程节点/)
-  assert.match(headers[1], /待办 \/ 进行中 \/ 待验收/, '第一列列头必须写明包含进行中/待验收')
-  assert.match(headers[1], /合并列 · 原队列见卡片/)
-  assert.match(headers[2], /阻塞/)
-  assert.match(headers[3], /待裁决/)
+  assert.match(headers[1], /待开始/, '第 1 个工作列是待开始')
+  assert.match(headers[2], /进行中/, '第 2 个工作列是进行中（doing 单列）')
+  assert.match(headers[3], /待验收/, '第 3 个工作列是待验收（verify 单列）')
+  assert.match(headers[4], /阻塞/)
+  assert.match(headers[5], /待裁决/)
+  assert.equal(headers.some((text) => text.includes('合并列') || text.includes('待办 / 进行中 / 待验收')), false,
+    '旧的合并三列列头必须消失')
   assert.equal(headers.slice(1).some((text) => text.includes('可开工')), false)
 
   const legend = elementsByClass(tree, 'pbp-lg').map((el) => texts(el).join(''))
-  assert.match(legend[0], /待办 \/ 进行中 \/ 待验收（合并列，原始队列见卡片）/)
+  assert.equal(legend.length, 5, '图例必须覆盖五个开放列')
+  assert.match(legend[0], /待开始（尚未开始）/)
+  assert.match(legend[1], /进行中（正在推进）/)
+  assert.match(legend[2], /待验收（等待验收）/)
+  assert.match(legend[3], /阻塞（等条件）/)
+  assert.match(legend[4], /待裁决（等人拍板）/)
+  assert.equal(legend.some((text) => text.includes('合并列')), false, '图例不得再出现合并列口径')
   assert.equal(legend.some((text) => text.includes('可开工')), false)
 
   // 节点完成（STAGE-1/GATE-1/STAGE-2 = 3/8）与行动项完成（T-03 = 1）分开计数
@@ -1676,17 +1691,20 @@ test('DEC-039 语义纠偏：列头/图例不再称 doing/verify“可开工”�
   assert.match(manualText, /已调整/)
   assert.match(manualText, /备注：人工备注/)
 
-  // 落位不变：verify 卡在 STAGE-3 行第一列；人工阻塞的未归类卡在未归类行阻塞列
+  // 落位：verify 卡在 STAGE-3 行的待验收列（第 3 格）；人工阻塞的未归类卡在未归类行阻塞列（第 4 格）
   const rows = elementsByClass(tree, 'pbp-row')
   const row03 = rows.find((el) => texts(elementsByClass(el, 'pbp-no')[0]).join('') === '03')
   assert.ok(row03)
-  assert.ok(elementsByClass(elementsByClass(row03, 'pbp-cell')[0], 'pbp-card')
-    .some((el) => el.props['data-card-id'] === 'T-01'))
+  const row03Cells = elementsByClass(row03, 'pbp-cell')
+  assert.equal(row03Cells.length, 5, '每个节点行必须渲染 5 个开放列单元格')
+  assert.ok(elementsByClass(row03Cells[2], 'pbp-card')
+    .some((el) => el.props['data-card-id'] === 'T-01'), 'verify 卡必须落在第 3 格待验收列')
   const unRow = rows.find((el) => el.props['data-unassigned'] === 'true')
   assert.ok(unRow, '存在未归类非完成项时未归类行必须可见')
   const cells = elementsByClass(unRow, 'pbp-cell')
-  assert.ok(elementsByClass(cells[1], 'pbp-card').some((el) => el.props['data-card-id'] === 'T-02'))
-  assert.match(texts(cells[1]).join(' '), /人工：阻塞（文档：进行中）/)
+  assert.equal(cells.length, 5, '未归类行也必须渲染 5 个开放列单元格')
+  assert.ok(elementsByClass(cells[3], 'pbp-card').some((el) => el.props['data-card-id'] === 'T-02'))
+  assert.match(texts(cells[3]).join(' '), /人工：阻塞（文档：进行中）/)
 
   // 展开已完成行动项：抽屉标题与图例/芯片口径一致
   const doneTree = mount(loadClient(READY_STATE({ board, showDone: true })), {})({})
@@ -1731,6 +1749,238 @@ test('DEC-039 诊断：大量跳过表去重并截断展示，不铺满首屏', 
     const text = texts(elementsByClass(app.getTree(), 'pbp-diag')[0]).join(' ')
     assert.match(text, /跳过表 13 张：00_文档\.md；01_文档\.md；02_文档\.md；03_文档\.md；04_文档\.md；等 12 个文件/)
     assert.equal(text.includes('11_文档.md'), false, '只展示前 5 个文件，不把几十份文档铺满首屏')
+  } finally {
+    app.dispose()
+  }
+})
+
+/* -------------------------------------------------------------------------- *
+ * DEC-042：开放队列五列——todo(待开始) / doing(进行中) / verify(待验收) /
+ * blocked(阻塞) / decision(待裁决)；done 不进开放列。
+ * -------------------------------------------------------------------------- */
+
+test('DEC-042 五列矩阵：列头/图例/单元格/计数/空态/未归类行均按五列工作，done 不进开放列', () => {
+  const board = {
+    rev: 7,
+    items: [
+      ...SCAFFOLD_NODES.map(nodeItem),
+      cardItem('L-TODO', '待开始卡', 'STAGE-1', 'todo'),
+      cardItem('L-DOING', '进行中卡', 'STAGE-1', 'doing'),
+      cardItem('L-VERIFY', '待验收卡', 'STAGE-1', 'verify'),
+      cardItem('L-BLOCKED', '阻塞卡', 'STAGE-1', 'blocked'),
+      cardItem('L-DECISION', '待裁决卡', 'STAGE-1', 'decision'),
+      cardItem('U-TODO', '未归类待开始卡', '', 'todo'),
+      cardItem('U-DOING', '未归类进行中卡', '', 'doing'),
+      cardItem('U-VERIFY', '未归类待验收卡', '', 'verify'),
+      cardItem('U-HOLD', '未归类搁置卡', '', 'hold'),
+      cardItem('U-DONE', '未归类已完成卡', '', 'done')
+    ],
+    groups: []
+  }
+  const tree = mount(loadClient(READY_STATE({
+    projects: [{ id: 'a', name: '甲项目', root: 'E:/a', available: true, counts: { lanes: { todo: 2, doing: 1, verify: 1, blocked: 1, decision: 1 } } }],
+    board
+  })), {})({})
+
+  // 头部口径与项目菜单计数都按五列
+  assert.match(textOfClass(tree, 'pbp-sub'), /每行五列：待开始 · 进行中 · 待验收 · 阻塞 · 待裁决/)
+  assert.match(texts(elementsByClass(tree, 'pbp-mmetrics')[0]).join(''), /待开始 2 · 进行中 1 · 待验收 1 · 阻塞 1 · 裁决 1/)
+
+  // 列头：流程节点 + 5 个工作列
+  const headers = elementsByClass(tree, 'pbp-ch').map((el) => texts(el).join(' '))
+  assert.equal(headers.length, 6, '流程节点列 + 5 个工作列')
+  assert.deepEqual(headers.slice(1).map((header) => header.split(' ')[0]),
+    ['待开始', '进行中', '待验收', '阻塞', '待裁决'])
+
+  // 布局：列头与行都是 210px + 5 个等分列
+  const css = collect(tree, (el) => el.type === 'style').map((el) => texts(el).join('')).join('')
+  assert.equal((css.match(/grid-template-columns:210px repeat\(5,minmax\(0,1fr\)\)/g) || []).length, 2,
+    '列头与矩阵行都必须按 5 个工作列布局')
+
+  // 每行 5 个单元格（含未归类行）
+  const rows = rowInfos(tree)
+  assert.equal(rows.length, 9, '8 个节点行 + 1 行未归类')
+  for (const row of rows) {
+    assert.equal(elementsByClass(row.row, 'pbp-cell').length, 5, `${row.no} 行必须恰好 5 个开放列单元格`)
+  }
+  const cellIds = (row) => elementsByClass(row.row, 'pbp-cell').map((cell) =>
+    elementsByClass(cell, 'pbp-card').map((el) => el.props['data-card-id']))
+  const row01 = rows.find((row) => row.no === '01')
+  assert.deepEqual(cellIds(row01),
+    [['L-TODO'], ['L-DOING'], ['L-VERIFY'], ['L-BLOCKED'], ['L-DECISION']],
+    '五种队列的卡各自落在对应列，不再合并')
+  assert.equal(row01.meta, '已完成 · 5 张卡')
+
+  // 空态：没有任何卡的行五列都显示“无事项”
+  const row02 = rows.find((row) => row.no === '02')
+  assert.equal(elementsByClass(row02.row, 'pbp-none').length, 5, '空行五列都要显示空态')
+  assert.equal(elementsByClass(row02.row, 'pbp-none').every((el) => texts(el).join('') === '无事项'), true)
+
+  // 未归类行：五列计数 + 落位 + 已完成项不混入
+  const unRow = rows.at(-1)
+  assert.equal(unRow.unassigned, true)
+  assert.equal(unRow.title, '未归类 / 待归属')
+  assert.deepEqual(elementsByClass(unRow.row, 'pbp-ccount').map((el) => texts(el).join('')),
+    ['待开始 1', '进行中 1', '待验收 1', '阻塞 1', '待裁决 0'],
+    '未归类行五列计数：hold 仍计入阻塞，done 不计数')
+  assert.match(unRow.meta, /缺 stage 证据 · 未归类 4 张未完成卡$/)
+  assert.deepEqual(cellIds(unRow), [['U-TODO'], ['U-DOING'], ['U-VERIFY'], ['U-HOLD'], []],
+    '未归类卡按五列落位；裁决列为空')
+  assert.equal(texts(elementsByClass(unRow.row, 'pbp-cell')[4]).join(''), '待裁决 0无事项',
+    '空列仍显示计数 0 与空态')
+  const allIds = elementsByClass(tree, 'pbp-card').map((el) => el.props['data-card-id'])
+  assert.equal(allIds.includes('U-DONE'), false, 'done 不进开放列也不进未归类行')
+  for (const id of ['L-TODO', 'L-DOING', 'L-VERIFY', 'L-BLOCKED', 'L-DECISION', 'U-TODO', 'U-DOING', 'U-VERIFY', 'U-HOLD']) {
+    assert.equal(allIds.filter((value) => value === id).length, 1, `${id} 必须在全树恰好出现一次`)
+  }
+  assert.equal(elementsByClass(tree, 'pbp-card').some((el) => /^STAGE-|^GATE-/.test(el.props['data-card-id'])), false,
+    '节点卡只做行头，不渲染成卡片')
+
+  // 图例五列且无合并口径
+  const legend = elementsByClass(tree, 'pbp-lg').map((el) => texts(el).join(''))
+  assert.deepEqual(legend,
+    ['待开始（尚未开始）', '进行中（正在推进）', '待验收（等待验收）', '阻塞（等条件）', '待裁决（等人拍板）'])
+  assert.equal(texts(tree).join(' ').includes('合并列'), false)
+})
+
+test('DEC-042 doing/verify 移列：调整按钮覆盖五列，点击与拖拽走原有 move（overlay+CAS），撤销恢复', async () => {
+  const requests = []
+  let rev = 1
+  let lastBefore = null
+  let serverBoard = {
+    schemaVersion: 1,
+    rev,
+    items: [
+      { id: 'STAGE-1', kind: 'stage', title: '需求', anchor: { doc: 'docs/01.md', line: 10 }, derived: { status: 'partial', lane: 'todo' } },
+      { id: 'C-1', kind: 'wbs', title: '可移列卡', anchor: { doc: 'docs/31.md', line: 5 }, derived: { status: 'missing', lane: 'todo', stage: 'STAGE-1' } },
+      { id: 'C-2', kind: 'wbs', title: '待验收卡', anchor: { doc: 'docs/31.md', line: 6 }, derived: { status: 'partial', lane: 'verify', stage: 'STAGE-1' } }
+    ],
+    groups: []
+  }
+  const commit = (items) => {
+    lastBefore = serverBoard
+    rev += 1
+    serverBoard = { ...serverBoard, rev, items }
+    return { status: 200, body: { ok: true, rev, board: serverBoard } }
+  }
+  const app = createInteractivePanel(async (url, init) => {
+    const body = init.body ? JSON.parse(init.body) : null
+    requests.push({ url: String(url), method: init.method || 'GET', body })
+    if (url.includes('/project-board/projects')) {
+      return { status: 200, body: { ok: true, projects: [{ id: 'p1', name: '五列项目', root: 'E:/p1', available: true }] } }
+    }
+    if (url.includes('/project-board/board')) {
+      return { status: 200, body: { ok: true, board: serverBoard } }
+    }
+    if (url.includes('/project-board/move')) {
+      return commit(serverBoard.items.map((it) => (
+        it.id === body.id ? { ...it, overlay: { ...(it.overlay || {}), lane: body.lane } } : it
+      )))
+    }
+    if (url.includes('/project-board/undo')) {
+      rev += 1
+      serverBoard = { ...(lastBefore || serverBoard), rev }
+      return { status: 200, body: { ok: true, rev, board: serverBoard } }
+    }
+    return { status: 404, body: { ok: false } }
+  })
+
+  const row01 = () => elementsByClass(app.getTree(), 'pbp-row')
+    .find((el) => texts(elementsByClass(el, 'pbp-no')[0]).join('') === '01')
+  const cells = () => elementsByClass(row01(), 'pbp-cell')
+  const cellIds = (index) => elementsByClass(cells()[index], 'pbp-card').map((el) => el.props['data-card-id'])
+  const cardById = (id) => elementsByClass(app.getTree(), 'pbp-card').find((el) => el.props['data-card-id'] === id)
+  const openMoves = (id) => {
+    elementsByClass(cardById(id), 'pbp-cbtn')[0].props.onClick()
+    return collect(cardById(id), (el) => el.props && typeof el.props['data-move-to'] === 'string')
+  }
+
+  try {
+    await flush()
+    await flush()
+    // 0) 初始：C-1 在待开始列（第 1 格），C-2 在待验收列（第 3 格）
+    assert.equal(cells().length, 5)
+    assert.deepEqual(cellIds(0), ['C-1'])
+    assert.deepEqual(cellIds(2), ['C-2'])
+    assert.equal(cardById('STAGE-1'), undefined, '节点卡只做行头，不可调整/拖拽移列')
+
+    // 1) 调整按钮：六个目标齐全（五列 + 人工标记完成），当前列禁用
+    let buttons = openMoves('C-1')
+    assert.deepEqual(buttons.map((el) => el.props['data-move-to']),
+      ['todo', 'doing', 'verify', 'blocked', 'decision', 'done'])
+    assert.deepEqual(buttons.map((el) => texts(el).join('')),
+      ['待开始', '进行中', '待验收', '阻塞', '待裁决', '标记完成'])
+    assert.equal(buttons.find((el) => el.props['data-move-to'] === 'todo').props.disabled, true, '当前所在列必须禁用')
+    assert.equal(buttons.find((el) => el.props['data-move-to'] === 'doing').props.disabled, false, '进行中必须可移')
+
+    // 2) 点击「进行中」→ POST /project-board/move（overlay + ifRev + opId），卡片进入第 2 格
+    buttons.find((el) => el.props['data-move-to'] === 'doing').props.onClick()
+    await flush()
+    let moveReq = requests.filter((r) => r.url.includes('/project-board/move')).at(-1)
+    assert.ok(moveReq)
+    assert.equal(moveReq.method, 'POST')
+    assert.equal(moveReq.body.id, 'C-1')
+    assert.equal(moveReq.body.kind, 'wbs')
+    assert.equal(moveReq.body.anchorDoc, 'docs/31.md')
+    assert.equal(moveReq.body.anchorLine, 5)
+    assert.equal(moveReq.body.lane, 'doing')
+    assert.equal(moveReq.body.ifRev, 1, '移列必须带当前 rev 做 CAS')
+    assert.equal(typeof moveReq.body.opId, 'string')
+    assert.deepEqual(cellIds(0), [])
+    assert.deepEqual(cellIds(1), ['C-1'], 'doing 必须单独落在进行中列')
+    assert.match(texts(cardById('C-1')).join(' '), /人工：进行中（文档：待开始）/, '人工覆盖写清“人工：X（文档：Y）”')
+    assert.match(texts(cardById('C-1')).join(' '), /已调整/)
+    assert.match(texts(app.getTree()).join(' '), /已将 C-1 移至「进行中」/)
+
+    // 3) 再点「待验收」→ POST move lane=verify；当前列（进行中）禁用、待验收可选
+    buttons = openMoves('C-1')
+    assert.equal(buttons.find((el) => el.props['data-move-to'] === 'doing').props.disabled, true, '已在进行中的卡不能再次移到进行中')
+    assert.equal(buttons.find((el) => el.props['data-move-to'] === 'verify').props.disabled, false, '待验收必须可移')
+    buttons.find((el) => el.props['data-move-to'] === 'verify').props.onClick()
+    await flush()
+    moveReq = requests.filter((r) => r.url.includes('/project-board/move')).at(-1)
+    assert.equal(moveReq.body.lane, 'verify')
+    assert.equal(moveReq.body.ifRev, 2)
+    assert.deepEqual(cellIds(1), [])
+    assert.deepEqual(cellIds(2), ['C-1', 'C-2'], 'verify 列同时容纳人工移入的卡与派生 verify 卡')
+    assert.match(texts(cardById('C-1')).join(' '), /人工：待验收（文档：待开始）/)
+    assert.match(texts(app.getTree()).join(' '), /已将 C-1 移至「待验收」/)
+
+    // 4) 拖拽：C-2 从待验收列（第 3 格）拖到进行中列（第 2 格）→ POST move lane=doing
+    cardById('C-2').props.onDragStart({ dataTransfer: { setData() {} } })
+    cells()[1].props.onDrop({ preventDefault() {} })
+    await flush()
+    moveReq = requests.filter((r) => r.url.includes('/project-board/move')).at(-1)
+    assert.equal(moveReq.body.id, 'C-2')
+    assert.equal(moveReq.body.lane, 'doing')
+    assert.equal(moveReq.body.ifRev, 3)
+    assert.deepEqual(cellIds(1), ['C-2'])
+    assert.deepEqual(cellIds(2), ['C-1'])
+    assert.match(texts(cardById('C-2')).join(' '), /人工：进行中（文档：待验收）/)
+    assert.match(texts(app.getTree()).join(' '), /已将 C-2 移至「进行中」/)
+
+    // 5) 撤销：POST /project-board/undo（targetRev + ifRev），恢复 C-2 到待验收列
+    const undoBtn = findByText(elementsByClass(app.getTree(), 'pbp-undo')[0], '撤销')
+    assert.ok(undoBtn)
+    undoBtn.props.onClick()
+    await flush()
+    const undoReq = requests.filter((r) => r.url.includes('/project-board/undo')).at(-1)
+    assert.ok(undoReq)
+    assert.equal(undoReq.body.targetRev, 4)
+    assert.equal(undoReq.body.ifRev, 4)
+    assert.deepEqual(cellIds(1), [])
+    assert.deepEqual(cellIds(2), ['C-1', 'C-2'], '撤销后 C-2 回到待验收列')
+    assert.match(texts(app.getTree()).join(' '), /已撤销刚才的看板调整/)
+
+    // 6) 写通道边界：只有 move/undo，均带 ifRev/opId；未触发 import
+    assert.equal(requests.some((r) => r.url.includes('/project-board/import')), false)
+    const writes = requests.filter((r) => r.method !== 'GET')
+    assert.equal(writes.length, 4)
+    for (const write of writes) {
+      assert.equal(write.url.includes('/project-board/move') || write.url.includes('/project-board/undo'), true)
+      assert.equal(Number.isFinite(write.body.ifRev), true, '每个写请求都必须带 ifRev')
+      assert.equal(typeof write.body.opId, 'string', '每个写请求都必须带幂等 opId')
+    }
   } finally {
     app.dispose()
   }

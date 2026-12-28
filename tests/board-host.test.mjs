@@ -54,7 +54,7 @@ test('summarizeBoard：分列计数、排除阶段/门禁、摘要上限 40 条'
   const board = { schemaVersion: 1, rev: 7, items, groups: [{ id: 'FE', total: 1, done: 0 }], source: { sha: 'abc123' } }
   const s = summarizeBoard(board)
   assert.equal(s.counts.total, 6)
-  assert.deepEqual(s.counts.lanes, { done: 3, todo: 2, decision: 1 })
+  assert.deepEqual(s.counts.lanes, { done: 1, todo: 2, decision: 1 }, '菜单 lanes 与矩阵同口径：排除阶段/门禁节点')
   assert.equal(s.open.length, 3, '阶段与门禁不进未完成摘要')
   assert.deepEqual(s.open.map((x) => x.id), ['A-1', 'A-2', 'B-1'])
   assert.equal(s.groups[0].id, 'FE')
