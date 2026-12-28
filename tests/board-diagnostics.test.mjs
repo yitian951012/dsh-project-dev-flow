@@ -34,7 +34,7 @@ const WBS = `# WBS
 const WBS_DOC = '31_验收_WBS拆解明细.md'
 
 /** 4 份顶层 .md：登记 2 份（status+wbs），另 2 份仅参考（notes/extra）。 */
-function fixture({ stageMap } = {}) {
+function fixture({ stageMap, rowBy } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'diag-'))
   const docs = join(root, 'docs')
   mkdirSync(docs, { recursive: true })
@@ -52,6 +52,7 @@ function fixture({ stageMap } = {}) {
       { role: 'status', file: '01_入口_项目状态看板.md' },
       { role: 'wbs', file: WBS_DOC }
     ],
+    ...(rowBy !== undefined ? { rowBy } : {}),
     ...(stageMap !== undefined ? { stageMap } : {})
   }
   const manifestPath = join(manifestDir, 'manifest.json')
@@ -245,6 +246,53 @@ test('/project-board/board 200 带顶层 diagnostics；board.json 字节不变�
   assert.equal(readFileSync(boardPath, 'utf8'), before, '改动 docs 后 /board 也只读')
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(boardPath, 'utf8'))).sort(), beforeKeys)
   assert.equal('diagnostics' in JSON.parse(readFileSync(boardPath, 'utf8')), false)
+})
+
+test('DEC-043 /project-board/board 200 带只读 view.rowBy：取自 manifest（缺省 stage），不写回 board.json', async () => {
+  const callBoard = (root) => {
+    const res = { status: 0, body: '', writeHead(status) { this.status = status }, end(body) { this.body = body } }
+    boardRouteHandler({ url: `/project-board/board?root=${encodeURIComponent(root)}` }, res)
+    return { status: res.status, payload: JSON.parse(res.body) }
+  }
+
+  // 1) manifest 声明 rowBy: 'area' → 响应 view 原样反映，board.json 与 manifest 字节都不变。
+  const area = fixture({ rowBy: 'area' })
+  const imported = await importIntoBoard({ root: area.root, ifRev: 0, actor: 'test' })
+  assert.equal(imported.ok, true, imported.message)
+  const boardPath = join(area.root, '.dsh', 'project-board', 'board.json')
+  const boardBefore = readFileSync(boardPath, 'utf8')
+  const manifestBefore = readFileSync(area.manifestPath, 'utf8')
+  const areaRes = callBoard(area.root)
+  assert.equal(areaRes.status, 200)
+  assert.deepEqual(areaRes.payload.view, { rowBy: 'area' }, '/board 200 必须带 view.rowBy')
+  assert.equal(Object.hasOwn(areaRes.payload.board, 'view'), false, 'view 不得夹进 board 对象')
+  assert.equal(Object.hasOwn(JSON.parse(boardBefore), 'view'), false, 'board.json 不新增 view 字段')
+  assert.equal(readFileSync(boardPath, 'utf8'), boardBefore, '/board 读取不得写 board.json')
+  assert.equal(readFileSync(area.manifestPath, 'utf8'), manifestBefore, '/board 读取不得改写 manifest')
+
+  // 2) manifest 没有 rowBy → 响应默认 stage，manifest 也不会被补写 rowBy。
+  const plain = fixture()
+  const plainImported = await importIntoBoard({ root: plain.root, ifRev: 0, actor: 'test' })
+  assert.equal(plainImported.ok, true, plainImported.message)
+  const plainRes = callBoard(plain.root)
+  assert.equal(plainRes.status, 200)
+  assert.deepEqual(plainRes.payload.view, { rowBy: 'stage' }, '缺省 rowBy 时 view 必须为 stage')
+  assert.equal(readFileSync(plain.manifestPath, 'utf8'), plain.manifestText, '读取不得往清单补写 rowBy')
+
+  // 3) manifest 写了非法 rowBy → 清单无效（notice 可见），view 回退默认 stage，board.json 不被改。
+  const bad = fixture({ rowBy: 'column' })
+  mkdirSync(join(bad.root, '.dsh', 'project-board'), { recursive: true })
+  const badBoard = join(bad.root, '.dsh', 'project-board', 'board.json')
+  const badBoardText = `${JSON.stringify({
+    schemaVersion: 1, rev: 0, project: { root: bad.root }, source: { sha: 'abc123', docs: [] }, items: [], groups: []
+  }, null, 2)}\n`
+  writeFileSync(badBoard, badBoardText)
+  const badRes = callBoard(bad.root)
+  assert.equal(badRes.status, 200)
+  assert.deepEqual(badRes.payload.view, { rowBy: 'stage' }, '非法 rowBy 的清单无效，view 回退默认 stage')
+  assert.ok(badRes.payload.notices.some((n) => n.code === 'manifest_invalid'), '非法 rowBy 必须作为清单无效暴露')
+  assert.equal(readFileSync(bad.manifestPath, 'utf8'), bad.manifestText, '不得修复/改写非法清单')
+  assert.equal(readFileSync(badBoard, 'utf8'), badBoardText)
 })
 
 test('诊断失败优雅降级：docs 缺失 / manifest 损坏时 /board 仍 200，返回空诊断与 warnings', () => {

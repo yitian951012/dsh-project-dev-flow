@@ -49,13 +49,15 @@ test('summarizeBoard：分列计数、排除阶段/门禁、摘要上限 40 条'
     ITEM('A-1', 'todo'),
     ITEM('A-2', 'todo'),
     ITEM('B-1', 'decision'),
-    ITEM('C-1', 'done')
+    ITEM('C-1', 'done'),
+    ITEM('ISSUE-1', 'todo', 'issue', 'partial')
   ]
   const board = { schemaVersion: 1, rev: 7, items, groups: [{ id: 'FE', total: 1, done: 0 }], source: { sha: 'abc123' } }
   const s = summarizeBoard(board)
-  assert.equal(s.counts.total, 6)
-  assert.deepEqual(s.counts.lanes, { done: 1, todo: 2, decision: 1 }, '菜单 lanes 与矩阵同口径：排除阶段/门禁节点')
-  assert.equal(s.open.length, 3, '阶段与门禁不进未完成摘要')
+  assert.equal(s.counts.total, 7)
+  assert.deepEqual(s.counts.lanes, { done: 1, todo: 2, decision: 1 }, '菜单 lanes 与矩阵同口径：排除阶段/门禁节点与风险/缺口')
+  assert.deepEqual(s.counts.risks, { total: 1, lanes: { todo: 1 } }, 'issue 独立计入 risks，不混入行动 lanes')
+  assert.equal(s.open.length, 3, '阶段、门禁与 issue 不进行动未完成摘要')
   assert.deepEqual(s.open.map((x) => x.id), ['A-1', 'A-2', 'B-1'])
   assert.equal(s.groups[0].id, 'FE')
 })
@@ -66,6 +68,7 @@ test('路由处理器：200 带数据 / 404 无数据 / 400 坏参数', () => {
   boardRouteHandler({ url: `/project-board/board?root=${encodeURIComponent(okRoot)}` }, res1)
   assert.equal(res1.status, 200)
   assert.equal(JSON.parse(res1.body).ok, true)
+  assert.deepEqual(JSON.parse(res1.body).view, { rowBy: 'stage' }, 'DEC-043：无 manifest 时 /board 200 带默认 view.stage')
   assert.equal(res1.headers['cache-control'], 'no-store')
 
   const empty = mkdtempSync(join(tmpdir(), 'pb-404-'))

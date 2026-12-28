@@ -1985,3 +1985,414 @@ test('DEC-042 doing/verify 移列：调整按钮覆盖五列，点击与拖拽�
     app.dispose()
   }
 })
+
+/* -------------------------------------------------------------------------- *
+ * DEC-043 P1 第一批：视图切换（按流程节点 / 按工作流 / 风险与缺口）、
+ * area 视图按 WBS derived.area 分 10 个工作流、kind=issue 35 条独立成卡。
+ * -------------------------------------------------------------------------- */
+
+const AREA_COUNTS = [
+  ['W1 基座', 3],
+  ['采集组合', 3],
+  ['感知映射', 6],
+  ['资产渲染', 3],
+  ['输出合规', 2],
+  ['授权诊断', 2],
+  ['控制面', 4],
+  ['条件模块', 3],
+  ['后续版本', 6],
+  ['门禁发版', 7]
+]
+
+/**
+ * 复刻皮套人看板形状的临时夹具（不读真实项目文件）：
+ * 8 个节点（6 阶段 + 2 门禁）+ 39 WBS / 10 工作流 + 18 next + 35 issue（高 25 / 中高 4 / 中 5 / 低 1）。
+ */
+function dec043Board() {
+  const items = SCAFFOLD_NODES.map(nodeItem)
+  let seq = 0
+  for (const [area, count] of AREA_COUNTS) {
+    for (let i = 1; i <= count; i += 1) {
+      seq += 1
+      const lane = seq % 5 === 0 ? 'verify' : (seq % 3 === 0 ? 'blocked' : 'todo')
+      items.push({
+        id: `T-${String(seq).padStart(2, '0')}`,
+        kind: 'wbs',
+        title: `${area} 卡 ${i}`,
+        anchor: { doc: 'docs/31_验收_WBS拆解明细.md', line: 6 + seq, sha: 'wbs-sha' },
+        derived: { status: lane === 'todo' ? 'missing' : 'partial', lane, stage: 'STAGE-3', area }
+      })
+    }
+  }
+  for (let i = 1; i <= 18; i += 1) {
+    const lane = i <= 9 ? 'doing' : (i <= 16 ? 'blocked' : 'todo')
+    items.push({
+      id: `N-${String(i).padStart(2, '0')}`,
+      kind: 'next',
+      title: `下一步 ${i}`,
+      anchor: { doc: 'docs/17_功能_下一步工作清单.md', line: 23 + i, sha: 'next-sha' },
+      derived: { status: lane === 'blocked' ? 'hold' : 'partial', lane }
+    })
+  }
+  const severities = [
+    ...Array.from({ length: 25 }, () => '高'),
+    ...Array.from({ length: 4 }, () => '中高'),
+    ...Array.from({ length: 5 }, () => '中'),
+    '低'
+  ]
+  for (let i = 1; i <= 35; i += 1) {
+    const status = i <= 12 ? 'missing' : (i <= 32 ? 'partial' : 'hold')
+    items.push({
+      id: `G-${String(i).padStart(2, '0')}`,
+      kind: 'issue',
+      title: `风险 ${i}`,
+      anchor: { doc: 'docs/15_功能_剩余问题.md', line: 27 + i, sha: 'issue-sha' },
+      derived: {
+        status,
+        lane: 'todo',
+        severity: severities[i - 1],
+        ...(i % 5 === 0 ? {} : { evidence: `证据文本 ${i}` })
+      }
+    })
+  }
+  return { schemaVersion: 1, rev: 64, items, groups: [] }
+}
+
+const areaRowsOf = (tree) => elementsByClass(tree, 'pbp-row').filter((el) => el.props['data-area'] === 'true')
+
+test('DEC-043 默认视图：rowBy 缺省/非法回退 stage，issue 不进行动矩阵，area 需显式切换', () => {
+  const board = dec043Board()
+  const tree = mount(loadClient(READY_STATE({ board, rowByDefault: 'bogus' })), {})({})
+  assert.equal(elementsByClass(tree, 'pbp-root')[0].props['data-view'], 'stage', 'rowBy 缺失/非法必须回退 stage')
+  const tabs = elementsByClass(tree, 'pbp-viewtab')
+  assert.deepEqual(tabs.map((el) => el.props['data-view']), ['stage', 'area', 'risk'])
+  assert.deepEqual(tabs.map((el) => el.props['data-on']), ['true', 'false', 'false'])
+  assert.equal(texts(tabs[0]).join(''), '按流程节点')
+  assert.equal(texts(tabs[1]).join(''), '按工作流')
+  assert.equal(texts(tabs[2]).join(''), '风险与缺口 (35)')
+  assert.match(textOfClass(tree, 'pbp-h2'), /按流程节点/)
+
+  const rows = elementsByClass(tree, 'pbp-row')
+  assert.equal(areaRowsOf(tree).length, 0, '默认 stage 视图不得出现工作流行')
+  assert.equal(rows.length, 9, '8 个节点行 + 1 行未归类（18 张 next 无 stage）')
+  assert.match(textOfClass(tree, 'pbp-tip'), /行 = 流程节点（6 阶段 \+ 2 门禁）/)
+
+  // 39 张 WBS 全落 STAGE-3（阶段 03 行），18 张 next 落未归类行；issue 35 条既不在节点行也不在未归类行
+  const row03 = rows.find((row) => texts(elementsByClass(row, 'pbp-no')[0]).join('') === '03')
+  assert.ok(row03)
+  assert.equal(texts(elementsByClass(row03, 'pbp-meta')[0]).join(''), '部分就绪 · 39 张卡', 'issue 不得计入行动行张数')
+  const unRow = rows.find((row) => row.props['data-unassigned'] === 'true')
+  assert.ok(unRow)
+  assert.match(texts(elementsByClass(unRow, 'pbp-meta')[0]).join(''), /缺 stage 证据 · 未归类 18 张未完成卡$/)
+  const cardIds = elementsByClass(tree, 'pbp-card').map((el) => el.props['data-card-id'])
+  assert.equal(cardIds.some((id) => /^G-/.test(id)), false, 'stage 行动矩阵不得渲染 issue 卡片')
+  assert.equal(cardIds.some((id) => /^STAGE-|^GATE-/.test(id)), false, '节点只做行头，不渲染成卡片')
+  assert.deepEqual(elementsByClass(unRow, 'pbp-ccount').map((el) => texts(el).join('')),
+    ['待开始 2', '进行中 9', '待验收 0', '阻塞 7', '待裁决 0'],
+    '未归类行只有 18 张 next（doing 9 / blocked 7 / todo 2），35 条 issue 不计数')
+})
+
+test('DEC-043 area 视图：10 个工作流按首次出现成行，计数 7/6/6/4/3/3/3/3/2/2，未归类行唯一且节点不丢', () => {
+  const board = dec043Board()
+  // 额外一张无 area 的 WBS：area 视图必须进未归类行，不能造幽灵工作流
+  board.items.push({
+    id: 'T-NOAREA', kind: 'wbs', title: '无工作流 WBS',
+    anchor: { doc: 'docs/31_验收_WBS拆解明细.md', line: 999, sha: 'wbs-sha' },
+    derived: { status: 'missing', lane: 'todo', stage: 'STAGE-3' }
+  })
+  const tree = mount(loadClient(READY_STATE({
+    board,
+    viewMode: 'area',
+    expanded: {
+      '__unassigned__|todo': true,
+      '__unassigned__|doing': true,
+      '__unassigned__|verify': true,
+      '__unassigned__|blocked': true,
+      '__unassigned__|decision': true
+    }
+  })), {})({})
+
+  assert.equal(elementsByClass(tree, 'pbp-root')[0].props['data-view'], 'area')
+  const tabs = elementsByClass(tree, 'pbp-viewtab')
+  assert.deepEqual(tabs.map((el) => el.props['data-on']), ['false', 'true', 'false'])
+  assert.match(textOfClass(tree, 'pbp-h2'), /按工作流/)
+  assert.match(textOfClass(tree, 'pbp-sub'), /阶段 6 \/ 门禁 2/)
+  assert.match(textOfClass(tree, 'pbp-sub'), /工作流 10 个/)
+  assert.match(textOfClass(tree, 'pbp-sub'), /每行五列：待开始 · 进行中 · 待验收 · 阻塞 · 待裁决/)
+
+  const rows = elementsByClass(tree, 'pbp-row')
+  const areaRows = areaRowsOf(tree)
+  const unRows = rows.filter((row) => row.props['data-unassigned'] === 'true')
+  assert.equal(areaRows.length, 10, '10 个工作流各一行')
+  assert.equal(unRows.length, 1, '未归类 / 待归属行全树唯一')
+  assert.equal(rows.at(-1).props['data-unassigned'], 'true', '未归类行排在所有工作流行之后')
+  assert.equal(rows.length, 11, '10 个工作流行 + 1 行未归类；不得混入阶段/门禁节点行')
+
+  // 行序按首次出现（稳定），编号 01..10
+  assert.deepEqual(areaRows.map((row) => texts(elementsByClass(row, 'pbp-nm')[0]).join('').trim()), AREA_COUNTS.map(([area]) => area))
+  assert.deepEqual(areaRows.map((row) => texts(elementsByClass(row, 'pbp-no')[0]).join('')), ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'])
+
+  // 行计数 = 每个工作流的 WBS 总数（7/6/6/4/3/3/3/3/2/2 为降序口径）
+  const counts = areaRows.map((row) => {
+    const meta = texts(elementsByClass(row, 'pbp-meta')[0]).join('')
+    assert.match(meta, /^工作流 · \d+ 张卡$/)
+    return Number(/工作流 · (\d+) 张卡/.exec(meta)[1])
+  })
+  assert.deepEqual(counts, AREA_COUNTS.map(([, count]) => count))
+  assert.deepEqual(counts.slice().sort((a, b) => b - a), [7, 6, 6, 4, 3, 3, 3, 3, 2, 2], 'DEC-043 验收：area 行计数 7/6/6/4/3/3/3/3/2/2')
+  assert.equal(counts.reduce((sum, count) => sum + count, 0), 39, '39 张 WBS 全部分配到 10 个工作流')
+
+  // 每行（含未归类行）都是 5 个开放队列单元格；工作流行逐列显示计数
+  for (const row of rows) {
+    assert.equal(elementsByClass(row, 'pbp-cell').length, 5, '每个工作流行/未归类行都必须有 5 个开放队列单元格')
+  }
+  assert.deepEqual(elementsByClass(areaRows[0], 'pbp-ccount').map((el) => texts(el).join('').replace(/\s\d+$/, '')),
+    ['待开始', '进行中', '待验收', '阻塞', '待裁决'], '工作流行五列计数齐全')
+
+  // 未归类行：18 张 next + 1 张无 area 的 WBS；issue 35 条不得混入
+  const unRow = unRows[0]
+  assert.equal(texts(elementsByClass(unRow, 'pbp-nm')[0]).join(''), '未归类 / 待归属')
+  assert.match(texts(elementsByClass(unRow, 'pbp-meta')[0]).join(''), /无 area \/ 非 WBS · 未归类 19 张未完成卡$/)
+  assert.deepEqual(elementsByClass(unRow, 'pbp-ccount').map((el) => texts(el).join('')),
+    ['待开始 3', '进行中 9', '待验收 0', '阻塞 7', '待裁决 0'], '未归类行五列计数：next 9 doing / 7 blocked / 2 todo + 1 张无 area WBS')
+  assert.equal(elementsByClass(unRow, 'pbp-card').length, 19, '未归类行展开后 19 张行动卡全部可见')
+  assert.equal(elementsByClass(unRow, 'pbp-card').some((el) => /^G-/.test(el.props['data-card-id'])), false)
+  assert.ok(elementsByClass(unRow, 'pbp-card').some((el) => el.props['data-card-id'] === 'T-NOAREA'), '无 area 的 WBS 必须进未归类行')
+
+  const cardIds = elementsByClass(tree, 'pbp-card').map((el) => el.props['data-card-id'])
+  assert.equal(cardIds.some((id) => /^G-/.test(id)), false, 'area 行动矩阵不得渲染 issue 卡片')
+  assert.equal(cardIds.some((id) => /^STAGE-|^GATE-/.test(id)), false, '节点不渲染成行动卡片')
+  assert.equal(new Set(cardIds).size, cardIds.length, '全树卡片 ID 唯一（未归类行不重复）')
+
+  // 阶段/门禁 8 个节点在 area 视图以流程条保留：编号、标题、状态都不丢
+  const flow = elementsByClass(tree, 'pbp-flowbar')[0]
+  assert.ok(flow, 'area 视图必须保留流程节点摘要（流程条）')
+  assert.equal(elementsByClass(flow, 'pbp-flowchip').length, 8)
+  assert.deepEqual(elementsByClass(flow, 'pbp-flowchip').map((el) => el.props['data-node-id']),
+    ['STAGE-1', 'STAGE-2', 'GATE-1', 'STAGE-3', 'GATE-2', 'STAGE-4', 'STAGE-5', 'STAGE-6'])
+  const flowText = texts(flow).join(' ')
+  for (const spec of SCAFFOLD_NODES) assert.match(flowText, new RegExp(spec.title), `流程条不得丢节点：${spec.title}`)
+  assert.match(flowText, /流程节点（6 阶段 \+ 2 门禁）/)
+  assert.equal(elementsByClass(flow, 'pbp-flowchip')[2].props['data-gate'], 'true', '门禁节点样式保留')
+
+  // 图例改为工作流口径，仍保留五列
+  assert.equal(elementsByClass(tree, 'pbp-lg').length, 5)
+  assert.equal(textOfClass(tree, 'pbp-tip'), '行 = 工作流（10 个）· 格内上限 2 张')
+  assert.equal(textOfClass(tree, 'pbp-donecounts'), '节点已完成 3/8 · 行动项已完成 0')
+})
+
+test('DEC-043 risk 视图：35 条风险/缺口独立成卡（ID/标题/严重度/证据/状态/队列），不计入行动待办', () => {
+  const board = dec043Board()
+  const tree = mount(loadClient(READY_STATE({ board, viewMode: 'risk' })), {})({})
+  assert.equal(elementsByClass(tree, 'pbp-root')[0].props['data-view'], 'risk')
+  assert.match(textOfClass(tree, 'pbp-h2'), /风险与缺口/)
+  assert.match(textOfClass(tree, 'pbp-sub'), /风险 \/ 缺口 35 条/)
+  assert.equal(elementsByClass(tree, 'pbp-row').length, 0, 'risk 视图不渲染行动矩阵行')
+  assert.equal(elementsByClass(tree, 'pbp-matrix').length, 0)
+  assert.equal(elementsByClass(tree, 'pbp-flowbar').length, 0)
+
+  const cards = elementsByClass(tree, 'pbp-card')
+  assert.equal(cards.length, 35, '风险/缺口必须 35 条全部可见（不折叠）')
+  assert.equal(cards.every((el) => el.props['data-risk'] === 'true'), true)
+  assert.deepEqual(cards.map((el) => el.props['data-card-id']),
+    Array.from({ length: 35 }, (_, i) => `G-${String(i + 1).padStart(2, '0')}`), '每张风险卡恰好一次，无重复无丢失')
+
+  const firstText = texts(cards[0]).join(' ')
+  assert.match(firstText, /G-01 · 缺口/, 'ID + 类型')
+  assert.match(firstText, /风险 1/, '标题')
+  assert.match(firstText, /严重度：高/, '严重度')
+  assert.match(firstText, /证据：证据文本 1/, '证据原文')
+  assert.match(firstText, /状态：缺失/, '证据状态')
+  assert.match(firstText, /原始队列：待开始/, '队列')
+  assert.equal(elementsByClass(cards[0], 'pbp-csev')[0].props['data-severity'], '高')
+  const emptyEvidence = cards.find((el) => el.props['data-card-id'] === 'G-05')
+  assert.match(texts(emptyEvidence).join(' '), /证据：未提供/, '证据缺失时明确标注')
+
+  const head = elementsByClass(tree, 'pbp-riskhead')[0]
+  assert.ok(head)
+  assert.match(texts(head).join(' '), /风险 \/ 缺口 · 35 条/)
+  assert.match(texts(elementsByClass(tree, 'pbp-risksev')[0]).join(' '), /严重度：高 25 · 中高 4 · 中 5 · 低 1/)
+  assert.match(textOfClass(tree, 'pbp-risksum'), /不计入行动待办分母/)
+
+  const tabs = elementsByClass(tree, 'pbp-viewtab')
+  assert.deepEqual(tabs.map((el) => el.props['data-on']), ['false', 'false', 'true'])
+  assert.equal(texts(tabs[2]).join(''), '风险与缺口 (35)')
+  assert.equal(texts(tree).join(' ').includes('已完成行动项 ('), false, 'risk 视图不显示行动待办芯片/分母')
+  // 风险卡不是行动卡：没有任何矩阵单元格/行
+  assert.equal(elementsByClass(tree, 'pbp-cell').length, 0)
+})
+
+test('DEC-043 交互：view.rowBy=area 作为默认，可切 stage/risk；风险卡与工作流卡调整仍走 overlay+CAS+撤销', async () => {
+  const requests = []
+  let rev = 64
+  let lastBefore = null
+  let serverBoard = dec043Board()
+  const commit = (items) => {
+    lastBefore = serverBoard
+    rev += 1
+    serverBoard = { ...serverBoard, rev, items }
+    return { status: 200, body: { ok: true, rev, board: serverBoard } }
+  }
+  const app = createInteractivePanel(async (url, init) => {
+    const body = init.body ? JSON.parse(init.body) : null
+    requests.push({ url: String(url), method: init.method || 'GET', body })
+    if (url.includes('/project-board/projects')) {
+      return { status: 200, body: { ok: true, projects: [{ id: 'p1', name: '工作流项目', root: 'E:/p1', available: true }] } }
+    }
+    if (url.includes('/project-board/board')) {
+      return { status: 200, body: { ok: true, board: serverBoard, view: { rowBy: 'area' } } }
+    }
+    if (url.includes('/project-board/move')) {
+      return commit(serverBoard.items.map((it) => (
+        it.id === body.id ? { ...it, overlay: { ...(it.overlay || {}), lane: body.lane } } : it
+      )))
+    }
+    if (url.includes('/project-board/undo')) {
+      rev += 1
+      serverBoard = { ...(lastBefore || serverBoard), rev }
+      return { status: 200, body: { ok: true, rev, board: serverBoard } }
+    }
+    return { status: 404, body: { ok: false } }
+  })
+  const tab = (mode) => elementsByClass(app.getTree(), 'pbp-viewtab').find((el) => el.props['data-view'] === mode)
+  const cardById = (id) => elementsByClass(app.getTree(), 'pbp-card').find((el) => el.props['data-card-id'] === id)
+  const openMove = (id, lane) => {
+    elementsByClass(cardById(id), 'pbp-cbtn')[0].props.onClick()
+    const btn = collect(cardById(id), (el) => el.props && el.props['data-move-to'] === lane)[0]
+    assert.ok(btn, `${id} 必须有「${lane}」移列按钮`)
+    btn.props.onClick()
+  }
+
+  try {
+    await flush()
+    await flush()
+
+    // 1) 默认来自 /board 顶层 view.rowBy=area（用户未切换）
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'area')
+    assert.equal(tab('area').props['data-on'], 'true')
+    assert.equal(areaRowsOf(app.getTree()).length, 10)
+    assert.equal(elementsByClass(app.getTree(), 'pbp-flowchip').length, 8, 'area 默认视图保留 8 个节点摘要')
+    assert.match(textOfClass(app.getTree(), 'pbp-h2'), /按工作流/)
+    assert.equal(requests.some((r) => r.method !== 'GET'), false, '加载与视图切换不得产生写请求')
+    const boardGets = requests.filter((r) => r.url.includes('/project-board/board')).length
+
+    // 2) 用户切到 stage：节点行回归、工作流行与流程条消失
+    tab('stage').props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'stage')
+    assert.equal(elementsByClass(app.getTree(), 'pbp-row').length, 9, '8 个节点行 + 1 行未归类')
+    assert.equal(areaRowsOf(app.getTree()).length, 0)
+    assert.equal(elementsByClass(app.getTree(), 'pbp-flowbar').length, 0)
+    assert.match(textOfClass(app.getTree(), 'pbp-h2'), /按流程节点/)
+
+    // 3) 切到 risk：35 张风险卡；行动矩阵与未归类行都不渲染
+    tab('risk').props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'risk')
+    assert.equal(elementsByClass(app.getTree(), 'pbp-card').length, 35)
+    assert.equal(elementsByClass(app.getTree(), 'pbp-row').length, 0)
+    assert.equal(requests.filter((r) => r.url.includes('/project-board/board')).length, boardGets, '视图切换不重新拉取看板')
+    assert.equal(requests.some((r) => r.method !== 'GET'), false, '视图切换不写服务端')
+
+    // 4) 风险卡调整（G-01 待开始 → 阻塞）：POST move 带 ifRev/opId，卡片显示人工覆盖，仍是 35 张
+    openMove('G-01', 'blocked')
+    await flush()
+    let moveReq = requests.filter((r) => r.url.includes('/project-board/move')).at(-1)
+    assert.ok(moveReq)
+    assert.equal(moveReq.method, 'POST')
+    assert.equal(moveReq.body.id, 'G-01')
+    assert.equal(moveReq.body.kind, 'issue')
+    assert.equal(moveReq.body.lane, 'blocked')
+    assert.equal(moveReq.body.ifRev, 64, '风险卡写入也必须带当前 rev 做 CAS')
+    assert.equal(typeof moveReq.body.opId, 'string')
+    const g01 = cardById('G-01')
+    assert.match(texts(g01).join(' '), /人工：阻塞（文档：待开始）/, '人工覆盖写清“人工：X（文档：Y）”')
+    assert.match(texts(g01).join(' '), /已调整/)
+    assert.equal(elementsByClass(app.getTree(), 'pbp-card').length, 35, '风险卡仍全量可见')
+    assert.match(texts(elementsByClass(app.getTree(), 'pbp-undo')[0]).join(' '), /已将 G-01 移至「阻塞」/)
+
+    // 5) 撤销：POST undo（targetRev + ifRev），恢复原队列
+    findByText(elementsByClass(app.getTree(), 'pbp-undo')[0], '撤销').props.onClick()
+    await flush()
+    let undoReq = requests.filter((r) => r.url.includes('/project-board/undo')).at(-1)
+    assert.ok(undoReq)
+    assert.equal(undoReq.body.targetRev, 65)
+    assert.equal(undoReq.body.ifRev, 65)
+    const restored = cardById('G-01')
+    assert.match(texts(restored).join(' '), /原始队列：待开始/)
+    assert.equal(texts(restored).join(' ').includes('人工：'), false)
+
+    // 6) 切回 area：工作流矩阵不受风险卡调整影响，issue 仍不在行动矩阵
+    tab('area').props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'area')
+    assert.equal(areaRowsOf(app.getTree()).length, 10)
+    assert.equal(cardById('G-01'), undefined, 'issue 不得出现在 area 行动矩阵')
+    const w1 = areaRowsOf(app.getTree())[0]
+    assert.equal(texts(elementsByClass(w1, 'pbp-meta')[0]).join(''), '工作流 · 3 张卡')
+
+    // 7) 工作流视图里的行动卡调整（T-01 待开始 → 进行中）：行分组不变，走同一 move/undo 通道
+    openMove('T-01', 'doing')
+    await flush()
+    moveReq = requests.filter((r) => r.url.includes('/project-board/move')).at(-1)
+    assert.equal(moveReq.body.id, 'T-01')
+    assert.equal(moveReq.body.kind, 'wbs')
+    assert.equal(moveReq.body.lane, 'doing')
+    assert.equal(moveReq.body.ifRev, 66, '工作流视图移列同样带最新 rev 做 CAS')
+    assert.equal(areaRowsOf(app.getTree()).length, 10, '移列只改队列，不改 derived.area 分组')
+    assert.equal(texts(elementsByClass(areaRowsOf(app.getTree())[0], 'pbp-meta')[0]).join(''), '工作流 · 3 张卡')
+    assert.match(texts(cardById('T-01')).join(' '), /人工：进行中（文档：待开始）/)
+    findByText(elementsByClass(app.getTree(), 'pbp-undo')[0], '撤销').props.onClick()
+    await flush()
+    undoReq = requests.filter((r) => r.url.includes('/project-board/undo')).at(-1)
+    assert.equal(undoReq.body.targetRev, 67)
+    assert.equal(undoReq.body.ifRev, 67)
+    assert.match(texts(cardById('T-01')).join(' '), /原始队列：待开始/)
+    assert.equal(areaRowsOf(app.getTree()).length, 10)
+
+    // 8) 写通道边界：只有 move/undo，均带 ifRev/opId；节点卡不可调整，视图切换本身不发请求
+    const writes = requests.filter((r) => r.method !== 'GET')
+    assert.equal(writes.length, 4, '2 次 move + 2 次 undo，视图切换/搜索不写服务端')
+    for (const write of writes) {
+      assert.equal(write.url.includes('/project-board/move') || write.url.includes('/project-board/undo'), true, `未预期的写端点：${write.url}`)
+      assert.equal(Number.isFinite(write.body.ifRev), true, '每个写请求都必须带 ifRev')
+      assert.equal(typeof write.body.opId, 'string', '每个写请求都必须带幂等 opId')
+    }
+    assert.equal(elementsByClass(app.getTree(), 'pbp-card').some((el) => /^STAGE-|^GATE-/.test(el.props['data-card-id'])), false,
+      '节点卡只做行头/流程条，不渲染成可调整/可拖拽的卡片')
+  } finally {
+    app.dispose()
+  }
+})
+
+test('DEC-043 交互：/board 缺 view 时默认 stage，点击“按工作流/按流程节点”即时切换且不写服务端', async () => {
+  const requests = []
+  const board = dec043Board()
+  const app = createInteractivePanel(async (url, init) => {
+    requests.push({ url: String(url), method: init.method || 'GET' })
+    if (url.includes('/project-board/projects')) {
+      return { status: 200, body: { ok: true, projects: [{ id: 'p1', name: '缺省项目', root: 'E:/p1', available: true }] } }
+    }
+    if (url.includes('/project-board/board')) return { status: 200, body: { ok: true, board } }
+    return { status: 404, body: { ok: false } }
+  })
+  const tab = (mode) => elementsByClass(app.getTree(), 'pbp-viewtab').find((el) => el.props['data-view'] === mode)
+  try {
+    await flush()
+    await flush()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'stage', '无 view.rowBy 时默认 stage')
+    assert.equal(areaRowsOf(app.getTree()).length, 0)
+
+    tab('area').props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'area')
+    assert.equal(areaRowsOf(app.getTree()).length, 10)
+    assert.equal(elementsByClass(app.getTree(), 'pbp-flowchip').length, 8)
+
+    tab('stage').props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'stage')
+    assert.equal(areaRowsOf(app.getTree()).length, 0)
+    assert.equal(elementsByClass(app.getTree(), 'pbp-row').length, 9)
+
+    assert.equal(requests.some((r) => r.method !== 'GET'), false, '视图切换不得写服务端（不写 manifest/board）')
+    assert.equal(requests.filter((r) => r.url.includes('/project-board/board')).length, 1, '视图切换不重新拉取看板')
+  } finally {
+    app.dispose()
+  }
+})

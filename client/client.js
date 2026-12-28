@@ -148,6 +148,11 @@ window.__ModuleLoader__.load({
       decision: '待裁决',
       done: '已完成'
     }
+    // DEC-043：视图切换——按流程节点（stage）/ 按工作流（area）/ 风险与缺口（risk）。
+    // rowBy 只来自 /project-board/board 顶层 view.rowBy（缺省 stage）；risk 是独立分域，不进入行动矩阵。
+    const VIEW_MODES = ['stage', 'area', 'risk']
+    const VIEW_LABEL = { stage: '按流程节点', area: '按工作流', risk: '风险与缺口' }
+    const SEVERITY_RANK = { 高: 0, 中高: 1, 中: 2, 低: 3 }
     // DEC-039：未归类/待归属是矩阵里的常驻兜底行（有未完成未归类项时才出现），不是开发期产物。
     const UNASSIGNED_ROW = { id: '__unassigned__', no: '—', title: '未归类 / 待归属', unassigned: true }
     // 固定 8 阶段 + 2 门禁只是回退模板：看板带 kind=stage/gate 节点卡时，
@@ -222,6 +227,23 @@ window.__ModuleLoader__.load({
     function stageOf(item) {
       const raw = text(obj(item.derived).stage) || text(item.stage) || text(obj(item.extra).stage)
       return raw.trim().toUpperCase()
+    }
+
+    /** DEC-043：manifest.rowBy 只认 stage / area，其余（含缺失/非法）一律回退 stage。 */
+    function normalizeRowBy(value) {
+      const raw = text(value).trim().toLowerCase()
+      return raw === 'area' ? 'area' : 'stage'
+    }
+
+    /** 用户切换的视图：stage | area | risk；空/非法返回 ''（由调用方回退到 rowBy 默认）。 */
+    function normalizeViewMode(value) {
+      const raw = text(value).trim().toLowerCase()
+      return raw === 'stage' || raw === 'area' || raw === 'risk' ? raw : ''
+    }
+
+    /** area 视图只按 WBS 的 derived.area 分组；空白/缺失返回 ''（进未归类行）。 */
+    function areaOf(item) {
+      return text(obj(obj(item).derived).area).trim()
     }
 
     /** 原始队列/人工覆盖的中文标签（只做展示，不参与写入语义）。 */
@@ -382,10 +404,15 @@ window.__ModuleLoader__.load({
       return hay.includes(q)
     }
 
+    /**
+     * DEC-043 行动矩阵：行 = 流程节点（stage，默认）或 WBS 工作流（area）；列 = 开放队列五态。
+     * kind=issue 的风险/缺口独立展示（buildRiskList），不进行动矩阵、不计入行动待办与未归类行。
+     */
     function buildMatrix(items, opts) {
       const filter = obj(opts)
       const query = text(filter.query)
       const adjustedOnly = filter.adjustedOnly === true
+      const rowBy = filter.rowBy === 'area' ? 'area' : 'stage'
       const bucket = () => {
         const out = { total: 0 }
         for (const laneId of OPEN_LANE_IDS) out[laneId] = []
@@ -410,30 +437,51 @@ window.__ModuleLoader__.load({
         nodeEntries.set(id, { id, kind, item, anchor: anchorOf(item), index: nodeEntries.size })
       }
       const derived = deriveNodeRows([...nodeEntries.values()])
-      const rows = derived || STAGE_ROWS
+      const stageRows = derived || STAGE_ROWS
       const nodes = new Map()
       for (const entry of nodeEntries.values()) nodes.set(entry.id, entry.item)
+      // area 视图：行 = kind=wbs 且 derived.area 非空的分组；行序按首次出现（稳定），
+      // 无 area 的 WBS 与 next/task/decision 等非 WBS 行动项一律进可见的未归类行。
+      const rows = rowBy === 'area' ? [] : stageRows
+      if (rowBy === 'area') {
+        const seen = new Set()
+        for (const raw of arr(items)) {
+          const item = obj(raw)
+          if (text(item.kind) !== 'wbs') continue
+          const area = areaOf(item)
+          if (!area || seen.has(area)) continue
+          seen.add(area)
+          rows.push({
+            id: `area:${area}`,
+            no: String(rows.length + 1).padStart(2, '0'),
+            title: area,
+            area: true
+          })
+        }
+      }
       const byRow = new Map()
       for (const row of rows) byRow.set(row.id, bucket())
       const unassigned = bucket()
       const unmappedItems = []
       const doneItems = []
       let adjustedCount = 0
-      // 未归类行是否出现看“全量数据里有没有未完成且未归类的非节点项”，不受搜索/筛选影响：
+      // 未归类行是否出现看“全量数据里有没有未完成且未归类的行动项”，不受搜索/筛选影响：
       // 行始终可见，格内计数与卡片随筛选变化。已完成项只进“已完成行动项”，不在未归类行重复出现。
       let unassignedOpenTotal = 0
       for (const raw of arr(items)) {
         const item = obj(raw)
         const kind = text(item.kind)
-        if (kind === 'stage' || kind === 'gate') continue
+        if (kind === 'stage' || kind === 'gate' || kind === 'issue') continue
         const overlay = obj(item.overlay)
         if ((overlay.lane && overlay.lane !== text(obj(item.derived).lane)) || text(overlay.note)) adjustedCount += 1
-        const stage = stageOf(item)
-        const inMatrix = Boolean(stage && byRow.has(stage))
+        const rowId = rowBy === 'area'
+          ? (kind === 'wbs' && areaOf(item) ? `area:${areaOf(item)}` : '')
+          : stageOf(item)
+        const inMatrix = Boolean(rowId && byRow.has(rowId))
         const lane = laneOf(item)
         if (!inMatrix && lane !== 'done') unassignedOpenTotal += 1
         if (!itemMatchesFilter(item, query, adjustedOnly)) continue
-        const target = inMatrix ? byRow.get(stage) : unassigned
+        const target = inMatrix ? byRow.get(rowId) : unassigned
         target.total += 1
         if (lane === 'done') {
           doneItems.push(item)
@@ -449,9 +497,12 @@ window.__ModuleLoader__.load({
       for (const node of nodes.values()) {
         if (statusKeyOf(node) === 'done') nodeDoneCount += 1
       }
-      const stageCount = rows.reduce((count, row) => count + (row.gate ? 0 : 1), 0)
+      const stageCount = stageRows.reduce((count, row) => count + (row.gate ? 0 : 1), 0)
       return {
+        rowBy,
         rows,
+        stageRows,
+        areaCount: rowBy === 'area' ? rows.length : 0,
         nodes,
         byRow,
         unassigned,
@@ -463,8 +514,39 @@ window.__ModuleLoader__.load({
         nodeDoneCount,
         nodeCount: nodes.size,
         stageCount,
-        gateCount: rows.length - stageCount
+        gateCount: stageRows.length - stageCount
       }
+    }
+
+    /** DEC-043 风险/缺口视图：kind=issue 独立成卡，不计入行动待办分母。 */
+    function buildRiskList(items, opts) {
+      const filter = obj(opts)
+      const query = text(filter.query)
+      const adjustedOnly = filter.adjustedOnly === true
+      const all = []
+      const shown = []
+      const severityCounts = new Map()
+      let adjustedCount = 0
+      for (const raw of arr(items)) {
+        const item = obj(raw)
+        if (text(item.kind) !== 'issue') continue
+        all.push(item)
+        const overlay = obj(item.overlay)
+        if ((overlay.lane && overlay.lane !== text(obj(item.derived).lane)) || text(overlay.note)) adjustedCount += 1
+        const severity = text(obj(item.derived).severity).trim() || '未标注'
+        severityCounts.set(severity, (severityCounts.get(severity) || 0) + 1)
+        if (!itemMatchesFilter(item, query, adjustedOnly)) continue
+        shown.push(item)
+      }
+      const severities = [...severityCounts.entries()]
+        .map(([label, count], index) => ({ label, count, index }))
+        .sort((a, b) => {
+          const rankA = Object.hasOwn(SEVERITY_RANK, a.label) ? SEVERITY_RANK[a.label] : 9
+          const rankB = Object.hasOwn(SEVERITY_RANK, b.label) ? SEVERITY_RANK[b.label] : 9
+          return rankA !== rankB ? rankA - rankB : a.index - b.index
+        })
+        .map(({ label, count }) => ({ label, count }))
+      return { items: shown, total: all.length, adjustedCount, severities }
     }
 
     /* ------------------------------------------------------------------ *
@@ -516,6 +598,29 @@ window.__ModuleLoader__.load({
       '.pbp-dhead{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:600;',
       'color:var(--dsw-alias-label-secondary)}',
       '.pbp-dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}',
+      '.pbp-views{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+      '.pbp-viewtab{border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:5px 12px;font:inherit;font-size:12px;',
+      'background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.pbp-viewtab[data-on=true]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);',
+      'background:var(--dsw-alias-bg-layer-2);font-weight:600}',
+      '.pbp-flowbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--dsw-alias-border-l1);',
+      'border-radius:10px;background:var(--dsw-alias-bg-layer-1);font-size:11px}',
+      '.pbp-flowtitle{font-weight:600;color:var(--dsw-alias-label-secondary);white-space:nowrap}',
+      '.pbp-flowchips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+      '.pbp-flowchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--dsw-alias-border-l2);border-radius:99px;',
+      'padding:2px 9px;background:var(--dsw-alias-bg-layer-2)}',
+      '.pbp-flowchip[data-gate=true]{border-style:dashed}',
+      '.pbp-flowname{font-weight:600}',
+      '.pbp-flowstatus{color:var(--dsw-alias-label-secondary)}',
+      '.pbp-risk{display:flex;flex-direction:column;gap:8px}',
+      '.pbp-riskhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px}',
+      '.pbp-risktitle{font-weight:600}',
+      '.pbp-risksev,.pbp-risksum{color:var(--dsw-alias-label-secondary);font-size:11px}',
+      '.pbp-card[data-risk=true]{padding:9px 11px;gap:4px}',
+      '.pbp-card[data-risk=true] .pbp-ct{display:block;-webkit-line-clamp:unset}',
+      '.pbp-csev{font-size:10.5px;font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.pbp-csev[data-severity="高"]{color:var(--dsw-alias-state-error-primary)}',
+      '.pbp-cedv{font-size:10.5px;line-height:1.45;color:var(--dsw-alias-label-secondary);white-space:normal;word-break:break-word}',
       '.pbp-mbody{min-width:0;flex:1}',
       '.pbp-mname{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}',
       '.pbp-tick{color:var(--dsw-alias-brand-primary);font-size:11px}',
@@ -678,16 +783,23 @@ window.__ModuleLoader__.load({
       const editing = Boolean(key && input.activeCardKey === key)
       const busy = input.writeBusy === true
       const canWrite = typeof input.onMove === 'function' || typeof input.onPatch === 'function'
+      // DEC-043：风险/缺口卡片（kind=issue）额外展示严重度与证据原文，状态/队列沿用同一套 overlay 口径。
+      const risk = input.risk === true
+      const derived = obj(item.derived)
+      const severity = text(derived.severity).trim() || '未标注'
+      const evidence = text(derived.evidence).trim()
       // 证据状态（来自文档派生）与工作队列分开显示；人工覆盖写清“人工：X（文档：Y）”，不再混为一谈。
       const statusKey = statusKeyOf(item)
       const statusLabel = STATUS_LABEL[statusKey]
-      const docLane = text(obj(item.derived).lane) || text(item.lane)
+      const docLane = text(derived.lane) || text(item.lane)
       const manualLane = text(overlay.lane)
 
       return h('article', {
         className: 'pbp-card',
         'data-tone': tone,
         'data-card-id': id,
+        'data-risk': risk ? 'true' : undefined,
+        'data-severity': risk ? severity : undefined,
         draggable: typeof input.onDragStart === 'function' && !busy,
         onDragStart: typeof input.onDragStart === 'function'
           ? (event) => {
@@ -715,8 +827,10 @@ window.__ModuleLoader__.load({
               }, editing ? '收起' : '调整')
             : null),
         h('h4', { className: 'pbp-ct' }, title),
+        risk ? h('div', { className: 'pbp-csev', 'data-severity': severity }, `严重度：${severity}`) : null,
+        risk ? h('div', { className: 'pbp-cedv' }, `证据：${evidence || '未提供'}`) : null,
         h('div', { className: 'pbp-cmeta' },
-          h('span', { className: 'pbp-cev', 'data-status': statusKey }, `证据：${statusLabel}`),
+          h('span', { className: 'pbp-cev', 'data-status': statusKey }, `${risk ? '状态' : '证据'}：${statusLabel}`),
           manualLane
             ? h('span', { className: 'pbp-covq', 'data-queue': 'manual' }, `人工：${queueLabelOf(manualLane)}（文档：${queueLabelOf(docLane)}）`)
             : h('span', { className: 'pbp-cq', 'data-queue': 'derived' }, `原始队列：${queueLabelOf(docLane)}`)),
@@ -819,6 +933,7 @@ window.__ModuleLoader__.load({
       const row = obj(input.row)
       const node = input.node ? obj(input.node) : null
       const bucket = obj(input.bucket)
+      const rowBy = input.rowBy === 'area' ? 'area' : 'stage'
       const statusKey = node ? (text(obj(node.derived).status) || text(node.status) || 'unknown') : ''
       const title = (node && text(node.title)) || text(row.title, '未命名节点')
       // 手工 board 的派生状态可能是原型键（如 "__proto__"）：STATUS_TAG / STATUS_LABEL
@@ -829,12 +944,17 @@ window.__ModuleLoader__.load({
         : '节点未建'
       const openCount = OPEN_LANE_IDS.reduce((count, laneId) => count + arr(bucket[laneId]).length, 0)
       const meta = row.unassigned
-        ? `缺 stage 证据 · 未归类 ${openCount} 张未完成卡`
-        : `${statusLabel} · ${num(bucket.total)} 张卡`
+        ? (rowBy === 'area'
+            ? `无 area / 非 WBS · 未归类 ${openCount} 张未完成卡`
+            : `缺 stage 证据 · 未归类 ${openCount} 张未完成卡`)
+        : (row.area === true
+            ? `工作流 · ${num(bucket.total)} 张卡`
+            : `${statusLabel} · ${num(bucket.total)} 张卡`)
       return h('div', {
         className: 'pbp-row',
         role: 'row',
         'data-gate': row.gate ? 'true' : 'false',
+        'data-area': row.area === true ? 'true' : 'false',
         'data-unassigned': row.unassigned ? 'true' : 'false'
       },
         h('div', { className: 'pbp-node' },
@@ -848,7 +968,7 @@ window.__ModuleLoader__.load({
           cellKey: `${text(row.id, 'row')}|${column.id}`,
           lane: column.id,
           items: arr(bucket[column.id]),
-          showCount: row.unassigned === true,
+          showCount: row.unassigned === true || row.area === true,
           expanded: input.expanded,
           onToggle: input.onToggle,
           activeCardKey: input.activeCardKey,
@@ -870,10 +990,11 @@ window.__ModuleLoader__.load({
     function Matrix(props) {
       const input = props || {}
       const grid = obj(input.matrix)
+      const rowBy = grid.rowBy === 'area' ? 'area' : 'stage'
       const nodes = grid.nodes instanceof Map ? grid.nodes : new Map()
       const byRow = grid.byRow instanceof Map ? grid.byRow : new Map()
       const head = h('div', { className: 'pbp-mrowhead', role: 'row' },
-        h('div', { className: 'pbp-ch', 'data-first': 'true', role: 'columnheader' }, '流程节点'),
+        h('div', { className: 'pbp-ch', 'data-first': 'true', role: 'columnheader' }, rowBy === 'area' ? '工作流' : '流程节点'),
         LANE_COLUMNS.map((column) => h('div', {
           className: 'pbp-ch',
           key: column.id,
@@ -882,15 +1003,16 @@ window.__ModuleLoader__.load({
           h(Dot, { tone: column.id }),
           h('span', null, column.label),
           h('span', { className: 'pbp-chnote' }, column.note))))
-      const rowDefs = Array.isArray(grid.rows) && grid.rows.length > 0 ? grid.rows : STAGE_ROWS
-      // DEC-039：存在未归类非完成项时，未归类/待归属行永远跟在节点行之后、始终可见。
+      const rowDefs = Array.isArray(grid.rows) ? grid.rows : STAGE_ROWS
+      // DEC-039：存在未归类非完成项时，未归类/待归属行永远跟在行集合之后、始终可见。
       const displayRows = num(grid.unassignedOpenTotal) > 0 ? [...rowDefs, UNASSIGNED_ROW] : rowDefs
       const rows = displayRows.map((row) => {
         const unassignedRow = row.unassigned === true
         return h(StageRow, {
           key: row.id,
           row,
-          node: unassignedRow ? null : (nodes.get(row.id) || null),
+          rowBy,
+          node: unassignedRow || row.area === true ? null : (nodes.get(row.id) || null),
           bucket: unassignedRow ? obj(grid.unassigned) : (byRow.get(row.id) || {}),
           expanded: input.expanded,
           onToggle: input.onToggle,
@@ -909,21 +1031,75 @@ window.__ModuleLoader__.load({
           onDrop: input.onDrop
         })
       })
-      return h('div', { className: 'pbp-matrix', role: 'table', 'aria-label': '按流程节点的项目看板矩阵' },
-        head, rows)
+      return h('div', {
+        className: 'pbp-matrix',
+        role: 'table',
+        'data-row-by': rowBy,
+        'aria-label': rowBy === 'area' ? '按工作流的项目看板矩阵' : '按流程节点的项目看板矩阵'
+      }, head, rows)
+    }
+
+    /** DEC-043：area 视图不丢流程节点——8 个阶段/门禁节点以流程条摘要展示（只读，不进行动矩阵）。 */
+    function FlowBar(props) {
+      const input = props || {}
+      const rows = arr(input.rows)
+      const nodes = input.nodes instanceof Map ? input.nodes : new Map()
+      if (rows.length === 0) return null
+      return h('div', { className: 'pbp-flowbar', 'data-flowbar': 'true', role: 'group', 'aria-label': '流程节点摘要' },
+        h('span', { className: 'pbp-flowtitle' }, `流程节点（${num(input.stageCount)} 阶段 + ${num(input.gateCount)} 门禁）`),
+        h('div', { className: 'pbp-flowchips' },
+          rows.map((row) => {
+            const node = nodes.get(row.id) || null
+            const statusKey = node ? statusKeyOf(node) : 'unknown'
+            const tag = node && Object.hasOwn(STATUS_TAG, statusKey) ? STATUS_TAG[statusKey] : ''
+            const label = node
+              ? (Object.hasOwn(STATUS_LABEL, statusKey) ? STATUS_LABEL[statusKey] : STATUS_LABEL.unknown)
+              : '节点未建'
+            return h('span', {
+              key: row.id,
+              className: 'pbp-flowchip',
+              'data-node-id': row.id,
+              'data-gate': row.gate ? 'true' : 'false'
+            },
+              h('span', { className: 'pbp-no' }, text(row.no, '—')),
+              h('span', { className: 'pbp-flowname' }, text(row.title, row.id)),
+              h('span', { className: 'pbp-flowstatus' }, `${tag ? `${tag} ` : ''}${label}`))
+          })))
+    }
+
+    /** DEC-043：视图切换——按流程节点 / 按工作流 / 风险与缺口。 */
+    function ViewTabs(props) {
+      const input = props || {}
+      const active = normalizeViewMode(input.viewMode) || 'stage'
+      const riskCount = num(input.riskCount)
+      return h('div', { className: 'pbp-views', role: 'tablist', 'aria-label': '看板视图切换' },
+        VIEW_MODES.map((mode) => h('button', {
+          key: mode,
+          type: 'button',
+          role: 'tab',
+          className: 'pbp-viewtab',
+          'data-view': mode,
+          'data-on': active === mode ? 'true' : 'false',
+          'aria-selected': active === mode ? 'true' : 'false',
+          onClick: () => { if (typeof input.onSwitch === 'function') input.onSwitch(mode) }
+        }, mode === 'risk' ? `${VIEW_LABEL[mode]} (${riskCount})` : VIEW_LABEL[mode])))
     }
 
     function Legend(props) {
       const input = props || {}
+      const rowBy = input.rowBy === 'area' ? 'area' : 'stage'
       const stages = num(input.stageCount, 8)
       const gates = num(input.gateCount, 2)
+      const areas = num(input.areaCount)
       return h('div', { className: 'pbp-foot' },
         LANE_COLUMNS.map((column) => h('span', { className: 'pbp-lg', key: column.id },
           h(Dot, { tone: column.id }), `${column.label}（${column.note}）`)),
         // 节点完成（阶段/门禁）与行动项完成分开计数，口径不混。
         h('span', { className: 'pbp-donecounts' },
           `节点已完成 ${num(input.nodeDoneCount)}/${num(input.nodeCount)} · 行动项已完成 ${num(input.actionDoneCount)}`),
-        h('span', { className: 'pbp-tip' }, `行 = 流程节点（${stages} 阶段 + ${gates} 门禁）· 格内上限 2 张`))
+        h('span', { className: 'pbp-tip' }, rowBy === 'area'
+          ? `行 = 工作流（${areas} 个）· 格内上限 2 张`
+          : `行 = 流程节点（${stages} 阶段 + ${gates} 门禁）· 格内上限 2 张`))
     }
 
     /**
@@ -1243,7 +1419,11 @@ window.__ModuleLoader__.load({
         projectNotices: [],
         searchQuery: '',
         filterAdjusted: false,
-        showDone: false
+        showDone: false,
+        // DEC-043：视图切换。viewMode 为 null 时跟随 /board 顶层 view.rowBy 默认（缺省 stage）；
+        // rowByDefault 只来自响应，用户切换不改写服务端/board.json。
+        viewMode: null,
+        rowByDefault: 'stage'
       }
     }
 
@@ -1391,6 +1571,8 @@ window.__ModuleLoader__.load({
               drift: payload.drift && typeof payload.drift === 'object' ? payload.drift : null,
               // 解析相关的提示（旧绑定按清单调整 / 清单损坏等）只新增字段，空数组也要覆盖旧值。
               boardNotices: arr(payload.notices),
+              // DEC-043：顶层只读 view.rowBy 只作默认视图（缺省 stage）；用户切换保存在 viewMode，不写回。
+              rowByDefault: normalizeRowBy(obj(payload.view).rowBy),
               boardLoading: false,
               boardError: null
             }))
@@ -1433,7 +1615,9 @@ window.__ModuleLoader__.load({
             importMessage: '',
             // 切换项目必须丢掉上一个项目的解析提示，等 /board 返回本项目的 notices。
             boardNotices: [],
-            expanded: {}
+            expanded: {},
+            // DEC-043：切项目后重新跟随该项目 /board 的 view.rowBy 默认。
+            viewMode: null
           }
         })
       }
@@ -1602,6 +1786,7 @@ window.__ModuleLoader__.load({
           diagnostics: null,
           boardLoading: true,
           boardError: null,
+          viewMode: null,
           notice: `已绑定「${newName || '新项目'}」${importOk
             ? `，已导入 ${num(importBody.items)} 条看板记录`
             : '；导入未完成，可在空态里点“导入看板数据”'}；若列表里还没有它，等宿主重载插件配置后点“刷新”`,
@@ -1714,6 +1899,7 @@ window.__ModuleLoader__.load({
             currentId: removedCurrent ? (remaining[0] ? text(obj(remaining[0]).id) : null) : prev.currentId,
             board: removedCurrent ? null : prev.board,
             diagnostics: removedCurrent ? null : prev.diagnostics,
+            viewMode: removedCurrent ? null : prev.viewMode,
             pickerOpen: false,
             notice: `已移除绑定「${text(name, id)}」（本地项目文件未改动）`,
             reloadTick: num(prev.reloadTick) + 1
@@ -1874,7 +2060,26 @@ window.__ModuleLoader__.load({
       const current = projects.find((entry) => text(obj(entry).id) === text(page.currentId)) || null
       const board = page.board && typeof page.board === 'object' ? page.board : null
       const items = board ? arr(board.items).filter((entry) => entry && typeof entry === 'object') : []
-      const matrix = buildMatrix(items, { query: page.searchQuery, adjustedOnly: page.filterAdjusted === true })
+      // DEC-043：默认视图来自 /board 顶层 view.rowBy（缺省 stage）；用户可在 stage/area/risk 之间切换。
+      const rowByDefault = normalizeRowBy(page.rowByDefault)
+      const activeView = normalizeViewMode(page.viewMode) || rowByDefault
+      const actionRowBy = activeView === 'area' ? 'area' : (activeView === 'stage' ? 'stage' : rowByDefault)
+      const matrix = buildMatrix(items, {
+        query: page.searchQuery,
+        adjustedOnly: page.filterAdjusted === true,
+        rowBy: actionRowBy
+      })
+      // 风险 / 缺口独立于行动矩阵：stage/area 视图不渲染 issue，risk 视图不渲染行动矩阵。
+      const riskView = buildRiskList(items, { query: page.searchQuery, adjustedOnly: page.filterAdjusted === true })
+      const switchView = (mode) => {
+        const next = normalizeViewMode(mode)
+        if (!next) return
+        setState((prev) => {
+          const currentView = normalizeViewMode(prev.viewMode) || normalizeRowBy(prev.rowByDefault)
+          if (currentView === next) return prev
+          return { ...prev, viewMode: next, activeCardKey: null, noteDraft: '', pickerOpen: false }
+        })
+      }
       // 诊断只来自 /board 顶层；缺失时 normalizeDiagnostics 返回 null，由 Diagnostics 降级为 items 口径的未归类数。
       const diagnostics = normalizeDiagnostics(page.diagnostics)
       const groups = board ? arr(board.groups).filter((entry) => entry && typeof entry === 'object') : []
@@ -1909,7 +2114,9 @@ window.__ModuleLoader__.load({
         subParts.push(`rev ${num(board.rev)}`)
         subParts.push(`${items.length} 条记录`)
         subParts.push(`阶段 ${num(matrix.stageCount)} / 门禁 ${num(matrix.gateCount)}`)
-        subParts.push(`每行${CN_COUNT[LANE_COLUMNS.length] || LANE_COLUMNS.length}列：${LANE_COLUMNS.map((column) => column.label).join(' · ')}`)
+        if (activeView === 'area') subParts.push(`工作流 ${num(matrix.areaCount)} 个`)
+        if (activeView === 'risk') subParts.push(`风险 / 缺口 ${num(riskView.total)} 条`)
+        else subParts.push(`每行${CN_COUNT[LANE_COLUMNS.length] || LANE_COLUMNS.length}列：${LANE_COLUMNS.map((column) => column.label).join(' · ')}`)
       }
       if (!current) subParts.push(phase === 'loading' ? '正在读取项目注册表…' : '还没有选中项目')
       const subText = subParts.filter(Boolean).join(' · ')
@@ -2019,43 +2226,90 @@ window.__ModuleLoader__.load({
             onPatch: patchCard
           })
         }
+        const renderRiskCard = (item, index) => {
+          const ck = `risk:${cardKeyOf(item, index)}`
+          return h(Card, {
+            key: ck,
+            cardKey: ck,
+            item,
+            lane: laneOf(item),
+            risk: true,
+            activeCardKey: page.activeCardKey,
+            noteDraft: page.noteDraft,
+            writeBusy: page.writeBusy === true,
+            onToggleEdit: toggleCardEdit,
+            onNoteChange: setNoteDraft,
+            onMove: moveCard,
+            onPatch: patchCard
+          })
+        }
         const hasSearch = text(page.searchQuery) !== ''
         const hasFilters = hasSearch || page.filterAdjusted === true
-        return h('div', { className: 'pbp-vstack' },
-          items.length > 0
-            ? h('div', { className: 'pbp-bar' },
-                h('input', {
-                  className: 'pbp-search',
-                  type: 'search',
-                  value: text(page.searchQuery),
-                  placeholder: '搜索 ID / 标题 / 备注…',
-                  'aria-label': '搜索看板卡片',
-                  onChange: (event) => setState((prev) => ({
-                    ...prev,
-                    searchQuery: text(event && event.target && event.target.value)
-                  }))
-                }),
-                h('button', {
-                  type: 'button',
-                  className: 'pbp-chip',
-                  'data-on': page.filterAdjusted === true ? 'true' : 'false',
-                  onClick: () => setState((prev) => ({ ...prev, filterAdjusted: prev.filterAdjusted !== true }))
-                }, `已调整 (${num(matrix.adjustedCount)})`),
-                h('button', {
-                  type: 'button',
-                  className: 'pbp-chip',
-                  'data-on': page.showDone === true ? 'true' : 'false',
-                  onClick: () => setState((prev) => ({ ...prev, showDone: prev.showDone !== true }))
-                }, `已完成行动项 (${matrix.doneItems.length})`),
-                hasFilters
-                  ? h('button', {
-                      type: 'button',
-                      className: 'pbp-chip',
-                      onClick: () => setState((prev) => ({ ...prev, searchQuery: '', filterAdjusted: false }))
-                    }, '清除筛选')
-                  : null)
-            : null,
+        const adjustedCount = activeView === 'risk' ? num(riskView.adjustedCount) : num(matrix.adjustedCount)
+        const tabs = h(ViewTabs, { viewMode: activeView, riskCount: riskView.total, onSwitch: switchView })
+        const searchBar = items.length > 0
+          ? h('div', { className: 'pbp-bar' },
+              h('input', {
+                className: 'pbp-search',
+                type: 'search',
+                value: text(page.searchQuery),
+                placeholder: '搜索 ID / 标题 / 备注…',
+                'aria-label': '搜索看板卡片',
+                onChange: (event) => setState((prev) => ({
+                  ...prev,
+                  searchQuery: text(event && event.target && event.target.value)
+                }))
+              }),
+              h('button', {
+                type: 'button',
+                className: 'pbp-chip',
+                'data-on': page.filterAdjusted === true ? 'true' : 'false',
+                onClick: () => setState((prev) => ({ ...prev, filterAdjusted: prev.filterAdjusted !== true }))
+              }, `已调整 (${adjustedCount})`),
+              activeView === 'risk'
+                ? null
+                : h('button', {
+                    type: 'button',
+                    className: 'pbp-chip',
+                    'data-on': page.showDone === true ? 'true' : 'false',
+                    onClick: () => setState((prev) => ({ ...prev, showDone: prev.showDone !== true }))
+                  }, `已完成行动项 (${matrix.doneItems.length})`),
+              hasFilters
+                ? h('button', {
+                    type: 'button',
+                    className: 'pbp-chip',
+                    onClick: () => setState((prev) => ({ ...prev, searchQuery: '', filterAdjusted: false }))
+                  }, '清除筛选')
+                : null)
+          : null
+        if (activeView === 'risk') {
+          const severityText = riskView.severities.map((entry) => `${entry.label} ${entry.count}`).join(' · ')
+          return h('div', { className: 'pbp-vstack', 'data-active-view': 'risk' },
+            tabs,
+            searchBar,
+            h('div', { className: 'pbp-risk', 'data-risk-view': 'true' },
+              h('div', { className: 'pbp-riskhead' },
+                h('span', { className: 'pbp-risktitle' }, `风险 / 缺口 · ${num(riskView.total)} 条`),
+                severityText ? h('span', { className: 'pbp-risksev' }, `严重度：${severityText}`) : null,
+                h('span', { className: 'pbp-risksum' }, '不计入行动待办分母')),
+              riskView.items.length === 0
+                ? h('span', { className: 'pbp-none' }, hasFilters ? '没有匹配的风险 / 缺口' : '暂无风险 / 缺口')
+                : h('div', { className: 'pbp-dgrid' },
+                    riskView.items.map((it, idx) => renderRiskCard(it, idx)))))
+        }
+        return h('div', { className: 'pbp-vstack', 'data-active-view': activeView },
+          tabs,
+          searchBar,
           h(Diagnostics, { diag: diagnostics, unassignedCount: num(matrix.unassignedOpenTotal) }),
+          // DEC-043：area 视图以流程条保留 8 个阶段/门禁节点信息；stage 视图节点就是矩阵行。
+          activeView === 'area'
+            ? h(FlowBar, {
+                rows: matrix.stageRows,
+                nodes: matrix.nodes,
+                stageCount: matrix.stageCount,
+                gateCount: matrix.gateCount
+              })
+            : null,
           h(Matrix, {
             matrix,
             expanded: page.expanded,
@@ -2091,8 +2345,10 @@ window.__ModuleLoader__.load({
           // DEC-039：未归类非完成项只在矩阵的“未归类 / 待归属”行渲染一次；旧平铺抽屉入口已移除，避免同卡出现两处。
           h(GroupsLine, { groups }),
           h(Legend, {
+            rowBy: activeView,
             stageCount: matrix.stageCount,
             gateCount: matrix.gateCount,
+            areaCount: matrix.areaCount,
             nodeDoneCount: matrix.nodeDoneCount,
             nodeCount: matrix.nodeCount,
             actionDoneCount: matrix.doneItems.length
@@ -2113,11 +2369,11 @@ window.__ModuleLoader__.load({
       const writeError = page.writeError && typeof page.writeError === 'object' ? page.writeError : null
       const undoItem = page.undoItem && typeof page.undoItem === 'object' ? page.undoItem : null
 
-      return h('div', { className: 'pbp-root', tabIndex: -1, onKeyDown },
+      return h('div', { className: 'pbp-root', tabIndex: -1, onKeyDown, 'data-view': activeView },
         h('style', null, STYLES),
         h('div', { className: 'pbp-head' },
           h('div', null,
-            h('div', { className: 'pbp-h1' }, '项目进度看板', h('span', { className: 'pbp-h2' }, ' · 按流程节点')),
+            h('div', { className: 'pbp-h1' }, '项目进度看板', h('span', { className: 'pbp-h2' }, ` · ${VIEW_LABEL[activeView]}`)),
             h('div', { className: 'pbp-sub' }, subText)),
           h('div', { className: 'pbp-acts' },
             picker,

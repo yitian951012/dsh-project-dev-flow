@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { validateManifest } from '../scripts/import-board.mjs'
 
 const IMPORT = fileURLToPath(new URL('../scripts/import-board.mjs', import.meta.url))
 const ADAPT = fileURLToPath(new URL('../scripts/adapt-project.mjs', import.meta.url))
@@ -78,6 +79,64 @@ test('清单角色与表头不符时不乱解析：跳过并计数', () => {
   const board = JSON.parse(readFileSync(join(root, '.dsh', 'project-board', 'board.json'), 'utf8'))
   assert.equal(board.items.length, 0, '不匹配的表不得产出卡片')
   assert.ok(built.stdout.includes('跳过') || built.stdout.includes('认不出'), '要给出跳过诊断')
+})
+
+test('DEC-043 manifest.rowBy：缺省允许，合法值 stage/area 通过，未知值报错', () => {
+  // 缺省：不写 rowBy 是合法的（默认 stage 由使用方决定，不落盘）。
+  assert.deepEqual(validateManifest({ schemaVersion: 1 }), { ok: true, error: null })
+  // 合法值
+  for (const rowBy of ['stage', 'area']) {
+    assert.deepEqual(validateManifest({ schemaVersion: 1, rowBy }), { ok: true, error: null }, `rowBy=${rowBy} 应合法`)
+    assert.equal(validateManifest({ schemaVersion: 1, rowBy, tables: [{ role: 'status', file: 'STATUS.md' }] }).ok, true)
+  }
+  // 未知值 / 错类型一律报错，并给出可读原因（不静默回退）
+  for (const rowBy of ['column', 'STAGE', 'AREA', '', ' area', null, 1, true, {}, [], ['area']]) {
+    const checked = validateManifest({ schemaVersion: 1, rowBy })
+    assert.equal(checked.ok, false, `rowBy=${JSON.stringify(rowBy)} 必须报错`)
+    assert.match(checked.error, /rowBy/, '错误信息要指明是 rowBy')
+  }
+  // schemaVersion 仍为 1：不因新增可选键升版
+  assert.equal(validateManifest({ schemaVersion: 2, rowBy: 'area' }).ok, false)
+})
+
+test('DEC-043 适配脚本：--write 原样保留已有 rowBy，--rebind 也不丢；原本没有则不写', () => {
+  const root = fixture()
+  const manifestDir = join(root, '.dsh', 'project-board')
+  mkdirSync(manifestDir, { recursive: true })
+  const manifestPath = join(manifestDir, 'manifest.json')
+  const original = {
+    schemaVersion: 1,
+    docsRoot: 'docs',
+    boardPath: '.dsh/project-board/board.json',
+    rowBy: 'area',
+    tables: [
+      { role: 'status', file: 'STATUS.md' },
+      { role: 'wbs', file: 'TASKS.md' }
+    ]
+  }
+  writeFileSync(manifestPath, `${JSON.stringify(original, null, 2)}\n`)
+
+  // --write（不重绑）：rowBy 原样保留
+  const write = spawnSync(process.execPath, [ADAPT, '--root', root, '--write'], { encoding: 'utf8' })
+  assert.equal(write.status, 1, '只有 2 个角色，仍按角色缺口退出 1')
+  const afterWrite = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  assert.equal(afterWrite.rowBy, 'area', '--write 必须原样保留 manifest.rowBy')
+  assert.equal(afterWrite.schemaVersion, 1, 'schemaVersion 仍为 1')
+  assert.deepEqual(afterWrite.tables, original.tables)
+
+  // --rebind：重写 tables 也不丢 rowBy
+  const rebind = spawnSync(process.execPath, [ADAPT, '--root', root, '--write', '--rebind'], { encoding: 'utf8' })
+  assert.equal(rebind.status, 1)
+  const afterRebind = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  assert.equal(afterRebind.rowBy, 'area', '--rebind 不得丢 manifest.rowBy')
+  assert.deepEqual(afterRebind.tables.map((t) => t.role).sort(), ['status', 'wbs'])
+
+  // 原本没有 rowBy：--write 后也不凭空写入
+  const plainRoot = fixture()
+  const plainRun = spawnSync(process.execPath, [ADAPT, '--root', plainRoot, '--write'], { encoding: 'utf8' })
+  assert.equal(plainRun.status, 1)
+  const plainManifest = JSON.parse(readFileSync(join(plainRoot, '.dsh', 'project-board', 'manifest.json'), 'utf8'))
+  assert.equal(Object.hasOwn(plainManifest, 'rowBy'), false, '原清单没有 rowBy 时 --write 不得写入该键')
 })
 
 test('适配脚本：坏清单保留 invalid 状态，--write 不得覆盖', () => {

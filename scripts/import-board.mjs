@@ -116,7 +116,9 @@ const DEFAULT_BOARD_REL = join('.dsh', 'project-board', 'board.json')
 const manifestCache = new Map()
 
 const MANIFEST_ROLES = new Set(['status', 'wbs', 'decisions', 'issues', 'next'])
-const MANIFEST_KEYS = new Set(['schemaVersion', 'projectId', 'docsRoot', 'boardPath', 'tables', 'stageMap'])
+const MANIFEST_KEYS = new Set(['schemaVersion', 'projectId', 'docsRoot', 'boardPath', 'tables', 'stageMap', 'rowBy'])
+/** 看板分组维度（DEC-043）：只影响界面按哪一维分行，不改变 board.json 的任何字段。 */
+export const ROW_BY_VALUES = ['stage', 'area']
 const plainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
 /** 清单结构校验：解析成功不等于结构合法；错类型不能拖到 buildBoard 才炸。 */
@@ -140,6 +142,9 @@ export function validateManifest(value) {
         return { ok: false, error: `tables[${i}] 必须包含合法 role 与非空 file 字符串` }
       }
     }
+  }
+  if (value.rowBy !== undefined && !ROW_BY_VALUES.includes(value.rowBy)) {
+    return { ok: false, error: `rowBy 只能是 ${ROW_BY_VALUES.join(' 或 ')}（当前：${JSON.stringify(value.rowBy)}）` }
   }
   if (value.stageMap !== undefined) {
     if (!plainObject(value.stageMap)) return { ok: false, error: 'stageMap 必须是对象' }

@@ -2,7 +2,7 @@ import { existsSync, statSync, unlinkSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildBoard, buildBoardDiagnostics, emptyBoardDiagnostics, resolveProjectPaths } from './scripts/import-board.mjs'
+import { buildBoard, buildBoardDiagnostics, emptyBoardDiagnostics, loadManifest, resolveProjectPaths } from './scripts/import-board.mjs'
 import { scaffoldDocs } from './scripts/scaffold-docs.mjs'
 import { mergeProjects, readRegistry, registryPath, uniqueProjectId, updateRegistry } from './scripts/project-registry.mjs'
 import { inspectPathContainment } from './scripts/path-guard.mjs'
@@ -240,25 +240,26 @@ export function losslessJson(value) {
 
 export function summarizeBoard(board) {
   const items = (Array.isArray(board?.items) ? board.items : []).filter((i) => i && typeof i === 'object')
-  const open = items.filter((i) => (i.overlay?.lane ?? i.derived?.lane) !== 'done' && i.kind !== 'stage' && i.kind !== 'gate')
+  const actions = items.filter((i) => i.kind !== 'stage' && i.kind !== 'gate' && i.kind !== 'issue')
+  const risks = items.filter((i) => i.kind === 'issue')
+  const laneOf = (it) => it.overlay?.lane ?? it.derived?.lane ?? 'todo'
+  const open = actions.filter((i) => laneOf(i) !== 'done')
   const lanes = {}
-  for (const it of items) {
-    // 与矩阵同口径：项目菜单只统计非节点记录，stage/gate 不进入开放列计数。
-    if (it.kind === 'stage' || it.kind === 'gate') continue
-    const lane = it.overlay?.lane ?? it.derived?.lane ?? 'todo'
-    lanes[lane] = (lanes[lane] ?? 0) + 1
-  }
+  for (const it of actions) lanes[laneOf(it)] = (lanes[laneOf(it)] ?? 0) + 1
+  const riskLanes = {}
+  for (const it of risks) riskLanes[laneOf(it)] = (riskLanes[laneOf(it)] ?? 0) + 1
   return losslessJson({
     schemaVersion: board?.schemaVersion,
     rev: board?.rev ?? 0,
     sourceSha: board?.source?.sha ?? '',
-    counts: { total: items.length, lanes },
+    // 行动口径与矩阵/风险视图一致：节点不进 lanes，issue 独立计 risks，不混入行动待办。
+    counts: { total: items.length, lanes, risks: { total: risks.length, lanes: riskLanes } },
     groups: Array.isArray(board?.groups) ? board.groups : [],
     open: open.slice(0, OPEN_LIMIT).map((it) => ({
       id: it.id,
       kind: it.kind,
       title: it.title,
-      lane: it.overlay?.lane ?? it.derived?.lane ?? 'todo',
+      lane: laneOf(it),
       note: it.overlay?.note ?? null,
       status: it.derived?.status ?? null,
       anchor: it.anchor ?? null
@@ -507,8 +508,12 @@ export function createBoardRoutes(config, runtime = {}) {
     if (drift) drift.orphanBoard = orphanBoardFile(target.root, target.boardPath)
     // 诊断是响应层附加的只读字段：不写回 board.json，v1 契约字段不加不改。
     const diagnostics = computeBoardDiagnostics(target.root, target.docs)
+    // DEC-043：分组维度是 manifest 的可选声明，只在响应里以只读 view 暴露，不写回 board.json。
+    // 清单缺失或无效时回退默认 stage（与 manifestState 的 notice 一起看）。
+    const manifest = loadManifest(target.root)
+    const view = { rowBy: manifest?.rowBy ?? 'stage' }
     // notices 只新增字段：让面板能看到“旧绑定按清单调整 / 清单损坏回默认 / 路径越界”。
-    sendJson(response, 200, { ok: true, board: read.board, drift, diagnostics, notices: target.notices })
+    sendJson(response, 200, { ok: true, board: read.board, drift, diagnostics, view, notices: target.notices })
   }
 
   const projectsHandler = (request, response) => {

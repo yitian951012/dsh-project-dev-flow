@@ -212,6 +212,8 @@ function main(argv) {
       schemaVersion: 1,
       docsRoot: docsRel || 'docs',
       boardPath: manifest?.boardPath || '.dsh/project-board/board.json',
+      // DEC-043：rowBy 是项目侧显式选择，--write / --rebind 都原样保留；原本没有就不写。
+      ...(manifest?.rowBy !== undefined ? { rowBy: manifest.rowBy } : {}),
       tables,
       ...(stageMap ? { stageMap } : {})
     }

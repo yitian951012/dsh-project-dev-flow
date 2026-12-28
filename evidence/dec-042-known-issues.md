@@ -13,7 +13,7 @@
 - `buildBoardDiagnostics` 对 manifest 绑定角色解析出 0 行产生告警（例如 04 待裁决为 bullet 时“待裁决 0”不再静默）。
 - `LANE_BY` 增加 `issue:hold → blocked`（原 3 条 issue hold 误落 todo）。
 - `summarizeBoard` 的 lanes 与矩阵统一为非节点口径（stage/gate 不计入开放列）。
-- 跳过表诊断按文件去重并只展示前 5 个唯一文件 + `等 N 个文件`，避免 685 张跳过表铺满首屏。
+- 跳过表诊断按文件去重并只展示前 5 个唯一文件 + `等 N 个文件`，避免项目管理看板的 685 张跳过表铺满首屏（皮套人实际为 6 张，均 header-mismatch）。
 
 ### 前端
 
