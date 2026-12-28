@@ -43,6 +43,14 @@
   },
   "release": {
     "current": {
+      "version": "4.0.2",
+      "status": "local-candidate-not-published",
+      "npmPublishExecutedByAgent": false,
+      "tag": null,
+      "githubRelease": null,
+      "note": "DEC-039/040：看板归类 P0 止血（未归类/待归属常驻行、只读映射诊断、最小语义纠偏）；版本 4.0.2 本地候选，未推送、未建 tag/Release、未发布 npm。4.0.1 已发布回读见 release.previous 与 evidence/release-4.0.1.*。"
+    },
+    "previous": {
       "version": "4.0.1",
       "status": "github-released-and-npm-published-automatically",
       "npmPublishExecutedByAgent": false,
@@ -79,44 +87,6 @@
         "note": "GitHub Actions OIDC Trusted Publishing 自动发布成功；agent 未执行本地/手动 npm publish。registry tarball 与 GitHub Release 附件不是同一字节包，见 evidence/npm-publication-4.0.1.md。"
       },
       "note": "DEC-035/036/037/038：DSH 0.4.0-rc.1 适配；GitHub Release v4.0.1 Latest，npm 4.0.1 latest 由 GitHub Actions OIDC 自动发布；发布回读见 evidence/release-4.0.1.* 与 npm-publication-4.0.1.md。未来 DSH 版本只设下界准入，按 AUTHORING §10.2.1 每版轻量烟测后更新已验证状态。"
-    },
-    "previous": {
-      "version": "4.0.0",
-      "status": "github-released-and-npm-published-automatically",
-      "npmPublishExecutedByAgent": false,
-      "tag": "v4.0.0",
-      "tagObject": "66a4b11528b5a2987697fd45807c487c7952b953",
-      "commit": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
-      "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0",
-      "publishedAt": "2026-12-20T12:10:32Z",
-      "isLatest": true,
-      "isDraft": false,
-      "isPrerelease": false,
-      "assetSize": 7341425,
-      "assetDigest": "sha256:279bf825783579e7b9009729db62dfb3e3291f75bdd709b2b907824187d1da51",
-      "assetName": "yitian951012-dsh-project-dev-flow-4.0.0.tgz",
-      "npm": {
-        "status": "published-automatically-via-github-actions-oidc",
-        "observedVersion": "4.0.0",
-        "observedLatest": "4.0.0",
-        "publishedAt": "2026-12-20T12:13:04Z",
-        "npmUser": "GitHub Actions",
-        "gitHead": "9d6f00f927c9e59e4f267b08a10a42d26970c889",
-        "integrity": "sha512-7UuWRfaRMC0fmG+Av8GQlIEmSVdjXsc4kMqOizWYKi2/WoRMdjujNDWeJhot/MkiBZbBMDT2RR4roKGukZ0dnQ==",
-        "shasum": "8a64eec1a21037b285edd17a571e034f453f8640",
-        "fileCount": 222,
-        "unpackedSize": 9536063,
-        "registryTarballSha256": "1facd8e5e46eca04156d1db15f348557d6b5dfe6a55ff20ce16ca63c9a047f06",
-        "attestationsCount": 2,
-        "predicateTypes": [
-          "npm-publish-v0.1",
-          "slsa-provenance-v1"
-        ],
-        "workflowRunId": 50623313112,
-        "workflowRunConclusion": "success",
-        "note": "GitHub Actions OIDC Trusted Publishing 自动发布成功；agent 未执行本地/手动 npm publish。旧的手动 npm 发布规则已按用户指示取消；AUTHORING §10.3 与 workflow 注释已更新。"
-      },
-      "note": "DEC-028/029/030：4.0.0 阶段顾问大更新 + 用户文档通俗化；GitHub Release v4.0.0 已发布并回读；npm 4.0.0 latest 已由 GitHub Actions 自动发布，带 SLSA provenance v1；记录 evidence/release-4.0.0.* 与 evidence/npm-publication-4.0.0.md"
     }
   },
   "hostContracts": {

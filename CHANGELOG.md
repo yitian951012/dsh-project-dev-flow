@@ -1,13 +1,13 @@
 # CHANGELOG
 
-## 未发布 — 看板归类 P0 止血（DEC-039，`feature/board-p0` 候选）
+## 4.0.2 — 2026-12-28（看板归类 P0 止血；DEC-039 / DEC-040，本地候选未发布）
 
-**只做建议稿 P0，不含 P1 工作流视图/五队列/风险与文档分域。** 版本号保持 `4.0.1`，未发布、未推送；先独立工作树实现与验证，版本号与发布另行决定。
+**只做建议稿 P0，不含 P1 工作流视图/五队列/风险与文档分域。** 版本号 `4.0.2`（DEC-040）；本地候选，未推送、未建 tag/Release、未发布 npm。
 
 - **未归类可见可操作**：总览矩阵底部新增常驻「未归类 / 待归属」行（存在未完成未归类非节点项时出现），显示三列计数与卡片，卡片仍可调整/拖拽/备注/撤销（只写 overlay，遵守 `ifRev`/`opId`；节点不可移列、Agent 不可 done）；移除旧平铺「未映射」抽屉，避免同卡出现两处。
 - **最小语义纠偏**：第一列改名为「待办 / 进行中 / 待验收（合并列，原始队列见卡片）」并移除「可开工」文案；卡片显示证据状态、原始队列与人工覆盖（「人工：X（文档：Y）」）；节点完成数（`节点已完成 X/Y`）与行动项完成数（`已完成行动项 N`）分开。
 - **只读映射诊断**：`buildBoardDiagnostics(root)` 输出 docs 覆盖、stageMap 每键命中/目标有效性、零命中键、无效目标键、已归类/未归类数、跳过表与 warnings；`/project-board/board` 响应顶层增加 `diagnostics`（计算失败降级为空诊断，不影响 board 读取/drift），**不写入 board.json、不改 schema v1 字段**。`adapt-project` 只为有真实命中且目标存在的默认键生成 `stageMap`，对已有 manifest 的零命中键显式告警但不自动改配置。
-- **验证**：工作树 `node scripts/verify.mjs --json` exit 0（validate / sources / lock / patch / 测试 392/392 / test:source 2/2 / pack 231 files）；`node scripts/smoke-profile.mjs` exit 0；新增 `tests/board-diagnostics.test.mjs`，更新 `board-adapt` 与 `client-panel` 测试。详细证据见 `evidence/p0-board-classification.md`。
+- **验证**：工作树 `node scripts/verify.mjs --json` exit 0（validate / sources / lock / patch / 测试 392/392 / test:source 2/2 / pack 232 files）；`node scripts/smoke-profile.mjs` exit 0；新增 `tests/board-diagnostics.test.mjs`，更新 `board-adapt` 与 `client-panel` 测试。详细证据见 `evidence/p0-board-classification.md`。
 - **未验证**：真实桌面 GUI 截图/交互、皮套人真实同步/写操作、P1 目标态、正式发布。
 
 ## 4.0.1 — 2026-12-27（DSH 0.4.0-rc.1 适配 + 移除最大适配版本；GitHub Release 发布）

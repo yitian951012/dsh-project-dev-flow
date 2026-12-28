@@ -2,7 +2,7 @@
 
 这份指南帮你安全地换版本：先判断要不要升，再备份、安装、确认结果；要退回旧版时，也告诉你“换回程序”和“恢复数据”各自能做什么。
 
-> 当前版本：**4.0.1**。从 [GitHub Release v4.0.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.1) 下载 `yitian951012-dsh-project-dev-flow-4.0.1.tgz` 安装；**npm 上 4.0.1 由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 可信发布并生成来源证明**（不需要本地手动 `npm publish`）。4.0.0 仍可从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 或 npm 精确安装。4.0.1 与 4.0.0 的看板数据和用法兼容，详见 [CHANGELOG](CHANGELOG.md)。第一次安装看 [README](README.md)；日常操作看 [用户使用手册](detail/DETAIL.md)；发布回读见 [证据索引](evidence/README.md)。
+> 当前仓库版本：**4.0.2（本地候选，尚未发布）**。公开已发布版本仍是 **4.0.1**：从 [GitHub Release v4.0.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.1) 下载 `yitian951012-dsh-project-dev-flow-4.0.1.tgz` 安装；**npm 上 4.0.1 由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 可信发布并生成来源证明**（不需要本地手动 `npm publish`）。4.0.0 仍可从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 或 npm 精确安装。4.0.2 与 4.0.1 的看板数据和用法兼容，详见 [CHANGELOG](CHANGELOG.md)。第一次安装看 [README](README.md)；日常操作看 [用户使用手册](detail/DETAIL.md)；发布回读见 [证据索引](evidence/README.md)。
 
 ## 1. 先看：我该用哪个版本？
 
@@ -10,13 +10,14 @@
 
 | 你现在的情况 | 建议装什么 | 怎么装 |
 | :--- | :--- | :--- |
-| 在用 4.0.0 或更早版本，DSH 是 `0.4.0-rc.1` 或更新 | **4.0.1** | 下载 v4.0.1 Release 的 tgz，或 `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.1`（见第 4 节） |
+| 在用 4.0.0 或更早版本，DSH 是 `0.4.0-rc.1` 或更新 | **4.0.2 本地候选** | 当前仓库尚未发布，需在 Plugins 面板本地安装指向本仓库；公开版 4.0.1 见下 |
 | 仍在 DSH `0.3.0-rc.4`，想装公开版 | **4.0.0** | 下载 v4.0.0 Release 的 tgz，或 npm 精确安装 `@yitian951012/dsh-project-dev-flow@4.0.0`（见第 4 节） |
-| 想用 npm 自动安装 | **4.0.1** | `@yitian951012/dsh-project-dev-flow@4.0.1`（由正式 GitHub Release 自动发布并带来源证明） |
+| 想用 npm 自动安装 | **4.0.1** | `@yitian951012/dsh-project-dev-flow@4.0.1`（由正式 GitHub Release 自动发布并带来源证明；4.0.2 尚未发布） |
 | 还在用 DSH `0.3.0-rc.2`，暂时不升级宿主 | 可以继续用 `3.9.0` | 从 npm 精确安装 `@yitian951012/dsh-project-dev-flow@3.9.0`；它更旧，不含之后的适配和改进 |
 
-## 2. 从 4.0.0 升到 4.0.1，有什么变化？
+## 2. 从 4.0.1 升到 4.0.2（本地候选），以及 4.0.0 升到 4.0.1
 
+- **4.0.2（本地候选，未发布）**：看板新增未归类/待归属常驻行、只读映射诊断与最小语义纠偏；不改变看板 schema v1，不自动迁移数据。4.0.2 尚未发布，需在 Plugins 面板本地安装指向本仓库。
 - **移除 DSH 最大适配版本**：`engines.dsh` 由带最大上界的范围改为 `>=0.2.3-alpha.3`，只保留最低版本要求；当前已校验 DSH `0.4.0-rc.1`。只要 DSH 底层没有完全重构，高于下界的版本按准入处理（不逐版实测）。
 - **用法和数据不变**：看板仍是 schema v1，已有项目绑定、备注、移列和 `docs/` 都不需要迁移；4.0.0 的阶段顾问与自动咨询行为不变。升级后新开一个会话即可。
 - **详细兼容说明**：见 [4.0.1 适配证据](evidence/compat-4.0.1-dsh-0.4.0-rc.1.md)。

@@ -27,7 +27,7 @@
     },
     {
       "path": "docs/02_入口_决策登记.md",
-      "sha256": "1276bacf568b0ee67948dd5b8e20231343046c65a569fef8ae70b1fa6a4ba6de",
+      "sha256": "f191bc7c14863cbe6cac160f23176f1da6448ccabd7b1c549d523d19a99189d2",
       "lifecycle": "active",
       "disposition": "method",
       "targets": [

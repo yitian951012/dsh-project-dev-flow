@@ -4,15 +4,15 @@
 
 **它帮你把下一步想清楚，但不替你做决定。** 是否需要、做成什么样、能不能验收，最后都由你点头；它不会把没验证的结果说成“完成”。
 
-> **当前版本：4.0.1（GitHub Release v4.0.1，DSH `0.4.0-rc.1` 适配）。** 4.0.1 在 4.0.0 基础上移除 DSH 最大适配版本，只保留最低版本要求 `>=0.2.3-alpha.3`，并已校验当前 DSH `0.4.0-rc.1`。阶段顾问等 4.0.0 能力不变，详见 [CHANGELOG](CHANGELOG.md)。
+> **当前仓库版本：4.0.2（本地候选，尚未发布；看板归类 P0 止血）。** 公开可装版本仍是 **4.0.1**（GitHub Release 与 npm 已发布）；4.0.2 在 4.0.1 基础上增加未归类/待归属常驻行、只读映射诊断与最小语义纠偏，详见 [CHANGELOG](CHANGELOG.md)。4.0.1 在 4.0.0 基础上移除 DSH 最大适配版本，只保留最低版本要求 `>=0.2.3-alpha.3`，并已校验当前 DSH `0.4.0-rc.1`。
 
 ## 先看这里：我该装哪个版本？
 
 | 你的情况 | 装什么 | 怎么装 |
 | :--- | :--- | :--- |
-| 在 DSH `0.4.0-rc.1` 或更新的 DSH 上使用 | **4.0.1** | 从 [GitHub Release v4.0.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.1) 下载 `yitian951012-dsh-project-dev-flow-4.0.1.tgz` 安装，或用 npm 精确安装（见下方） |
+| 在 DSH `0.4.0-rc.1` 或更新的 DSH 上使用 | **4.0.2 本地候选** | 当前仓库尚未发布，需在 Plugins 面板本地安装指向本仓库，或 `dsh plugin --profile <你的 profile> add <本仓库绝对路径>`；公开安装请用 4.0.1 |
 | 在 DSH `0.3.0-rc.4` 上使用 | **4.0.0** | 从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 下载 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`，或精确安装 npm `@yitian951012/dsh-project-dev-flow@4.0.0` |
-| 想用 npm 自动安装 | **4.0.1** | `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.1`；由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 发布并带来源证明 |
+| 想用 npm 自动安装 | **4.0.1** | `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.1`；由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 发布并带来源证明（4.0.2 尚未发布） |
 
 - **环境要求**：本次已校验运行时：`0.4.0-rc.1`，已验证 Node `24.22.3`。DSH 要求 `>=0.2.3-alpha.3`（只设最低版本，不设最大适配版本）；Node.js 要求 `^24.22.3 || >=26.13.1`；低于 `0.2.3-alpha.3` 的旧版本会被拒绝。
 - **GitHub Release 安装（推荐，4.0.1）**：先下载 [GitHub Release v4.0.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.1) 里的 `yitian951012-dsh-project-dev-flow-4.0.1.tgz`，然后运行：
