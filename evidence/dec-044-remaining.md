@@ -26,10 +26,10 @@
 
 | 命令 / 检查 | 结果 |
 | :--- | :--- |
-| `node scripts/run-tests.mjs` | **423/423 pass** |
+| `node scripts/run-tests.mjs` | **425/425 pass**（含评审修复测试） |
 | `node --test tests/client-panel.test.mjs` | **47/47 pass** |
 | `node --test tests/composer-entry.test.mjs tests/compatibility.test.mjs` | **29/29 pass** |
-| `node scripts/verify.mjs --json` | **exit 0**；validate / sources / lock / patch 通过；单测 423/423；来源集成 2/2；pack 239 files |
+| `node scripts/verify.mjs --json` | **exit 0**；validate / sources / lock / patch 通过；单测 425/425；来源集成 2/2；pack 240 files |
 | `node scripts/smoke-profile.mjs` | **exit 0**；11 项断言通过 |
 | 只读 `buildBoard('E:/dsh-workspace/皮套人')` | 101 条（100 + OPEN-13 decision）；`docs.files` 47 份/5 登记/42 参考；04 文件 parsed=1；decisions 零行告警消失 |
 | 只读 `buildBoardDiagnostics('E:/dsh-workspace/皮套人')` | discovered=47、registered=5、files=47；OPEN-13 lane=decision；无 decisions 零行告警 |

@@ -854,6 +854,8 @@ test('3.1.0 写通道 UI：显示 overlay 标记/备注，支持移列、保存�
 test('3.1.0 深度优化 UI：Drift 提示与同步复用、未归类行常驻与已完成行动项抽屉、搜索与解绑按钮', async () => {
   const requests = []
   let boardGetCount = 0
+  let currentBoard = null
+  let synced = false
   const serverBoard = {
     schemaVersion: 1,
     rev: 1,
@@ -876,10 +878,12 @@ test('3.1.0 深度优化 UI：Drift 提示与同步复用、未归类行常驻�
     }
     if (url.includes('/project-board/board')) {
       boardGetCount += 1
-      return { status: 200, body: { ok: true, board: serverBoard, drift: { checked: true, hasDrift: true } } }
+      return { status: 200, body: { ok: true, board: currentBoard ?? serverBoard, drift: { checked: true, hasDrift: !synced } } }
     }
     if (url.includes('/project-board/import')) {
-      return { status: 200, body: { ok: true, rev: 2, noop: false, items: 4, board: { ...serverBoard, rev: 2 } } }
+      synced = true
+      currentBoard = { ...serverBoard, rev: 2 }
+      return { status: 200, body: { ok: true, rev: 2, noop: false, items: 4, board: currentBoard } }
     }
     if (url.includes('/project-board/unbind')) {
       return { status: 200, body: { ok: true, removed: 'p1' } }
@@ -902,12 +906,13 @@ test('3.1.0 深度优化 UI：Drift 提示与同步复用、未归类行常驻�
     assert.equal(elementsByClass(app.getTree(), 'pbp-card')
       .filter((el) => el.props['data-card-id'] === 'ORPHAN-1').length, 1, '未归类卡片默认只渲染一次')
 
-    // 2) 点击「立即同步文档」直接复用 import 返回的 board，不额外再发 GET /board
+    // 2) 点击「立即同步文档」复用 import 返回的 board；import 不带 diagnostics 时触发一次 GET /board 刷新诊断
     const beforeGets = boardGetCount
     const syncBtn = findByText(elementsByClass(app.getTree(), 'pbp-drift')[0], '立即同步文档')
     syncBtn.props.onClick()
     await flush()
-    assert.equal(boardGetCount, beforeGets, 'import 返回 board 后不应重复 GET /board')
+    await flush()
+    assert.equal(boardGetCount, beforeGets + 1, 'import 不带 diagnostics 时应补一次 GET /board 刷新诊断')
     assert.equal(elementsByClass(app.getTree(), 'pbp-drift').length, 0, '同步后应消除 drift 提醒')
     assert.match(texts(app.getTree()).join(' '), /rev 2/)
 

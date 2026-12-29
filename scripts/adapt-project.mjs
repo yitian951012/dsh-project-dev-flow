@@ -185,8 +185,10 @@ function main(argv) {
   const zeroHitKeys = Array.isArray(diagnostics?.mapping?.zeroHitKeys) ? diagnostics.mapping.zeroHitKeys : []
   const invalidTargetKeys = Array.isArray(diagnostics?.mapping?.invalidTargetKeys) ? diagnostics.mapping.invalidTargetKeys : []
   let strictFailed = false
+  const diagnosticsUnavailable = !diagnostics
+    || (Array.isArray(diagnostics.warnings) && diagnostics.warnings.some((w) => String(w).startsWith('诊断不可用')))
   if (args.strict) {
-    if (!diagnostics) {
+    if (diagnosticsUnavailable) {
       strictFailed = true
       console.error('✘ --strict：映射诊断不可用，无法确认 stageMap 没有零命中键或无效目标键')
     } else if (zeroHitKeys.length > 0 || invalidTargetKeys.length > 0) {
@@ -200,6 +202,10 @@ function main(argv) {
   if (args.write) {
     const existingTables = Array.isArray(manifest?.tables) && manifest.tables.length > 0
     if (!existingTables && found.length === 0) { console.error('没有可写进清单的表，未写盘'); return 1 }
+    if (existingTables && args.rebind && found.length === 0) {
+      console.error('扫描不到任何可识别的表，拒绝用 --rebind 覆盖现有 tables，未写盘')
+      return 1
+    }
     if (existingTables && !args.rebind && found.length === 0) {
       console.log('ℹ 本次扫描未发现新表；已有 manifest 且未加 --rebind，保留现有 tables。')
     }

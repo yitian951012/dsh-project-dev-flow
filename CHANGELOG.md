@@ -1,8 +1,8 @@
 # CHANGELOG
 
-## 4.0.2 — 2026-12-28（看板归类 P0 止血；DEC-039 / DEC-040，本地候选未发布）
+## 4.0.2 — 2026-12-28（看板归类 P0 止血、五开放队列、工作流/风险/文档来源视图；DEC-039~044，本地候选未发布）
 
-**只做建议稿 P0，不含 P1 工作流视图/五队列/风险与文档分域。** 版本号 `4.0.2`（DEC-040）；本地候选，未推送、未建 tag/Release、未发布 npm。
+**本版在 P0 止血基础上完成五开放队列、工作流/风险/文档来源视图与文档治理；版本号 `4.0.2`（DEC-040）；本地候选，未推送、未建 tag/Release、未发布 npm。**
 
 - **未归类可见可操作**：总览矩阵底部新增常驻「未归类 / 待归属」行（存在未完成未归类非节点项时出现），显示五列计数与卡片，卡片仍可调整/拖拽/备注/撤销（只写 overlay，遵守 `ifRev`/`opId`；节点不可移列、Agent 不可 done）；移除旧平铺「未映射」抽屉，避免同卡出现两处。
 - **五开放队列（DEC-042）**：列改为待开始 / 进行中 / 待验收 / 阻塞 / 待裁决；`laneOf` 不再把 doing/verify 折叠进 todo，移列按钮增加 doing/verify；卡片显示证据状态、原始队列与人工覆盖；节点完成数（`节点已完成 X/Y`）与行动项完成数（`已完成行动项 N`）分开。`issue:hold` 归阻塞；菜单 lanes 与矩阵统一只统计非节点记录。
@@ -10,9 +10,10 @@
 - **后端修复（DEC-042）**：`buildBoard` 仅当 `stageMap` 目标存在于现存 stage/gate 时写入 `derived.stage`（无效目标不落盘但诊断仍报 `invalidTargetKeys`）；`adapt-project --strict` 对零命中键/无效目标键退出 1，普通模式兼容；`adapt-project` 复用 manifest 绑定与 `headerMatchesRole` 判定，避免 17 号表头变体误报缺 next；`skippedTables` 增加 `reason`（unrecognized-header / header-mismatch）；manifest 绑定角色解析 0 行时产生告警（如 04 待裁决为 bullet 时“待裁决 0”不再静默）。
 - **P1 第一批（DEC-043）**：manifest 增加 `rowBy: stage|area`（默认 stage，schemaVersion 1 不变）；`/board` 响应增加只读 `view.rowBy`；前端增加「按流程节点 / 按工作流 / 风险与缺口」三个视图：按工作流按 WBS 的 `区域` 分 10 行（阶段/门禁以流程条保留），风险与缺口独立展示严重度/证据/状态，不计入行动待办；`summarizeBoard` 的 lanes 与矩阵统一为行动口径，issue 独立计入 `risks`。
 - **剩余问题清空（DEC-044）**：04 待裁决 bullet 未决项解析为 `decision` 卡（仅未决、已裁/已关闭不生成）；`buildBoardDiagnostics.docs.files` 返回全部顶层 docs 的 `{path, registered, role, parsed}`；前端新增「文档来源」只读视图（47 份/5 登记/42 参考/跳过表原因）；五列窄屏 `@media` 横向滚动 + 最小列宽；搜索扩展到严重度/证据/工作流区域/验收标准。
-- **验证**：工作树 `node scripts/verify.mjs --json` exit 0（validate / sources / lock / patch / 测试 423/423 / test:source 2/2 / pack 239 files）；`node scripts/smoke-profile.mjs` exit 0；详细证据见 `evidence/p0-board-classification.md`、`evidence/doc-governance.md`、`evidence/dec-042-known-issues.md`、`evidence/dec-043-p1.md` 与 `evidence/dec-044-remaining.md`。
+- **评审修复（2026-12-29）**：`adapt --write --rebind` 空扫描拒绝写盘；`--strict` 识别诊断不可用并退出 1；导入无 diagnostics 时补一次 GET /board 刷新诊断；修正 CHANGELOG 4.0.2 标题/未验证项与 P1 事实矛盾。
+- **验证**：工作树 `node scripts/verify.mjs --json` exit 0（validate / sources / lock / patch / 测试 425/425 / test:source 2/2 / pack 240 files）；`node scripts/smoke-profile.mjs` exit 0；详细证据见 `evidence/p0-board-classification.md`、`evidence/doc-governance.md`、`evidence/dec-042-known-issues.md`、`evidence/dec-043-p1.md`、`evidence/dec-044-remaining.md` 与 `evidence/review-fixes.md`。
 - **文档治理（DEC-041）**：新增只读 `scripts/doc-lint.mjs`（默认 active ≤20 / ADR ≤4 预算、frontmatter、ADR 准入声明、索引/登记覆盖、精确重复与 canonical_for 冲突；`--strict` 将 warn 升为 error）与 `npm run doc:lint` / `doc:lint:strict`；ADR、docs-index、验证报告、项目档案模板改为默认合并/先查宿主/准入四问；四个流程技能默认写现有宿主、未批准提案进待裁决台账、不把实现切片另开 ADR；`adapt-project --write` 对已有 manifest 默认保留现有 `tables`，仅 `--rebind` 才重写绑定。未修改皮套人项目文件。
-- **未验证**：真实桌面 GUI 截图/交互、皮套人真实同步/写操作、P1 目标态、正式发布。
+- **未验证**：真实模型会话/自动顾问 E2E、皮套人真实同步/写操作、皮套人数据清理、4.0.2 正式发布；真实桌面已做只读截图复核（看板/插件版本），DEC-044 的 04 解析/文档来源/菜单口径仍需重启 DSH 后 live 复验。
 
 ## 4.0.1 — 2026-12-27（DSH 0.4.0-rc.1 适配 + 移除最大适配版本；GitHub Release 发布）
 

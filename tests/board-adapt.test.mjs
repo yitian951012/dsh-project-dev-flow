@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -328,4 +328,30 @@ test('适配脚本 --strict：stageMap 全部有命中且目标存在时退出 0
   const gap = spawnSync(process.execPath, [ADAPT, '--root', gapRoot, '--strict'], { encoding: 'utf8' })
   assert.equal(gap.status, 1, '角色缺口在 --strict 下仍退出 1')
   assert.match(gap.stdout, /缺 3 个角色/)
+})
+
+test('适配脚本 --write --rebind：扫描不到任何表时拒绝覆盖现有 tables', async () => {
+  const { scaffoldDocs } = await import('../scripts/scaffold-docs.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'adapt-rebind-empty-'))
+  scaffoldDocs(root, { write: true })
+  const manifestPath = join(root, '.dsh', 'project-board', 'manifest.json')
+  const before = readFileSync(manifestPath, 'utf8')
+  for (const f of readdirSync(join(root, 'docs'))) rmSync(join(root, 'docs', f), { force: true })
+  const run = spawnSync(process.execPath, [ADAPT, '--root', root, '--write', '--rebind'], { encoding: 'utf8' })
+  assert.equal(run.status, 1, `--rebind 扫描不到表必须拒绝写盘\n${run.stdout}\n${run.stderr}`)
+  assert.match(`${run.stdout}\n${run.stderr}`, /拒绝用 --rebind 覆盖现有 tables/)
+  assert.equal(readFileSync(manifestPath, 'utf8'), before, '现有 manifest 必须原样保留')
+})
+
+test('适配脚本 --strict：诊断不可用（清单无效）必须非零退出，不能假绿', async () => {
+  const { scaffoldDocs } = await import('../scripts/scaffold-docs.mjs')
+  const root = mkdtempSync(join(tmpdir(), 'adapt-strict-unavailable-'))
+  scaffoldDocs(root, { write: true })
+  const manifestPath = join(root, '.dsh', 'project-board', 'manifest.json')
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  manifest.rowBy = 'invalid-row-by'
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  const run = spawnSync(process.execPath, [ADAPT, '--root', root, '--strict'], { encoding: 'utf8' })
+  assert.equal(run.status, 1, `诊断不可用时 --strict 必须退出 1\n${run.stdout}\n${run.stderr}`)
+  assert.match(`${run.stdout}\n${run.stderr}`, /诊断不可用/)
 })

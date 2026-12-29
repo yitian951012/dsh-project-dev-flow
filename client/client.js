@@ -1989,8 +1989,9 @@ window.__ModuleLoader__.load({
               ...prev,
               importBusy: false,
               board: obj(payload.board),
-              // 导入接口若带顶层 diagnostics 就更新；不带则置空避免展示过期诊断，等下一次 /board 刷新。
+              // 导入接口若带顶层 diagnostics 就更新；不带则置空并触发一次 GET /board 刷新诊断。
               diagnostics: plainObjectOrNull(payload.diagnostics),
+              ...(plainObjectOrNull(payload.diagnostics) ? {} : { reloadTick: num(prev.reloadTick) + 1 }),
               drift: { checked: true, hasDrift: false },
               projects: arr(prev.projects).map((p) => (
                 text(obj(p).id) === text(id) || (root && text(obj(p).root) === text(root))
