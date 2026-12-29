@@ -102,6 +102,38 @@ const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12)
 const posix = (p) => p.split('\\').join('/')
 
 /**
+ * 待裁决 bullet（DEC-044）：04 台账没有表格时，顶层 bullet 形如
+ *   - <a id="open-13"></a>**OPEN-13 标题（待用户裁决）**：说明……
+ * 只收未决项：命中未决语义且不含任何已关闭语义。已裁/已关闭/转作门禁/已实施/已签认一律不生成卡。
+ */
+const OPEN_BULLET_ANCHOR = /<a\s+id="(open-[^"]+)"\s*><\/a>/i
+const OPEN_SEMANTICS = /待用户裁决|待裁决|待裁|未决|暂缓/
+const CLOSED_SEMANTICS = /已裁|已关闭|转作门禁|已实施|已签认/
+const OPEN_STATUS_PAREN = /[（(][^（）()]*(?:待用户裁决|待裁决|待裁|未决|暂缓)[^（）()]*[）)]\s*$/
+
+export function decisionBullets(text) {
+  const lines = String(text ?? '').split(/\r?\n/)
+  const out = []
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
+    if (!/^-\s+/.test(line)) continue
+    const anchor = line.match(OPEN_BULLET_ANCHOR)
+    if (!anchor) continue
+    const flat = deBold(line)
+    if (!OPEN_SEMANTICS.test(flat) || CLOSED_SEMANTICS.test(flat)) continue
+    const id = anchor[1].toUpperCase()
+    const afterAnchor = line.slice(line.indexOf(anchor[0]) + anchor[0].length).replace(/<a\s+id="[^"]+"\s*><\/a>/gi, '')
+    const bold = afterAnchor.match(/^\*\*(.+?)\*\*/)
+    let title = deBold(bold ? bold[1] : afterAnchor.split('：')[0])
+    title = title.replace(OPEN_STATUS_PAREN, '').trim()
+    if (!title) title = id
+    if (!/^OPEN-/i.test(title)) title = `${id} ${title}`
+    out.push({ id, title, line: i + 1 })
+  }
+  return out
+}
+
+/**
  * 纯函数：给定工作区根，产出不依赖时间与环境的 board 主体。
  * 排序、键序、哈希全部确定，同一输入必得同一字节。
  */
@@ -427,6 +459,7 @@ export function buildBoard(root, options = {}) {
     const docPath = posix(relative(absRoot, abs))
     docs.push({ role: forcedRoles.get(f) ?? roleOf(f) ?? 'unmapped', path: docPath, sha: docSha })
 
+    let tableDecisionCards = 0
     for (const t of tables(text)) {
       const forced = forcedRoles.get(f)
       const tr = forced
@@ -506,6 +539,19 @@ export function buildBoard(root, options = {}) {
           id, kind, title: title.trim(), anchor: { doc: docPath, line: row.line, sha: docSha },
           derived: { status, lane, ...extra }
         })
+        if (tr === 'decision') tableDecisionCards += 1
+      }
+    }
+
+    // DEC-044：清单绑定为 decisions 的文件没有表格 decision/task 卡时，回退解析未决 bullet。
+    // 有表格 decisions 时不重复解析 bullet，避免同一事项双卡。
+    if (forcedRoles.get(f) === 'decisions' && tableDecisionCards === 0) {
+      for (const b of decisionBullets(text)) {
+        items.push({
+          id: b.id, kind: 'decision', title: b.title,
+          anchor: { doc: docPath, line: b.line, sha: docSha },
+          derived: { status: 'unknown', lane: 'decision' }
+        })
       }
     }
   }
@@ -540,7 +586,7 @@ export function buildBoard(root, options = {}) {
 /** 诊断降级形状：字段与正常诊断一致，只带空计数与原因 warnings，绝不让调用方拿到 undefined。 */
 export function emptyBoardDiagnostics(reason) {
   return {
-    docs: { discovered: 0, registered: 0 },
+    docs: { discovered: 0, registered: 0, files: [] },
     mapping: { present: false, keys: [], zeroHitKeys: [], invalidTargetKeys: [], mapped: 0, unmapped: 0, total: 0 },
     skippedTables: [],
     warnings: reason ? [String(reason)] : []
@@ -593,19 +639,42 @@ export function buildBoardDiagnostics(root, options = {}) {
   const present = keys.length > 0
 
   // 文档发现数：与导入器一致的 docs 路径解析（显式 > 清单 > 默认，越界回退规则同源）。
+  // files（DEC-044）：每个顶层 Markdown 一项，path 与 anchor.doc 同口径（相对项目根、posix），
+  // registered/role 取自 buildBoard 实际登记，parsed 为该文档锚定的卡片数。
   let discovered = 0
+  let discoveredNames = []
+  let docsRel = 'docs'
   let discoveryError = null
   try {
     const paths = resolveProjectPaths(absRoot, { docs: options.docs, manifest })
+    docsRel = paths.docsRel
     if (!paths.docsOutsideRoot) {
       for (const entry of readdirSync(paths.docs, { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith('.md')) discovered += 1
+        if (entry.isFile() && entry.name.endsWith('.md')) discoveredNames.push(entry.name)
       }
+      discoveredNames.sort()
+      discovered = discoveredNames.length
     }
   } catch (error) {
     discoveryError = error
   }
   const registered = built.docs.length
+  const registeredByPath = new Map(built.docs.map((d) => [d.path, d]))
+  const parsedByDoc = new Map()
+  for (const it of items) {
+    const doc = it?.anchor?.doc
+    if (typeof doc === 'string') parsedByDoc.set(doc, (parsedByDoc.get(doc) ?? 0) + 1)
+  }
+  const files = discoveredNames.map((name) => {
+    const docPath = docsRel === '.' ? name : `${docsRel}/${name}`
+    const entry = registeredByPath.get(docPath)
+    return {
+      path: docPath,
+      registered: Boolean(entry),
+      role: entry ? entry.role : null,
+      parsed: parsedByDoc.get(docPath) ?? 0
+    }
+  })
 
   const warnings = [...(built.warnings ?? [])]
   if (discoveryError) warnings.push(`无法统计 docs 顶层文档：${String(discoveryError?.message ?? discoveryError)}`)
@@ -636,7 +705,7 @@ export function buildBoardDiagnostics(root, options = {}) {
   }
 
   return {
-    docs: { discovered, registered },
+    docs: { discovered, registered, files },
     mapping: { present, keys, zeroHitKeys, invalidTargetKeys, mapped, unmapped, total },
     skippedTables: (built.skipped ?? []).map((t) => ({
       file: t.file,

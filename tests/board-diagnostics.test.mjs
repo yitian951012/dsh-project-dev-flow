@@ -71,14 +71,21 @@ test('buildBoardDiagnostics：零命中键、部分命中、无效目标、disco
 
   const diag = buildBoardDiagnostics(root)
   assert.deepEqual(Object.keys(diag).sort(), ['docs', 'mapping', 'skippedTables', 'warnings'])
-  assert.deepEqual(Object.keys(diag.docs).sort(), ['discovered', 'registered'])
+  assert.deepEqual(Object.keys(diag.docs).sort(), ['discovered', 'files', 'registered'])
   assert.deepEqual(
     Object.keys(diag.mapping).sort(),
     ['invalidTargetKeys', 'keys', 'mapped', 'present', 'total', 'unmapped', 'zeroHitKeys']
   )
 
   // docs：顶层 .md 4 份，实际登记 2 份（notes.md / extra.md 不参与派生）。
-  assert.deepEqual(diag.docs, { discovered: 4, registered: 2 })
+  assert.equal(diag.docs.discovered, 4)
+  assert.equal(diag.docs.registered, 2)
+  assert.deepEqual(diag.docs.files, [
+    { path: 'docs/01_入口_项目状态看板.md', registered: true, role: 'status', parsed: 3 },
+    { path: 'docs/31_验收_WBS拆解明细.md', registered: true, role: 'wbs', parsed: 3 },
+    { path: 'docs/extra.md', registered: false, role: null, parsed: 0 },
+    { path: 'docs/notes.md', registered: false, role: null, parsed: 0 }
+  ])
 
   // 只统计非 stage/gate 记录：FE-01 / FE-02 / BE-01 共 3 条。
   assert.equal(diag.mapping.present, true)
@@ -184,7 +191,12 @@ test('buildBoardDiagnostics：无 manifest 时 present=false、全部非节点�
   writeFileSync(join(docs, WBS_DOC), WBS)
 
   const diag = buildBoardDiagnostics(root)
-  assert.deepEqual(diag.docs, { discovered: 2, registered: 2 })
+  assert.equal(diag.docs.discovered, 2)
+  assert.equal(diag.docs.registered, 2)
+  assert.deepEqual(diag.docs.files, [
+    { path: 'docs/01_入口_项目状态看板.md', registered: true, role: 'status', parsed: 3 },
+    { path: 'docs/31_验收_WBS拆解明细.md', registered: true, role: 'wbs', parsed: 3 }
+  ])
   assert.equal(diag.mapping.present, false)
   assert.deepEqual(diag.mapping.keys, [])
   assert.deepEqual(diag.mapping.zeroHitKeys, [])
@@ -242,7 +254,9 @@ test('/project-board/board 200 带顶层 diagnostics；board.json 字节不变�
   const second = callBoard()
   assert.equal(second.status, 200)
   assert.equal(second.payload.drift.hasDrift, true, '新增诊断不得破坏原有 drift 判断')
-  assert.deepEqual(second.payload.diagnostics.docs, { discovered: 4, registered: 2 })
+  assert.equal(second.payload.diagnostics.docs.discovered, 4)
+  assert.equal(second.payload.diagnostics.docs.registered, 2)
+  assert.equal(second.payload.diagnostics.docs.files.length, 4)
   assert.equal(readFileSync(boardPath, 'utf8'), before, '改动 docs 后 /board 也只读')
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(boardPath, 'utf8'))).sort(), beforeKeys)
   assert.equal('diagnostics' in JSON.parse(readFileSync(boardPath, 'utf8')), false)
@@ -295,6 +309,83 @@ test('DEC-043 /project-board/board 200 带只读 view.rowBy：取自 manifest（
   assert.equal(readFileSync(badBoard, 'utf8'), badBoardText)
 })
 
+test('DEC-044 docs.files：47 份顶层 Markdown / 5 份登记 / 42 份参考，registered/role/parsed 正确且只读', () => {
+  const ISSUES = `# 剩余问题
+
+| ID | 限制 | 严重度 | 证据 |
+| :--- | :--- | :--- | :--- |
+| R-01 | 限制一 | 高 | e1 |
+`
+  const NEXT = `# 下一步
+
+| # | 事项 | 工作量 |
+| :--- | :--- | :--- |
+| N1 | 做一件事 | S |
+`
+  const DECISIONS = `# 待裁决台账
+
+- <a id="open-13"></a>**OPEN-13 多帧 MJPG sample 处理（待用户裁决）**：待用户裁决。
+- <a id="open-04"></a>**OPEN-04 已裁**：历史项。
+`
+  const root = mkdtempSync(join(tmpdir(), 'diag-files47-'))
+  const docs = join(root, 'docs')
+  mkdirSync(docs, { recursive: true })
+  const registeredDocs = [
+    ['01_入口_项目状态看板.md', STATUS, 'status', 3],
+    [WBS_DOC, WBS, 'wbs', 3],
+    ['04_入口_待裁决台账.md', DECISIONS, 'decisions', 1],
+    ['15_功能_剩余问题.md', ISSUES, 'issues', 1],
+    ['17_功能_下一步工作清单.md', NEXT, 'next', 1]
+  ]
+  for (const [name, text] of registeredDocs) writeFileSync(join(docs, name), text)
+  for (let i = 1; i <= 42; i += 1) {
+    writeFileSync(join(docs, `ref-${String(i).padStart(2, '0')}.md`), `# 参考 ${i}\n\n只有叙述，不参与派生。\n`)
+  }
+  mkdirSync(join(root, '.dsh', 'project-board'), { recursive: true })
+  const manifestPath = join(root, '.dsh', 'project-board', 'manifest.json')
+  const manifestText = `${JSON.stringify({
+    schemaVersion: 1,
+    docsRoot: 'docs',
+    tables: registeredDocs.map(([file, , role]) => ({ role, file }))
+  }, null, 2)}\n`
+  writeFileSync(manifestPath, manifestText)
+
+  const diag = buildBoardDiagnostics(root)
+  assert.equal(diag.docs.discovered, 47)
+  assert.equal(diag.docs.registered, 5)
+  assert.equal(diag.docs.files.length, 47, '每个顶层 Markdown 一项')
+  assert.equal(diag.docs.files.filter((f) => f.registered).length, 5)
+  assert.equal(diag.docs.files.filter((f) => !f.registered).length, 42)
+
+  for (const [name, , role, parsed] of registeredDocs) {
+    assert.deepEqual(
+      diag.docs.files.find((f) => f.path === `docs/${name}`),
+      { path: `docs/${name}`, registered: true, role, parsed },
+      `${name} 的 registered/role/parsed`
+    )
+  }
+  for (const file of diag.docs.files.filter((f) => !f.registered)) {
+    assert.equal(file.role, null, '未登记文件 role 必须为 null')
+    assert.equal(file.parsed, 0, '未登记文件不派生卡片')
+    assert.equal(file.registered, false)
+  }
+  for (const file of diag.docs.files) {
+    assert.equal(file.path.includes('\\'), false, 'path 必须为 posix')
+    assert.equal(file.path.startsWith('docs/'), true, 'path 与 anchor.doc 同口径（相对项目根）')
+  }
+  assert.deepEqual(
+    diag.docs.files.map((f) => f.path),
+    [...diag.docs.files.map((f) => f.path)].sort(),
+    'files 顺序确定（按路径排序）'
+  )
+
+  const warnings = diag.warnings.join('\n')
+  assert.match(warnings, /47 份[^\n]*5 份[^\n]*未登记 42 份/, '覆盖告警仍兼容 discovered/registered')
+  assert.equal(/decisions[^\n]*0 条/.test(warnings), false, 'bullet 已解析为 decision 卡，零行告警消失')
+  assert.equal(readFileSync(manifestPath, 'utf8'), manifestText, '诊断只读，不改 manifest')
+  assert.equal(existsSync(join(root, '.dsh', 'project-board', 'board.json')), false, '诊断不写 board.json')
+})
+
 test('诊断失败优雅降级：docs 缺失 / manifest 损坏时 /board 仍 200，返回空诊断与 warnings', () => {
   const callBoard = (root) => {
     const res = { status: 0, body: '', writeHead(status) { this.status = status }, end(body) { this.body = body } }
@@ -320,7 +411,7 @@ test('诊断失败优雅降级：docs 缺失 / manifest 损坏时 /board 仍 200
   assert.equal(first.payload.ok, true)
   assert.equal(first.payload.drift.checked, false)
   assert.equal(first.payload.drift.code, 'no_docs')
-  assert.deepEqual(first.payload.diagnostics.docs, { discovered: 0, registered: 0 })
+  assert.deepEqual(first.payload.diagnostics.docs, { discovered: 0, registered: 0, files: [] })
   assert.deepEqual(first.payload.diagnostics.mapping, {
     present: false, keys: [], zeroHitKeys: [], invalidTargetKeys: [], mapped: 0, unmapped: 0, total: 0
   })

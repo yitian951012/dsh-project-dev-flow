@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { buildBoard, mergeOverlay, sameBody, splitRow, tableRole, statusOf, roleOf } from '../scripts/import-board.mjs'
+import { buildBoard, buildBoardDiagnostics, mergeOverlay, sameBody, splitRow, tableRole, statusOf, roleOf } from '../scripts/import-board.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../scripts/import-board.mjs', import.meta.url))
 
@@ -192,6 +192,102 @@ test('真实 4 列表（带 criteria/evidence）导入两次也 no-op', () => {
   assert.equal(second.status, 0, second.stderr)
   assert.match(second.stdout, /no-op/)
   assert.equal(JSON.parse(readFileSync(out, 'utf8')).rev, 1)
+})
+
+const DECISIONS_DOC = '04_入口_待裁决台账.md'
+
+/** 只有 decisions 一份台账（bullet 文本，无表格）的夹具。 */
+function decisionsOnlyFixture(text, prefix = 'board-decisions-') {
+  const root = mkdtempSync(join(tmpdir(), prefix))
+  const docs = join(root, 'docs')
+  mkdirSync(docs, { recursive: true })
+  writeFileSync(join(docs, DECISIONS_DOC), text)
+  mkdirSync(join(root, '.dsh', 'project-board'), { recursive: true })
+  writeFileSync(join(root, '.dsh', 'project-board', 'manifest.json'), JSON.stringify({
+    schemaVersion: 1,
+    docsRoot: 'docs',
+    tables: [{ role: 'decisions', file: DECISIONS_DOC }]
+  }))
+  return root
+}
+
+test('DEC-044 04 bullet：未决项生成 1 张 decision 卡，已裁/已关闭/转作门禁/已实施/已签认不生成', () => {
+  const text = `# 待裁决台账
+
+## 1. 已关闭 / 已转门禁
+
+- <a id="open-04"></a>**OPEN-04 已裁**：先冻结离线安全底线。
+- <a id="open-05"></a>**OPEN-05 已关闭**：历史记录。
+- <a id="open-03"></a>**OPEN-03 转作门禁条件，不外聘法务**：GPL 边界等四项不再列 A 类待裁。
+- <a id="open-06"></a>**OPEN-06 已实施**：已落地。
+- <a id="open-07"></a>**OPEN-07 已签认**：已签认。
+
+## 2. 未决
+
+- <a id="open-13"></a>**OPEN-13 多帧 MJPG sample 处理（待用户裁决）**：真实设备偶发同一 sample 含两个完整 JPEG，必须由用户裁决。
+  - **方案 A**：识别并排队两个 JPEG。
+  - **方案 B**：可计数协议错误 + 受控重开。
+`
+  const root = decisionsOnlyFixture(text)
+  const built = buildBoard(root)
+  const decisions = built.body.items.filter((i) => i.kind === 'decision' || i.kind === 'task')
+
+  assert.equal(decisions.length, 1, '仅未决 bullet 生成卡；已裁/已关闭/转作门禁/已实施/已签认一律不生成')
+  const card = decisions[0]
+  assert.equal(card.id, 'OPEN-13')
+  assert.equal(card.kind, 'decision')
+  assert.equal(card.title, 'OPEN-13 多帧 MJPG sample 处理', '标题用 OPEN 编号 + 标题，不带状态括注')
+  assert.equal(card.derived.status, 'unknown')
+  assert.equal(card.derived.lane, 'decision')
+  assert.equal(card.anchor.doc, `docs/${DECISIONS_DOC}`)
+  assert.equal(card.anchor.line, text.split(/\r?\n/).findIndex((l) => l.includes('open-13')) + 1)
+  assert.equal(card.anchor.sha, built.docs.find((d) => d.path === `docs/${DECISIONS_DOC}`).sha)
+
+  for (const closed of ['OPEN-04', 'OPEN-05', 'OPEN-03', 'OPEN-06', 'OPEN-07']) {
+    assert.equal(built.body.items.some((i) => i.id === closed), false, `${closed} 已关闭，不得生成卡`)
+  }
+
+  // DEC-044：已解析出 decision 卡后，manifest 绑定 decisions 的零行告警必须消失。
+  const diag = buildBoardDiagnostics(root)
+  assert.equal(diag.warnings.some((w) => /decisions/.test(w) && /0 条/.test(w)), false, '不应再报 decisions 解析出 0 条')
+  const file = diag.docs.files.find((f) => f.path === `docs/${DECISIONS_DOC}`)
+  assert.deepEqual(file, { path: `docs/${DECISIONS_DOC}`, registered: true, role: 'decisions', parsed: 1 })
+})
+
+test('DEC-044 bullet：待裁/未决/暂缓也收；子级 bullet 不解析；同时含已关闭语义的不生成', () => {
+  const text = `# 待裁决台账
+
+- <a id="open-14"></a>**OPEN-14 待裁事项**：需要用户拍板。
+- <a id="open-15"></a>**OPEN-15 仍未决**：说明。
+- <a id="open-16"></a>**OPEN-16 暂缓事项**：先放一放。
+- <a id="open-17"></a>**OPEN-17 混合项（待裁）**：曾已实施，仅保留历史。
+  - <a id="open-18"></a>**OPEN-18 子项未决**：不是顶层 bullet，不解析。
+`
+  const built = buildBoard(decisionsOnlyFixture(text, 'board-decisions-synonyms-'))
+  const ids = built.body.items.map((i) => i.id).sort()
+  assert.deepEqual(ids, ['OPEN-14', 'OPEN-15', 'OPEN-16'])
+  for (const item of built.body.items) {
+    assert.equal(item.kind, 'decision')
+    assert.equal(item.derived.status, 'unknown')
+    assert.equal(item.derived.lane, 'decision')
+  }
+})
+
+test('DEC-044 有表格 decisions 时不重复解析 bullet', () => {
+  const text = `# 待裁决台账
+
+| # | 项 | 为什么需要人 | 关联 |
+| :--- | :--- | :--- | :--- |
+| A1 | 表格里的待裁决项 | 需要人拍板 | §1 |
+
+- <a id="open-13"></a>**OPEN-13 多帧 MJPG sample 处理（待用户裁决）**：不应再生成第二张卡。
+`
+  const built = buildBoard(decisionsOnlyFixture(text, 'board-decisions-table-'))
+  const cards = built.body.items.filter((i) => i.kind === 'decision' || i.kind === 'task')
+  assert.equal(cards.length, 1, '表格已生成 decision 卡时不得重复解析 bullet')
+  assert.equal(cards[0].id, 'A1')
+  assert.equal(cards[0].kind, 'decision')
+  assert.equal(cards.some((c) => c.id === 'OPEN-13'), false)
 })
 
 const SCHEMA = fileURLToPath(new URL('../schema/board.schema.json', import.meta.url))

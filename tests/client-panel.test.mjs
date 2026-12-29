@@ -2065,8 +2065,9 @@ test('DEC-043 默认视图：rowBy 缺省/非法回退 stage，issue 不进行�
   const tree = mount(loadClient(READY_STATE({ board, rowByDefault: 'bogus' })), {})({})
   assert.equal(elementsByClass(tree, 'pbp-root')[0].props['data-view'], 'stage', 'rowBy 缺失/非法必须回退 stage')
   const tabs = elementsByClass(tree, 'pbp-viewtab')
-  assert.deepEqual(tabs.map((el) => el.props['data-view']), ['stage', 'area', 'risk'])
-  assert.deepEqual(tabs.map((el) => el.props['data-on']), ['true', 'false', 'false'])
+  // DEC-044：新增只读「文档来源」页签；原有 stage/area/risk 顺序与标签不变。
+  assert.deepEqual(tabs.map((el) => el.props['data-view']), ['stage', 'area', 'risk', 'docs'])
+  assert.deepEqual(tabs.map((el) => el.props['data-on']), ['true', 'false', 'false', 'false'])
   assert.equal(texts(tabs[0]).join(''), '按流程节点')
   assert.equal(texts(tabs[1]).join(''), '按工作流')
   assert.equal(texts(tabs[2]).join(''), '风险与缺口 (35)')
@@ -2114,7 +2115,7 @@ test('DEC-043 area 视图：10 个工作流按首次出现成行，计数 7/6/6/
 
   assert.equal(elementsByClass(tree, 'pbp-root')[0].props['data-view'], 'area')
   const tabs = elementsByClass(tree, 'pbp-viewtab')
-  assert.deepEqual(tabs.map((el) => el.props['data-on']), ['false', 'true', 'false'])
+  assert.deepEqual(tabs.map((el) => el.props['data-on']), ['false', 'true', 'false', 'false'])
   assert.match(textOfClass(tree, 'pbp-h2'), /按工作流/)
   assert.match(textOfClass(tree, 'pbp-sub'), /阶段 6 \/ 门禁 2/)
   assert.match(textOfClass(tree, 'pbp-sub'), /工作流 10 个/)
@@ -2215,7 +2216,7 @@ test('DEC-043 risk 视图：35 条风险/缺口独立成卡（ID/标题/严重�
   assert.match(textOfClass(tree, 'pbp-risksum'), /不计入行动待办分母/)
 
   const tabs = elementsByClass(tree, 'pbp-viewtab')
-  assert.deepEqual(tabs.map((el) => el.props['data-on']), ['false', 'false', 'true'])
+  assert.deepEqual(tabs.map((el) => el.props['data-on']), ['false', 'false', 'true', 'false'])
   assert.equal(texts(tabs[2]).join(''), '风险与缺口 (35)')
   assert.equal(texts(tree).join(' ').includes('已完成行动项 ('), false, 'risk 视图不显示行动待办芯片/分母')
   // 风险卡不是行动卡：没有任何矩阵单元格/行
@@ -2392,6 +2393,288 @@ test('DEC-043 交互：/board 缺 view 时默认 stage，点击“按工作流/�
 
     assert.equal(requests.some((r) => r.method !== 'GET'), false, '视图切换不得写服务端（不写 manifest/board）')
     assert.equal(requests.filter((r) => r.url.includes('/project-board/board')).length, 1, '视图切换不重新拉取看板')
+  } finally {
+    app.dispose()
+  }
+})
+
+/* -------------------------------------------------------------------------- *
+ * DEC-044 前端：文档来源视图（47 份清单 / 统计 / 跳过表 reason / 降级）、
+ * 窄屏五列矩阵 CSS、搜索扩展到 derived.severity/evidence/area/criteria。
+ * -------------------------------------------------------------------------- */
+
+/** 47 份顶层文档：前 5 份登记为看板来源（role 依次 status/wbs/decisions/issues/next，parsed=1..5），其余 42 份仅参考。 */
+function docsDiagnosticsFixture() {
+  const roles = ['status', 'wbs', 'decisions', 'issues', 'next']
+  const files = []
+  for (let i = 1; i <= 47; i += 1) {
+    const registered = i <= 5
+    files.push({
+      path: `docs/${String(i).padStart(2, '0')}_文档${i}.md`,
+      registered,
+      role: registered ? roles[i - 1] : null,
+      parsed: registered ? i : 0
+    })
+  }
+  return {
+    docs: { discovered: 47, registered: 5, files },
+    mapping: { present: true, keys: [], zeroHitKeys: [], invalidTargetKeys: [], mapped: 1, unmapped: 0, total: 1 },
+    skippedTables: [
+      { file: 'docs/02_索引.md', line: 9, forced: null, reason: 'unrecognized-header' },
+      { file: 'docs/03_附录.md', line: 4, forced: 'wbs', reason: 'header-mismatch' }
+    ],
+    warnings: []
+  }
+}
+
+test('DEC-044 文档来源视图：47 份清单（5 已登记 / 42 仅参考）显示 path、状态、role、parsed 与跳过表 reason', () => {
+  const diagnostics = docsDiagnosticsFixture()
+  const tree = mount(loadClient(READY_STATE({ viewMode: 'docs', diagnostics })), {})({})
+
+  assert.equal(elementsByClass(tree, 'pbp-root')[0].props['data-view'], 'docs')
+  const tabs = elementsByClass(tree, 'pbp-viewtab')
+  assert.deepEqual(tabs.map((el) => el.props['data-view']), ['stage', 'area', 'risk', 'docs'])
+  assert.equal(texts(tabs[3]).join(''), '文档来源 (47)', '文档来源页签显示发现份数')
+  assert.equal(tabs[3].props['data-on'], 'true')
+  assert.equal(tabs[3].props['aria-selected'], 'true')
+  assert.match(textOfClass(tree, 'pbp-h2'), /文档来源/)
+  assert.match(textOfClass(tree, 'pbp-sub'), /文档来源 47 份/)
+
+  const docs = elementsByClass(tree, 'pbp-docs')
+  assert.equal(docs.length, 1, '文档来源视图只渲染一处')
+  assert.equal(docs[0].props['data-docs-view'], 'present')
+  const text = texts(docs[0]).join(' ')
+  assert.match(text, /发现 47 份/)
+  assert.match(text, /已登记 5 份/)
+  assert.match(text, /仅参考（未登记） 42 份/, '统计必须给出未登记（仅参考）42 份')
+  assert.match(text, /解析条目 15 条/, '解析条目 = 已登记文档 parsed 之和（1+2+3+4+5）')
+  assert.match(text, /跳过表 2 张：表头无法识别（unrecognized-header） ×1 · 表头不匹配（header-mismatch） ×1/,
+    '跳过表张数必须带 reason（归并计数）')
+
+  const rows = elementsByClass(docs[0], 'pbp-docrow')
+  assert.equal(rows.length, 47, '47 份顶层文档逐份列出，不截断不合并')
+  assert.deepEqual(rows.map((el) => el.props['data-doc-path']), diagnostics.docs.files.map((f) => f.path))
+  assert.equal(rows.filter((el) => el.props['data-doc-registered'] === 'true').length, 5)
+  assert.equal(rows.filter((el) => el.props['data-doc-registered'] === 'false').length, 42)
+
+  const first = rows[0]
+  assert.equal(first.props['data-doc-registered'], 'true')
+  assert.equal(first.props['data-doc-role'], 'status')
+  assert.equal(first.props['data-doc-parsed'], '1')
+  assert.match(texts(first).join(' '), /已登记/)
+  assert.match(texts(first).join(' '), /状态（status）/, 'role 保留原文并附中文名')
+  assert.match(texts(first).join(' '), /解析 1 条/)
+  assert.match(texts(rows[2]).join(' '), /裁决（decisions）/, '04 未决项所在文档角色为 decisions')
+  assert.match(texts(rows[4]).join(' '), /下一步（next）/)
+
+  const sixth = rows[5]
+  assert.equal(sixth.props['data-doc-registered'], 'false')
+  assert.equal(sixth.props['data-doc-role'], '', '仅参考文档没有 role')
+  assert.match(texts(sixth).join(' '), /仅参考/)
+  assert.match(texts(sixth).join(' '), /解析 0 条/)
+  assert.equal(texts(sixth).join(' ').includes('已登记'), false, '未登记文档不得标成已登记')
+
+  // 文档来源是独立只读视图：不渲染行动矩阵/风险卡，不出现调整/移列等写入口
+  assert.equal(elementsByClass(tree, 'pbp-row').length, 0)
+  assert.equal(elementsByClass(tree, 'pbp-matrix').length, 0)
+  assert.equal(elementsByClass(tree, 'pbp-card').length, 0)
+  assert.equal(elementsByClass(tree, 'pbp-cbtn').length, 0)
+  assert.equal(elementsByClass(tree, 'pbp-search').length, 0)
+})
+
+test('DEC-044 文档来源：空清单 / 旧后端无 files / diagnostics 缺失 / 脏数据都降级为说明文案，不伪造清单不崩', () => {
+  const empty = mount(loadClient(READY_STATE({
+    viewMode: 'docs',
+    diagnostics: { docs: { discovered: 0, registered: 0, files: [] }, mapping: { present: false, keys: [] }, skippedTables: [], warnings: [] }
+  })), {})({})
+  const emptyDocs = elementsByClass(empty, 'pbp-docs')[0]
+  assert.equal(emptyDocs.props['data-docs-view'], 'empty')
+  const emptyText = texts(emptyDocs).join(' ')
+  assert.match(emptyText, /未发现顶层文档/)
+  assert.match(emptyText, /发现 0 份/)
+  assert.match(emptyText, /跳过表 0 张/)
+  assert.equal(elementsByClass(empty, 'pbp-docrow').length, 0)
+  assert.equal(texts(elementsByClass(empty, 'pbp-viewtab')[3]).join(''), '文档来源 (0)')
+
+  // 旧后端：docs 只有 discovered/registered，没有 files —— 只显示汇总，不伪造清单
+  const legacy = mount(loadClient(READY_STATE({
+    viewMode: 'docs',
+    diagnostics: {
+      docs: { discovered: 40, registered: 5 },
+      mapping: { present: true, keys: [], mapped: 0, unmapped: 1, total: 1 },
+      skippedTables: [],
+      warnings: []
+    }
+  })), {})({})
+  const legacyDocs = elementsByClass(legacy, 'pbp-docs')[0]
+  assert.equal(legacyDocs.props['data-docs-view'], 'no-files')
+  const legacyText = texts(legacyDocs).join(' ')
+  assert.match(legacyText, /文档清单未提供/)
+  assert.match(legacyText, /diagnostics\.docs\.files/)
+  assert.match(legacyText, /发现 40 份/)
+  assert.match(legacyText, /已登记 5 份/)
+  assert.match(legacyText, /仅参考（未登记） 35 份/)
+  assert.match(legacyText, /解析条目 — 条/, '无清单时不编造解析条目数')
+  assert.equal(elementsByClass(legacy, 'pbp-docrow').length, 0)
+
+  // diagnostics 整体缺失：降级说明，面板其它部分不崩
+  const missing = mount(loadClient(READY_STATE({ viewMode: 'docs' })), {})({})
+  const missingDocs = elementsByClass(missing, 'pbp-docs')[0]
+  assert.equal(missingDocs.props['data-docs-view'], 'missing')
+  assert.match(texts(missingDocs).join(' '), /映射诊断未提供/)
+  assert.match(texts(missingDocs).join(' '), /文档来源不可用/)
+  assert.equal(elementsByClass(missing, 'pbp-docrow').length, 0)
+  assert.match(texts(missing).join(' '), /项目进度看板/, '诊断缺失不得拖垮整个面板')
+  assert.equal(texts(elementsByClass(missing, 'pbp-viewtab')[3]).join(''), '文档来源', '无发现数时页签不带计数')
+
+  // 脏数据：files 非对象条目、registered 非布尔、role 非字符串、parsed 非数值、reason 自定义/缺失 —— 不抛、不出现 [object Object]
+  const broken = mount(loadClient(READY_STATE({
+    viewMode: 'docs',
+    diagnostics: {
+      docs: {
+        discovered: 'NaN',
+        registered: null,
+        files: [null, 7, { path: 'docs/ok.md', registered: 'yes', role: 42, parsed: 'x' }, { registered: true }, { path: '' }]
+      },
+      mapping: { present: true, keys: [] },
+      skippedTables: [{ file: 'docs/a.md', reason: 'custom-reason' }, { reason: 'header-mismatch' }, null],
+      warnings: []
+    }
+  })), {})({})
+  const brokenDocs = elementsByClass(broken, 'pbp-docs')[0]
+  assert.equal(brokenDocs.props['data-docs-view'], 'present')
+  const brokenRows = elementsByClass(broken, 'pbp-docrow')
+  assert.equal(brokenRows.length, 1, '无 path 的条目被丢弃，不渲染空行')
+  assert.equal(brokenRows[0].props['data-doc-path'], 'docs/ok.md')
+  assert.equal(brokenRows[0].props['data-doc-registered'], 'false', 'registered 只有严格 true 才算已登记')
+  assert.match(texts(brokenDocs).join(' '), /发现 1 份/, 'discovered 缺失时按清单长度回退')
+  assert.match(texts(brokenDocs).join(' '), /已登记 0 份/)
+  assert.match(texts(brokenDocs).join(' '), /跳过表 2 张：custom-reason ×1 · 表头不匹配（header-mismatch） ×1/)
+  assert.equal(texts(broken).join(' ').includes('[object Object]'), false)
+})
+
+test('DEC-044 窄屏 CSS：@media (max-width:1200px) 下矩阵容器横向滚动，五列有最小列宽/最小总宽，不被压成几十像素', () => {
+  const source = readFileSync(CLIENT, 'utf8')
+  const mediaLines = source.split('\n').filter((line) => line.includes('@media (max-width:1200px)'))
+  assert.equal(mediaLines.length, 1, '必须恰好有一条 @media (max-width:1200px) 规则')
+  const media = mediaLines[0]
+  assert.match(media, /\.pbp-matrix\{overflow-x:auto/, '窄屏下矩阵容器必须横向滚动（overflow-x:auto）')
+  assert.match(media, /\.pbp-mrowhead,\.pbp-row\{[^}]*grid-template-columns:210px repeat\(5,minmax\(150px,1fr\)\)/,
+    '窄屏下五列列宽最小 150px（minmax），不再被压扁')
+  assert.match(media, /min-width:960px/, '行最小总宽 = 210 + 5×150 = 960px')
+  assert.equal(210 + 5 * 150, 960)
+  // 媒体块必须闭合（同一字符串内 { } 配平），且不覆盖成隐藏
+  const block = media.slice(media.indexOf('@media (max-width:1200px){'))
+  assert.equal((block.match(/\{/g) || []).length, (block.match(/\}/g) || []).length, '媒体查询花括号必须配平')
+  assert.equal(/\.pbp-matrix\{overflow-x:hidden/.test(block), false, '不得把窄屏矩阵重新设为 overflow-x:hidden')
+  // 桌面基线不变：矩阵仍是五列网格
+  assert.match(source, /'\.pbp-row\{display:grid;grid-template-columns:210px repeat\(5,minmax\(0,1fr\)\);'/)
+})
+
+test('DEC-044 搜索：命中 derived.severity/evidence/area/criteria，并保留 ID/标题/备注与大小写不敏感', () => {
+  const items = [
+    { id: 'STAGE-3', kind: 'stage', title: '开发', derived: { status: 'partial', lane: 'doing' } },
+    {
+      id: 'W-1', kind: 'wbs', title: '普通任务甲',
+      derived: { lane: 'todo', stage: 'STAGE-3', area: '支付工作流', criteria: '输入金额为空时必须拒绝', evidence: '验收记录甲乙', severity: '中高' },
+      overlay: { note: '备注含蓝鲸' }
+    },
+    {
+      id: 'W-2', kind: 'wbs', title: '普通任务乙',
+      derived: { lane: 'todo', stage: 'STAGE-3', area: '订单工作流', criteria: '订单落库', evidence: '回归脚本', severity: '低' }
+    }
+  ]
+  const cardIds = (overrides) => {
+    const tree = mount(loadClient(READY_STATE({ board: { rev: 1, items, groups: [] }, ...overrides })), {})({})
+    return elementsByClass(tree, 'pbp-card').map((el) => el.props['data-card-id'])
+  }
+  assert.deepEqual(cardIds({ searchQuery: '中高' }), ['W-1'], 'derived.severity 命中')
+  assert.deepEqual(cardIds({ searchQuery: '验收记录甲乙' }), ['W-1'], 'derived.evidence 命中')
+  assert.deepEqual(cardIds({ searchQuery: '订单工作流' }), ['W-2'], 'derived.area 命中')
+  assert.deepEqual(cardIds({ searchQuery: '金额为空' }), ['W-1'], 'derived.criteria 命中')
+  assert.deepEqual(cardIds({ searchQuery: 'w-2' }), ['W-2'], 'ID 命中（大小写不敏感）')
+  assert.deepEqual(cardIds({ searchQuery: '普通任务甲' }), ['W-1'], '标题命中')
+  assert.deepEqual(cardIds({ searchQuery: '蓝鲸' }), ['W-1'], '备注命中')
+  assert.deepEqual(cardIds({ searchQuery: '不存在的词' }), [], '无命中时卡片全部过滤')
+  assert.deepEqual(cardIds({ searchQuery: '  低  ' }), ['W-2'], '首尾空白不影响命中')
+
+  // 风险/缺口视图同样走同一搜索口径：证据与严重度可命中 issue 卡
+  const riskItems = [
+    { id: 'STAGE-3', kind: 'stage', title: '开发', derived: { status: 'partial', lane: 'doing' } },
+    { id: 'G-1', kind: 'issue', title: '风险甲', derived: { lane: 'todo', severity: '高', evidence: '压测超时' } },
+    { id: 'G-2', kind: 'issue', title: '风险乙', derived: { lane: 'todo', severity: '低', evidence: '日志缺失' } }
+  ]
+  const riskIds = (query) => {
+    const tree = mount(loadClient(READY_STATE({ viewMode: 'risk', searchQuery: query, board: { rev: 1, items: riskItems, groups: [] } })), {})({})
+    return elementsByClass(tree, 'pbp-card').map((el) => el.props['data-card-id'])
+  }
+  assert.deepEqual(riskIds('高'), ['G-1'], '风险视图 severity 命中')
+  assert.deepEqual(riskIds('日志缺失'), ['G-2'], '风险视图 evidence 命中')
+
+  // 占位与帮助文案覆盖新增字段，并保留原有字段
+  const tree = mount(loadClient(READY_STATE()), {})({})
+  const search = elementsByClass(tree, 'pbp-search')[0]
+  assert.ok(search, '有卡片时必须渲染搜索框')
+  const placeholder = String(search.props.placeholder)
+  for (const word of ['ID', '标题', '备注', '严重度', '证据', '工作流', '验收标准']) {
+    assert.match(placeholder, new RegExp(word), `占位文案必须提到${word}`)
+  }
+  const help = String(search.props.title)
+  for (const word of ['severity', 'evidence', 'area', 'criteria']) {
+    assert.match(help, new RegExp(word), `帮助文案必须说明可搜索 ${word}`)
+  }
+  assert.equal(search.props['aria-label'], '搜索看板卡片')
+})
+
+test('DEC-044 交互：文档来源页签可切入切出、只读不写服务端不重新拉取，后端解析的 decision 卡照常进待裁决列', async () => {
+  const requests = []
+  const diagnostics = docsDiagnosticsFixture()
+  const board = {
+    rev: 9,
+    items: [
+      { id: 'STAGE-1', kind: 'stage', title: '需求', derived: { status: 'done', lane: 'done' } },
+      { id: 'DEC-01', kind: 'decision', title: '待拍板的事项', derived: { lane: 'decision' }, anchor: { doc: 'docs/04_待裁决.md', line: 5 } }
+    ],
+    groups: []
+  }
+  const app = createInteractivePanel(async (url, init) => {
+    requests.push({ url: String(url), method: init.method || 'GET' })
+    if (url.includes('/project-board/projects')) {
+      return { status: 200, body: { ok: true, projects: [{ id: 'p1', name: '文档项目', root: 'E:/p1', available: true }] } }
+    }
+    if (url.includes('/project-board/board')) return { status: 200, body: { ok: true, board, diagnostics } }
+    return { status: 404, body: { ok: false } }
+  })
+  const tab = (mode) => elementsByClass(app.getTree(), 'pbp-viewtab').find((el) => el.props['data-view'] === mode)
+  try {
+    await flush()
+    await flush()
+    assert.deepEqual(elementsByClass(app.getTree(), 'pbp-viewtab').map((el) => el.props['data-view']), ['stage', 'area', 'risk', 'docs'])
+    assert.equal(elementsByClass(app.getTree(), 'pbp-docs').length, 0, '默认 stage 视图不渲染文档来源')
+    // 04 bullet 未决项由后端解析为 decision 卡：前端按普通行动卡渲染进待裁决列
+    const decisionCard = elementsByClass(app.getTree(), 'pbp-card').find((el) => el.props['data-card-id'] === 'DEC-01')
+    assert.ok(decisionCard, '后端解析的 decision 卡必须照常渲染')
+    assert.match(texts(decisionCard).join(' '), /待拍板的事项/)
+    assert.match(texts(decisionCard).join(' '), /原始队列：待裁决/)
+    assert.equal(texts(tab('docs')).join(''), '文档来源 (47)')
+
+    const boardGets = requests.filter((r) => r.url.includes('/project-board/board')).length
+    tab('docs').props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'docs')
+    assert.equal(elementsByClass(app.getTree(), 'pbp-vstack')[0].props['data-active-view'], 'docs')
+    assert.equal(elementsByClass(app.getTree(), 'pbp-docs')[0].props['data-docs-view'], 'present')
+    assert.equal(elementsByClass(app.getTree(), 'pbp-docrow').length, 47)
+    assert.equal(elementsByClass(app.getTree(), 'pbp-row').length, 0, '文档来源视图不渲染行动矩阵')
+    assert.equal(elementsByClass(app.getTree(), 'pbp-card').length, 0)
+    assert.match(textOfClass(app.getTree(), 'pbp-sub'), /文档来源 47 份/)
+
+    tab('stage').props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'stage')
+    assert.equal(elementsByClass(app.getTree(), 'pbp-docs').length, 0)
+    assert.ok(elementsByClass(app.getTree(), 'pbp-card').find((el) => el.props['data-card-id'] === 'DEC-01'), '切回后 decision 卡仍在')
+
+    assert.equal(requests.some((r) => r.method !== 'GET'), false, '文档来源视图只读：切入/切出不得写服务端')
+    assert.equal(requests.filter((r) => r.url.includes('/project-board/board')).length, boardGets, '切入/切出文档来源不重新拉取看板')
   } finally {
     app.dispose()
   }

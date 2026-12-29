@@ -149,9 +149,10 @@ window.__ModuleLoader__.load({
       done: '已完成'
     }
     // DEC-043：视图切换——按流程节点（stage）/ 按工作流（area）/ 风险与缺口（risk）。
+    // DEC-044：新增只读“文档来源”（docs）页签——展示 diagnostics.docs.files 清单与跳过表原因，不进入行动矩阵。
     // rowBy 只来自 /project-board/board 顶层 view.rowBy（缺省 stage）；risk 是独立分域，不进入行动矩阵。
-    const VIEW_MODES = ['stage', 'area', 'risk']
-    const VIEW_LABEL = { stage: '按流程节点', area: '按工作流', risk: '风险与缺口' }
+    const VIEW_MODES = ['stage', 'area', 'risk', 'docs']
+    const VIEW_LABEL = { stage: '按流程节点', area: '按工作流', risk: '风险与缺口', docs: '文档来源' }
     const SEVERITY_RANK = { 高: 0, 中高: 1, 中: 2, 低: 3 }
     // DEC-039：未归类/待归属是矩阵里的常驻兜底行（有未完成未归类项时才出现），不是开发期产物。
     const UNASSIGNED_ROW = { id: '__unassigned__', no: '—', title: '未归类 / 待归属', unassigned: true }
@@ -235,10 +236,10 @@ window.__ModuleLoader__.load({
       return raw === 'area' ? 'area' : 'stage'
     }
 
-    /** 用户切换的视图：stage | area | risk；空/非法返回 ''（由调用方回退到 rowBy 默认）。 */
+    /** 用户切换的视图：stage | area | risk | docs；空/非法返回 ''（由调用方回退到 rowBy 默认）。 */
     function normalizeViewMode(value) {
       const raw = text(value).trim().toLowerCase()
-      return raw === 'stage' || raw === 'area' || raw === 'risk' ? raw : ''
+      return raw === 'stage' || raw === 'area' || raw === 'risk' || raw === 'docs' ? raw : ''
     }
 
     /** area 视图只按 WBS 的 derived.area 分组；空白/缺失返回 ''（进未归类行）。 */
@@ -282,6 +283,27 @@ window.__ModuleLoader__.load({
       return reason ? `${name || '未命名表'}（${reason}）` : name
     }
 
+    /** 跳过表的原因原文（后端给 reason 码或自定义文案）；缺失返回 ''，由展示层兜底“未说明原因”。 */
+    function skippedReasonOf(entry) {
+      if (typeof entry === 'string') return ''
+      const value = obj(entry)
+      return text(value.reason) || text(value.code) || text(value.message) || text(value.note)
+    }
+
+    const SKIP_REASON_LABEL = { 'unrecognized-header': '表头无法识别', 'header-mismatch': '表头不匹配' }
+    const reasonLabelOf = (reason) => {
+      const raw = text(reason).trim()
+      if (!raw) return ''
+      return Object.hasOwn(SKIP_REASON_LABEL, raw) ? `${SKIP_REASON_LABEL[raw]}（${raw}）` : raw
+    }
+
+    /** DEC-044 文档角色展示：已登记文档的 role 原样保留，已知角色附中文名（如“裁决（decisions）”）。 */
+    const roleLabelOf = (role) => {
+      const raw = text(role).trim()
+      if (!raw) return '—'
+      return Object.hasOwn(ROLE_LABEL, raw) ? `${ROLE_LABEL[raw]}（${raw}）` : raw
+    }
+
     const keyNameOf = (entry) => {
       if (typeof entry === 'string') return entry.trim()
       const value = obj(entry)
@@ -312,18 +334,40 @@ window.__ModuleLoader__.load({
         ? mapping.invalidTargetKeys.map(keyNameOf).filter(Boolean)
         : keys.filter((entry) => entry.key && entry.targetExists === false).map((entry) => entry.key)
       const skippedRaw = value.skippedTables
-      let skipped = { count: 0, labels: [] }
+      let skipped = { count: 0, labels: [], reasons: [] }
       if (Array.isArray(skippedRaw)) {
         const allLabels = skippedRaw.map(skippedTableLabel).filter(Boolean)
+        // 按 reason 归并计数（DEC-044 文档来源视图展示“跳过表张数及 reason”）；无原因条目计入“未说明原因”。
+        const reasonCounts = new Map()
+        for (const entry of skippedRaw) {
+          if (!skippedTableLabel(entry)) continue
+          const reason = skippedReasonOf(entry) || '未说明原因'
+          reasonCounts.set(reason, (reasonCounts.get(reason) || 0) + 1)
+        }
         // 同一文件可能有多张非卡片表：计数保留总张数，展示去重，避免几十份文档的跳过表铺满首屏。
-        skipped = { count: allLabels.length, labels: [...new Set(allLabels)] }
+        skipped = {
+          count: allLabels.length,
+          labels: [...new Set(allLabels)],
+          reasons: [...reasonCounts.entries()].map(([reason, count]) => ({ reason, count }))
+        }
       } else if (finiteNum(skippedRaw) !== null) {
-        skipped = { count: finiteNum(skippedRaw), labels: [] }
+        skipped = { count: finiteNum(skippedRaw), labels: [], reasons: [] }
       }
-      const discovered = finiteNum(docs.discovered)
-      const registered = finiteNum(docs.registered)
+      // DEC-044：docs.files 为逐份顶层文档清单 [{path, registered, role, parsed}]；旧后端不返回时保持空清单，
+      // 由文档来源视图降级为“清单未提供”，不伪造条目。registered 只有严格 true 才算已登记。
+      const files = arr(docs.files)
+        .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+        .map((entry) => ({
+          path: text(entry.path).trim(),
+          registered: entry.registered === true,
+          role: text(entry.role).trim(),
+          parsed: finiteNum(entry.parsed)
+        }))
+        .filter((entry) => entry.path)
+      const discovered = finiteNum(docs.discovered) ?? (files.length > 0 ? files.length : null)
+      const registered = finiteNum(docs.registered) ?? (files.length > 0 ? files.filter((entry) => entry.registered).length : null)
       return {
-        docs: { discovered, registered },
+        docs: { discovered, registered, files },
         mapping: {
           present: mapping.present === true,
           mapped: finiteNum(mapping.mapped),
@@ -396,11 +440,21 @@ window.__ModuleLoader__.load({
 
     function itemMatchesFilter(item, query, adjustedOnly) {
       const overlay = obj(item.overlay)
-      const adjusted = Boolean((overlay.lane && overlay.lane !== text(obj(item.derived).lane)) || text(overlay.note))
+      const derived = obj(item.derived)
+      const adjusted = Boolean((overlay.lane && overlay.lane !== text(derived.lane)) || text(overlay.note))
       if (adjustedOnly && !adjusted) return false
       const q = text(query).trim().toLowerCase()
       if (!q) return true
-      const hay = `${text(item.id)} ${text(item.title)} ${text(overlay.note)}`.toLowerCase()
+      // DEC-044：搜索覆盖 ID/标题/备注（原有）以及派生字段 severity/evidence/area/criteria。
+      const hay = [
+        text(item.id),
+        text(item.title),
+        text(overlay.note),
+        text(derived.severity),
+        text(derived.evidence),
+        text(derived.area),
+        text(derived.criteria)
+      ].join(' ').toLowerCase()
       return hay.includes(q)
     }
 
@@ -755,7 +809,28 @@ window.__ModuleLoader__.load({
       'font:10.5px/1.5 ui-monospace,Consolas,monospace;color:var(--dsw-alias-label-secondary);',
       'white-space:pre-wrap;word-break:break-all}',
       '.pbp-mfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 16px}',
-      '.pbp-mnote{flex:1;min-width:180px;font-size:10px;line-height:1.5;color:var(--dsw-alias-label-secondary)}'
+      '.pbp-mnote{flex:1;min-width:180px;font-size:10px;line-height:1.5;color:var(--dsw-alias-label-secondary)}',
+      // DEC-044 文档来源视图（只读）
+      '.pbp-docs{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);',
+      'border-radius:10px;background:var(--dsw-alias-bg-layer-1);min-width:0}',
+      '.pbp-docshead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}',
+      '.pbp-docstitle{font-size:12.5px;font-weight:600}',
+      '.pbp-docsnote{font-size:10.5px;color:var(--dsw-alias-label-secondary)}',
+      '.pbp-docstats{display:flex;flex-wrap:wrap;gap:6px}',
+      '.pbp-docstat{border:1px solid var(--dsw-alias-border-l2);border-radius:99px;padding:2px 9px;font-size:10.5px;',
+      'background:var(--dsw-alias-bg-layer-2);white-space:nowrap}',
+      '.pbp-docsrow{font-size:11px;color:var(--dsw-alias-label-primary);word-break:break-word}',
+      '.pbp-doclist{list-style:none;margin:0;padding:0;max-height:440px;overflow:auto;border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.pbp-docrow{display:grid;grid-template-columns:minmax(0,1fr) 56px 150px 86px;align-items:center;gap:8px;',
+      'padding:5px 4px;border-bottom:1px solid var(--dsw-alias-border-l1);font-size:11px;min-width:0}',
+      '.pbp-docpath{font:10.5px/1.4 ui-monospace,Consolas,monospace;color:var(--dsw-alias-label-primary);',
+      'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}',
+      '.pbp-docflag{font-size:10px;font-weight:600;color:var(--dsw-alias-label-secondary);white-space:nowrap}',
+      '.pbp-docflag[data-registered=true]{color:var(--dsw-alias-state-success-primary)}',
+      '.pbp-docrole{font-size:10.5px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.pbp-docparsed{font-size:10.5px;color:var(--dsw-alias-label-secondary);text-align:right;white-space:nowrap}',
+      // DEC-044 窄屏（≤1200px）：五列矩阵不再压缩——列最小 150px、行最小总宽 960px（210 + 5×150），容器横向滚动。
+      '@media (max-width:1200px){.pbp-matrix{overflow-x:auto;overflow-y:hidden}.pbp-mrowhead,.pbp-row{grid-template-columns:210px repeat(5,minmax(150px,1fr));min-width:960px}}'
     ].join('')
 
     /* ------------------------------------------------------------------ *
@@ -1067,11 +1142,12 @@ window.__ModuleLoader__.load({
           })))
     }
 
-    /** DEC-043：视图切换——按流程节点 / 按工作流 / 风险与缺口。 */
+    /** DEC-043/044：视图切换——按流程节点 / 按工作流 / 风险与缺口 / 文档来源。 */
     function ViewTabs(props) {
       const input = props || {}
       const active = normalizeViewMode(input.viewMode) || 'stage'
       const riskCount = num(input.riskCount)
+      const docsCount = finiteNum(input.docsCount)
       return h('div', { className: 'pbp-views', role: 'tablist', 'aria-label': '看板视图切换' },
         VIEW_MODES.map((mode) => h('button', {
           key: mode,
@@ -1082,7 +1158,9 @@ window.__ModuleLoader__.load({
           'data-on': active === mode ? 'true' : 'false',
           'aria-selected': active === mode ? 'true' : 'false',
           onClick: () => { if (typeof input.onSwitch === 'function') input.onSwitch(mode) }
-        }, mode === 'risk' ? `${VIEW_LABEL[mode]} (${riskCount})` : VIEW_LABEL[mode])))
+        }, mode === 'risk'
+          ? `${VIEW_LABEL[mode]} (${riskCount})`
+          : (mode === 'docs' && docsCount !== null ? `${VIEW_LABEL[mode]} (${docsCount})` : VIEW_LABEL[mode]))))
     }
 
     function Legend(props) {
@@ -1184,6 +1262,77 @@ window.__ModuleLoader__.load({
       return h('div', {
         className: 'pbp-diag', 'data-diagnostics': 'present', role: 'status', 'aria-label': '映射诊断'
       }, rows)
+    }
+
+    /**
+     * DEC-044 文档来源视图（只读）：/project-board/board 顶层 diagnostics.docs.files 的逐份清单
+     * （path / 已登记·仅参考 / role / parsed 条数）、发现·登记·未登记·解析条目统计、跳过表张数及 reason。
+     * 诊断缺失、清单为空、旧后端未返回 files 时都降级为说明文案，绝不伪造清单、绝不写服务端。
+     */
+    function DocsView(props) {
+      const input = obj(props)
+      const diag = input.diag && typeof input.diag === 'object' ? input.diag : null
+      const shell = (state, children) => h('div', {
+        className: 'pbp-docs', 'data-docs-view': state, role: 'region', 'aria-label': '文档来源'
+      }, children)
+      if (!diag) {
+        return shell('missing', [
+          h('div', { key: 'title', className: 'pbp-docstitle' }, '文档来源不可用'),
+          h('div', { key: 'hint', className: 'pbp-hint' },
+            '映射诊断未提供（后端未返回 diagnostics）：无法列出顶层文档清单与跳过表。看板其它视图不受影响。')
+        ])
+      }
+      const docs = obj(diag.docs)
+      const files = arr(docs.files)
+      const skipped = obj(diag.skipped)
+      const discovered = finiteNum(docs.discovered)
+      const registered = finiteNum(docs.registered)
+      const listed = files.length > 0
+      const refOnly = discovered !== null && registered !== null ? Math.max(discovered - registered, 0) : null
+      const parsedTotal = files.reduce((sum, entry) => sum + num(entry.parsed), 0)
+      const stat = (key, label) => h('span', { key, className: 'pbp-docstat', 'data-stat': key }, label)
+      const stats = h('div', { className: 'pbp-docstats' },
+        stat('discovered', `发现 ${discovered !== null ? discovered : '—'} 份`),
+        stat('registered', `已登记 ${registered !== null ? registered : '—'} 份`),
+        stat('unregistered', `仅参考（未登记） ${refOnly !== null ? refOnly : '—'} 份`),
+        stat('parsed', `解析条目 ${listed ? parsedTotal : '—'} 条`),
+        stat('skipped', `跳过表 ${num(skipped.count)} 张`))
+      const reasons = arr(skipped.reasons).filter((entry) => entry && text(entry.reason))
+      const reasonText = reasons.map((entry) => `${reasonLabelOf(entry.reason)} ×${num(entry.count, 1)}`).join(' · ')
+      const skippedLine = h('div', { key: 'skipped', className: 'pbp-docsrow', 'data-docs': 'skipped' },
+        `跳过表 ${num(skipped.count)} 张${reasonText ? `：${reasonText}` : ''}`)
+      if (!listed) {
+        const empty = discovered === 0
+        return shell(empty ? 'empty' : 'no-files', [
+          h('div', { key: 'title', className: 'pbp-docstitle' }, empty ? '未发现顶层文档' : '文档清单未提供'),
+          h('div', { key: 'hint', className: 'pbp-hint' }, empty
+            ? 'docs 目录下没有顶层 Markdown 文档：没有可登记的来源文档，也没有可跳过的表。'
+            : '后端诊断未返回逐份文档清单（diagnostics.docs.files），只能显示汇总统计；不伪造清单。'),
+          stats,
+          skippedLine
+        ])
+      }
+      const rows = files.map((entry, index) => h('li', {
+        key: `${entry.path}#${index}`,
+        className: 'pbp-docrow',
+        'data-doc-path': entry.path,
+        'data-doc-registered': entry.registered ? 'true' : 'false',
+        'data-doc-role': entry.role,
+        'data-doc-parsed': entry.parsed === null ? '' : String(entry.parsed)
+      },
+        h('span', { className: 'pbp-docpath' }, entry.path),
+        h('span', { className: 'pbp-docflag', 'data-registered': entry.registered ? 'true' : 'false' },
+          entry.registered ? '已登记' : '仅参考'),
+        h('span', { className: 'pbp-docrole' }, roleLabelOf(entry.role)),
+        h('span', { className: 'pbp-docparsed' }, entry.parsed === null ? '解析 — 条' : `解析 ${entry.parsed} 条`)))
+      return shell('present', [
+        h('div', { key: 'head', className: 'pbp-docshead' },
+          h('span', { key: 'title', className: 'pbp-docstitle' }, `文档来源 · ${files.length} 份顶层文档`),
+          h('span', { key: 'note', className: 'pbp-docsnote' }, '只读：来自 /board 顶层 diagnostics，不写服务端')),
+        stats,
+        skippedLine,
+        h('ul', { key: 'list', className: 'pbp-doclist', 'aria-label': '顶层文档清单' }, rows)
+      ])
     }
 
     function GroupsLine(props) {
@@ -2116,6 +2265,7 @@ window.__ModuleLoader__.load({
         subParts.push(`阶段 ${num(matrix.stageCount)} / 门禁 ${num(matrix.gateCount)}`)
         if (activeView === 'area') subParts.push(`工作流 ${num(matrix.areaCount)} 个`)
         if (activeView === 'risk') subParts.push(`风险 / 缺口 ${num(riskView.total)} 条`)
+        else if (activeView === 'docs') subParts.push(`文档来源 ${diagnostics && diagnostics.docs.discovered !== null ? diagnostics.docs.discovered : '—'} 份`)
         else subParts.push(`每行${CN_COUNT[LANE_COLUMNS.length] || LANE_COLUMNS.length}列：${LANE_COLUMNS.map((column) => column.label).join(' · ')}`)
       }
       if (!current) subParts.push(phase === 'loading' ? '正在读取项目注册表…' : '还没有选中项目')
@@ -2246,15 +2396,21 @@ window.__ModuleLoader__.load({
         const hasSearch = text(page.searchQuery) !== ''
         const hasFilters = hasSearch || page.filterAdjusted === true
         const adjustedCount = activeView === 'risk' ? num(riskView.adjustedCount) : num(matrix.adjustedCount)
-        const tabs = h(ViewTabs, { viewMode: activeView, riskCount: riskView.total, onSwitch: switchView })
+        const tabs = h(ViewTabs, {
+          viewMode: activeView,
+          riskCount: riskView.total,
+          docsCount: diagnostics && diagnostics.docs.discovered !== null ? diagnostics.docs.discovered : null,
+          onSwitch: switchView
+        })
         const searchBar = items.length > 0
           ? h('div', { className: 'pbp-bar' },
               h('input', {
                 className: 'pbp-search',
                 type: 'search',
                 value: text(page.searchQuery),
-                placeholder: '搜索 ID / 标题 / 备注…',
+                placeholder: '搜索 ID / 标题 / 备注 / 严重度 / 证据 / 工作流 / 验收标准…',
                 'aria-label': '搜索看板卡片',
+                title: '可按 ID、标题、备注、严重度（severity）、证据（evidence）、工作流（area）、验收标准（criteria）搜索',
                 onChange: (event) => setState((prev) => ({
                   ...prev,
                   searchQuery: text(event && event.target && event.target.value)
@@ -2296,6 +2452,12 @@ window.__ModuleLoader__.load({
                 ? h('span', { className: 'pbp-none' }, hasFilters ? '没有匹配的风险 / 缺口' : '暂无风险 / 缺口')
                 : h('div', { className: 'pbp-dgrid' },
                     riskView.items.map((it, idx) => renderRiskCard(it, idx)))))
+        }
+        // DEC-044：文档来源视图独立于行动矩阵/风险分域；只读展示诊断里的文档清单与跳过表，不提供任何写入口。
+        if (activeView === 'docs') {
+          return h('div', { className: 'pbp-vstack', 'data-active-view': 'docs' },
+            tabs,
+            h(DocsView, { diag: diagnostics }))
         }
         return h('div', { className: 'pbp-vstack', 'data-active-view': activeView },
           tabs,
