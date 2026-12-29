@@ -856,6 +856,12 @@ test('3.1.0 深度优化 UI：Drift 提示与同步复用、未归类行常驻�
   let boardGetCount = 0
   let currentBoard = null
   let synced = false
+  const refreshedDiagnostics = {
+    docs: { discovered: 3, registered: 2 },
+    mapping: { present: true, keys: [], zeroHitKeys: [], invalidTargetKeys: [], mapped: 3, unmapped: 1, total: 4 },
+    skippedTables: [],
+    warnings: []
+  }
   const serverBoard = {
     schemaVersion: 1,
     rev: 1,
@@ -878,7 +884,15 @@ test('3.1.0 深度优化 UI：Drift 提示与同步复用、未归类行常驻�
     }
     if (url.includes('/project-board/board')) {
       boardGetCount += 1
-      return { status: 200, body: { ok: true, board: currentBoard ?? serverBoard, drift: { checked: true, hasDrift: !synced } } }
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          board: currentBoard ?? serverBoard,
+          ...(synced ? { diagnostics: refreshedDiagnostics } : {}),
+          drift: { checked: true, hasDrift: !synced }
+        }
+      }
     }
     if (url.includes('/project-board/import')) {
       synced = true
@@ -912,9 +926,14 @@ test('3.1.0 深度优化 UI：Drift 提示与同步复用、未归类行常驻�
     syncBtn.props.onClick()
     await flush()
     await flush()
-    assert.equal(boardGetCount, beforeGets + 1, 'import 不带 diagnostics 时应补一次 GET /board 刷新诊断')
+    await flush()
+    assert.equal(boardGetCount, beforeGets + 1, 'import 不带 diagnostics 时应恰好补一次 GET /board 刷新诊断')
     assert.equal(elementsByClass(app.getTree(), 'pbp-drift').length, 0, '同步后应消除 drift 提醒')
     assert.match(texts(app.getTree()).join(' '), /rev 2/)
+    const recoveredDiag = elementsByClass(app.getTree(), 'pbp-diag')
+    assert.equal(recoveredDiag.length, 1, '补拉 /board 后映射诊断面板应恢复')
+    assert.equal(recoveredDiag[0].props['data-diagnostics'], 'present', '诊断不能只清空不恢复')
+    assert.match(texts(recoveredDiag[0]).join(' '), /映射覆盖：已归类 3\/4 · 未归类 1/)
 
     // 3) 打开「已完成行动项 (1)」抽屉可见已完成行动卡；未归类卡已在未归类行，旧的平铺未映射抽屉入口必须消失
     const doneChip = collect(app.getTree(), (el) => el.props?.className === 'pbp-chip' && texts(el).join('').includes('已完成行动项'))[0]
@@ -947,6 +966,71 @@ test('3.1.0 深度优化 UI：Drift 提示与同步复用、未归类行常驻�
     unbindBtn.props.onClick({ stopPropagation() {} })
     await flush()
     assert.ok(requests.some((r) => r.url.includes('/project-board/unbind') && r.body.project === 'p1'))
+  } finally {
+    app.dispose()
+  }
+})
+
+test('导入补诊断：不可用项目空态导入返回 board 但缺 diagnostics 时，补一次 GET /board 并恢复诊断与看板', async () => {
+  const requests = []
+  let boardGetCount = 0
+  let available = false
+  let imported = false
+  const importedBoard = {
+    schemaVersion: 1,
+    rev: 3,
+    items: [
+      { id: 'STAGE-1', kind: 'stage', title: '需求', anchor: { doc: 'docs/01.md', line: 10 }, derived: { status: 'partial', lane: 'todo' } },
+      { id: 'FE-01', kind: 'wbs', title: '导入后出现的卡', anchor: { doc: 'docs/31.md', line: 5 }, derived: { status: 'missing', lane: 'todo', stage: 'STAGE-1' } }
+    ],
+    groups: []
+  }
+  const diagnostics = {
+    docs: { discovered: 2, registered: 1 },
+    mapping: { present: true, keys: [], zeroHitKeys: [], invalidTargetKeys: [], mapped: 1, unmapped: 1, total: 2 },
+    skippedTables: [],
+    warnings: []
+  }
+  const app = createInteractivePanel(async (url, init) => {
+    requests.push({ url: String(url), method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null })
+    if (url.includes('/project-board/projects')) {
+      return {
+        status: 200,
+        body: { ok: true, projects: [{ id: 'p1', name: '待导入项目', root: 'E:/p1', available, removable: true }] }
+      }
+    }
+    if (url.includes('/project-board/board')) {
+      boardGetCount += 1
+      return { status: 200, body: { ok: true, board: importedBoard, diagnostics } }
+    }
+    if (url.includes('/project-board/import')) {
+      imported = true
+      available = true
+      // 导入接口只回 board，不带顶层 diagnostics。
+      return { status: 200, body: { ok: true, rev: 3, noop: false, items: 2, board: importedBoard } }
+    }
+    return { status: 404, body: { ok: false } }
+  })
+
+  try {
+    await flush()
+    await flush()
+    assert.equal(boardGetCount, 0, '不可用项目初始不应发 /board')
+    const importBtn = elementsByClass(app.getTree(), 'pbp-btn').find((el) => texts(el).join(' ').includes('导入看板数据'))
+    assert.ok(importBtn, '不可用项目空态必须提供“导入看板数据”按钮')
+    importBtn.props.onClick()
+    await flush()
+    await flush()
+    await flush()
+    assert.equal(imported, true, '应发出 /project-board/import 请求')
+    assert.equal(boardGetCount, 1, '导入返回 board 但无 diagnostics 时必须恰好补一次 GET /board')
+    const text = texts(app.getTree()).join(' ')
+    assert.match(text, /导入后出现的卡/, '导入成功后应展示看板，不能停在“读取中…”')
+    assert.equal(text.includes('读取中…'), false, '导入成功后 loading 必须结束')
+    const diagPanel = elementsByClass(app.getTree(), 'pbp-diag')
+    assert.equal(diagPanel.length, 1, '补拉 /board 后映射诊断面板应恢复')
+    assert.equal(diagPanel[0].props['data-diagnostics'], 'present', '诊断不能只清空不恢复')
+    assert.match(texts(diagPanel[0]).join(' '), /映射覆盖：已归类 1\/2 · 未归类 1/)
   } finally {
     app.dispose()
   }

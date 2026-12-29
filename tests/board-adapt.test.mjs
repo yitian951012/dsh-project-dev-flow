@@ -343,6 +343,16 @@ test('适配脚本 --write --rebind：扫描不到任何表时拒绝覆盖现有
   assert.equal(readFileSync(manifestPath, 'utf8'), before, '现有 manifest 必须原样保留')
 })
 
+test('适配脚本 --strict：docs 缺失导致诊断不可用时必须退出 1，不能按参数错误退出 2', () => {
+  const root = mkdtempSync(join(tmpdir(), 'adapt-strict-no-docs-'))
+  const run = spawnSync(process.execPath, [ADAPT, '--root', root, '--strict'], { encoding: 'utf8' })
+  assert.equal(run.status, 1, `docs 缺失时诊断不可用，--strict 必须退出 1\n${run.stdout}\n${run.stderr}`)
+  const output = `${run.stdout}\n${run.stderr}`
+  assert.match(output, /文档目录不存在/)
+  assert.match(output, /--strict：映射诊断不可用/)
+  assert.equal(existsSync(join(root, '.dsh', 'project-board', 'manifest.json')), false, '严格失败不得写盘')
+})
+
 test('适配脚本 --strict：诊断不可用（清单无效）必须非零退出，不能假绿', async () => {
   const { scaffoldDocs } = await import('../scripts/scaffold-docs.mjs')
   const root = mkdtempSync(join(tmpdir(), 'adapt-strict-unavailable-'))

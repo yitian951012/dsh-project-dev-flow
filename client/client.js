@@ -1982,16 +1982,21 @@ window.__ModuleLoader__.load({
         }
         // 直接复用接口返回的最新 board，避免再触发一次重复的 GET 拉取。
         if (payload.board && typeof payload.board === 'object') {
-          if (!currentAvailable) skipNextFetchRef.current = true
+          const diagnostics = plainObjectOrNull(payload.diagnostics)
+          // 只有无需补诊断刷新时才跳过可用性变化触发的 /board 拉取；
+          // 导入返回 board 但缺 diagnostics 时，无论项目此前是否可用，都必须补一次 GET /board。
+          if (!currentAvailable && diagnostics) skipNextFetchRef.current = true
           setState((prev) => {
             if (text(prev.currentId) !== targetId) return { ...prev, importBusy: false }
             return {
               ...prev,
               importBusy: false,
+              // 空态（项目此前不可用）导入成功后也要结束 loading，否则面板会停在“读取中…”。
+              boardLoading: false,
               board: obj(payload.board),
               // 导入接口若带顶层 diagnostics 就更新；不带则置空并触发一次 GET /board 刷新诊断。
-              diagnostics: plainObjectOrNull(payload.diagnostics),
-              ...(plainObjectOrNull(payload.diagnostics) ? {} : { reloadTick: num(prev.reloadTick) + 1 }),
+              diagnostics,
+              ...(diagnostics ? {} : { reloadTick: num(prev.reloadTick) + 1 }),
               drift: { checked: true, hasDrift: false },
               projects: arr(prev.projects).map((p) => (
                 text(obj(p).id) === text(id) || (root && text(obj(p).root) === text(root))

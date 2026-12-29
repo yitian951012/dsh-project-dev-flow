@@ -1,26 +1,26 @@
 # 独立评审修复批次（2026-12-29）
 
-> 针对独立审查对 `e60ac0d` 的 5 项发现；只修插件侧，皮套人文件保持只读。
+> 针对独立审查对 `e60ac0d` 的 5 项发现；只修插件侧，皮套人文件保持只读（未写入/未重新导入）。
 
-## 1. 已修复
+## 1. 修复状态
 
-1. **`adapt-project --write --rebind` 空扫描写坏 manifest**：已有 manifest 且 `--rebind` 扫描不到任何表时直接拒绝写盘（exit 1），现有 `tables` 原样保留，不再写 `tables: []`。
-2. **`adapt-project --strict` 诊断不可用假绿**：`buildBoardDiagnostics` 降级返回空诊断时带 `诊断不可用` warning；`--strict` 识别该 warning 并退出 1（清单无效/诊断不可用不再假绿）。
-3. **导入后诊断不刷新**：`importBoard` 返回 `payload.board` 但无顶层 `diagnostics` 时触发一次 `reloadTick` 增量，重新 GET `/board` 刷新诊断；已有 diagnostics 的响应仍直接复用，不额外拉取。
-4. **CHANGELOG 自相矛盾**：4.0.2 标题/开头改为“P0 止血、五开放队列、工作流/风险/文档来源视图；DEC-039~044”，移除“不含 P1/风险分域”的旧句；未验证项改为真实模型 E2E/皮套人写操作/数据清理/发布，不再把已做 P1 列为未做。
-5. **桌面复验缺口**：本轮完成 F5 客户端 + 只读截图（见下）；DEC-044 的 host 新代码（04 解析 + docs.files）仍需用户重启 DSH 后补一次真实桌面只读复验，证据不冒充 live。
+1. **`adapt-project --write --rebind` 空扫描写坏 manifest**：已关闭。已有 manifest 且 `--rebind` 扫描不到任何表时直接拒绝写盘（exit 1），现有 `tables` 原样保留，不再写 `tables: []`；回归测试断言 exit 1、拒绝文案、manifest 字节不变。
+2. **`adapt-project --strict` 诊断不可用假绿**：已关闭。清单无效/诊断降级（`诊断不可用` warning）时 strict 退出 1；补充残余缺口：docs 目录缺失时 `scan()` 在 strict 下也退出 1（非 strict 保持 exit 2），避免绕过 strict 判断。
+3. **导入后诊断不刷新**：已关闭。`importBoard` 返回 `payload.board` 但无顶层 `diagnostics` 时 `reloadTick+1` 补一次 GET `/board`；不可用项目空态导入也补拉（仅 `!currentAvailable && diagnostics` 时才设置 skipNextFetchRef），并补 `boardLoading:false` 结束“读取中…”；测试断言 GET 恰好 +1 且诊断面板恢复。
+4. **CHANGELOG 4.0.2 自相矛盾**：已关闭。标题/开头改为“P0 止血、五开放队列、工作流/风险/文档来源视图；DEC-039~044”，日期更新为 2026-12-29，未验证项不再把已做 P1 列为未做。
+5. **桌面复验缺口**：**未关闭**。本轮尝试 Computer Use 复验时 `cua.getCapabilities()` 返回 `sessionLocked:true / accessibility:false / screenRecording:false`，`getApp` 报 `SESSION_LOCKED`，已停止 UI 操作；未伪造截图或 live 证据。需解锁 Windows 并重启 DSH 后，只读复验文档来源 47 份/5 登记/42 参考、OPEN-13 待裁决卡、菜单行动计数与导入后诊断刷新。
 
 ## 2. 验证
 
 | 命令 / 检查 | 结果 |
 | :--- | :--- |
-| `node scripts/run-tests.mjs` | **425/425 pass** |
-| `node scripts/verify.mjs --json` | **exit 0**；validate / sources / lock / patch 通过；单测 425/425；来源集成 2/2；pack 240 files |
-| 新增测试 | `adapt --write --rebind` 空扫描拒绝且 manifest 不变；`--strict` 诊断不可用退出 1；import 无 diagnostics 时补 GET /board 并刷新诊断 |
-| 真实桌面 | 重启后客户端 F5 截图可见五列/视图页签；DEC-044 文档来源视图与 OPEN-13 卡的 live 复验需再次重启 host |
+| `node scripts/run-tests.mjs` | **427/427 pass** |
+| `node scripts/verify.mjs --json` | **exit 0**；validate / sources / lock / patch 通过；单测 427/427；来源集成 2/2；pack 240 files |
+| `node scripts/smoke-profile.mjs` | **exit 0**；11 项断言通过 |
+| 新增/加强测试 | `--rebind` 空扫描拒绝且 manifest 不变；`--strict` 清单无效与 docs 缺失退出 1；可用项目与不可用空态导入缺 diagnostics 均补一次 GET `/board` 并恢复诊断/看板 |
 
-## 3. 仍未验证/边界
+## 3. 当前状态与边界
 
-- 皮套人 `board.json` 仍 rev65/100 条/overlay 0，docs 47 份；未写 manifest、未重新导入。
-- 4.0.2 仍为本地候选，未推送/未建 tag/Release/未发布 npm。
-- 真实模型会话/自动顾问 E2E、皮套人写操作、P2 置信度/多归属模型未做。
+- 复核时皮套人 `board.json` 已被外部更新为 **rev66 / 101 条 / overlay 0**（docs 47 份；本批未写入、未重新导入，只读观察）；此前记录中的 rev65/100 为 2026-12-28 快照。
+- 4.0.2 仍为本地候选，未推送/未建 tag/Release/未发布 npm；桌面复验未完成前不满足打 tag 条件。
+- 真实模型会话/自动顾问 E2E、皮套人写操作、皮套人数据清理、P2 置信度/多归属模型未做。

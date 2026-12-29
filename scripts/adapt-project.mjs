@@ -153,7 +153,15 @@ function main(argv) {
   if (paths.notice && !paths.boardOutsideRoot) console.error(`⚠ ${paths.notice.message}`)
 
   const { found, fileReport, error } = scan(docsDir, manifest)
-  if (error) { console.error(error); return 2 }
+  if (error) {
+    console.error(error)
+    // docs 缺失/不可读时诊断同样不可用：--strict 必须按严格模式失败退出 1，而不是当成参数错误 2。
+    if (args.strict) {
+      console.error('✘ --strict：映射诊断不可用，无法确认 stageMap 没有零命中键或无效目标键')
+      return 1
+    }
+    return 2
+  }
 
   // 只读诊断：已有清单的零命中 stageMap 必须显式告警，不能静默当作健康；不自动改清单。
   let diagnostics = null
