@@ -1,7 +1,8 @@
-import { existsSync, statSync, unlinkSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, unlinkSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TextDecoder } from 'node:util'
 import { buildBoard, buildBoardDiagnostics, emptyBoardDiagnostics, loadManifest, resolveProjectPaths } from './scripts/import-board.mjs'
 import { scaffoldDocs } from './scripts/scaffold-docs.mjs'
 import { mergeProjects, readRegistry, registryPath, uniqueProjectId, updateRegistry } from './scripts/project-registry.mjs'
@@ -47,6 +48,10 @@ const DEFAULT_DOCS = 'docs'
 const DEFAULT_BOARD_REL = '.dsh/project-board/board.json'
 const OUTSIDE_BOARD_MESSAGE = '解析出的 board 路径越出项目根目录，已拒绝写入；请检查 .dsh/project-board/manifest.json 或 projects.json 的 board'
 const OPEN_LIMIT = 40
+const SOURCE_MAX_BYTES = 2 * 1024 * 1024
+const SOURCE_DEFAULT_CONTEXT = 3
+const SOURCE_MAX_CONTEXT = 20
+const SOURCE_MAX_RETURN_LINES = SOURCE_MAX_CONTEXT * 2 + 1
 
 const posixPath = (p) => p.split('\\').join('/')
 
@@ -352,6 +357,109 @@ function sendJson(response, status, payload) {
   response.end(JSON.stringify(payload))
 }
 
+/** 原文只读窗口的整数查询参数：未提供用默认值，显式值必须是范围内十进制安全整数。 */
+function parseSourceInteger(raw, fallback, min, max) {
+  if (raw === null) return { ok: true, value: fallback }
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return { ok: false }
+  const value = Number(raw)
+  if (!Number.isSafeInteger(value) || value < min || value > max) return { ok: false }
+  return { ok: true, value }
+}
+
+function sourceFailure(status, code, message) {
+  return { status, body: { ok: false, code, message } }
+}
+
+/**
+ * 读取项目 docs 内某个文本文件的行窗口（只读，不写盘、不返回绝对路径）。
+ * 路径先做词法边界，再由 inspectPathContainment 校验真实落点，拦截 ..、越界与 junction 穿透。
+ */
+function readSourceWindow(target, docParam, lineParam, contextParam) {
+  if (docParam === null || docParam === undefined) return sourceFailure(400, 'missing_doc', '需要 doc 参数（相对项目根的文档路径）')
+  if (typeof docParam !== 'string') return sourceFailure(400, 'invalid_doc', 'doc 必须是项目根内的相对文档路径')
+  const rawDoc = docParam.trim()
+  if (!rawDoc || rawDoc.includes('\0')) return sourceFailure(400, 'invalid_doc', 'doc 必须是项目根内的相对文档路径')
+  if (isAbsolute(rawDoc)) return sourceFailure(400, 'absolute_doc', 'doc 必须是相对路径，不能是绝对路径')
+  if (rawDoc.split(/[\\/]+/).includes('..')) return sourceFailure(400, 'doc_outside_docs', '文档路径不得越过项目文档目录')
+
+  const parsedLine = parseSourceInteger(lineParam, 1, 1, Number.MAX_SAFE_INTEGER)
+  if (!parsedLine.ok) return sourceFailure(400, 'invalid_line', 'line 必须是正整数')
+  const parsedContext = parseSourceInteger(contextParam, SOURCE_DEFAULT_CONTEXT, 0, SOURCE_MAX_CONTEXT)
+  if (!parsedContext.ok) return sourceFailure(400, 'invalid_context', `context 必须是 0 到 ${SOURCE_MAX_CONTEXT} 的整数`)
+
+  const absRoot = resolve(target.root)
+  const docsDir = resolve(target.docs ?? join(absRoot, DEFAULT_DOCS))
+  const docsInRoot = inspectPathContainment(absRoot, docsDir)
+  if (target.docsOutsideRoot === true || !docsInRoot.inside || !docsInRoot.lexicalInside) {
+    return sourceFailure(400, 'doc_outside_docs', '文档路径不在允许的项目文档目录内')
+  }
+  let docsInfo
+  try {
+    docsInfo = statSync(docsDir)
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return sourceFailure(404, 'doc_not_found', '文档不存在')
+    return sourceFailure(403, 'doc_unreadable', '文档目录不可读')
+  }
+  if (!docsInfo.isDirectory()) return sourceFailure(400, 'docs_not_directory', '项目文档目录不可用')
+
+  const absDoc = resolve(absRoot, rawDoc)
+  const docInDocs = inspectPathContainment(docsDir, absDoc)
+  const docInRoot = inspectPathContainment(absRoot, absDoc)
+  if (!docInDocs.inside || !docInDocs.lexicalInside || !docInRoot.inside || !docInRoot.lexicalInside) {
+    return sourceFailure(400, 'doc_outside_docs', '文档路径不在允许的项目文档目录内')
+  }
+
+  let info
+  try {
+    info = statSync(absDoc)
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return sourceFailure(404, 'doc_not_found', '文档不存在')
+    return sourceFailure(403, 'doc_unreadable', '文档不可读')
+  }
+  if (!info.isFile()) return sourceFailure(400, 'not_a_file', 'doc 指向的路径不是普通文件')
+  if (info.size > SOURCE_MAX_BYTES) return sourceFailure(413, 'doc_too_large', `文档超过只读上限 ${SOURCE_MAX_BYTES} 字节`)
+
+  let bytes
+  try {
+    bytes = readFileSync(absDoc)
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return sourceFailure(404, 'doc_not_found', '文档不存在')
+    return sourceFailure(403, 'doc_unreadable', '文档不可读')
+  }
+  // stat 与读取之间文件仍可能变化：以实际读到的字节数再卡一次上限。
+  if (bytes.length > SOURCE_MAX_BYTES) return sourceFailure(413, 'doc_too_large', `文档超过只读上限 ${SOURCE_MAX_BYTES} 字节`)
+  if (bytes.includes(0)) return sourceFailure(400, 'doc_not_text', 'doc 必须是 UTF-8 文本文件')
+  let text
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return sourceFailure(400, 'doc_not_text', 'doc 必须是 UTF-8 文本文件')
+  }
+
+  // 统一 LF/CRLF/CR；文件末尾的换行是行终止符，不额外算一个空行。
+  const allLines = text === '' ? [] : text.split(/\r\n|\n|\r/)
+  if (allLines.length > 0 && /(?:\r\n|\n|\r)$/.test(text)) allLines.pop()
+  const total = allLines.length
+  const line = total === 0 ? 0 : Math.min(Math.max(parsedLine.value, 1), total)
+  const context = parsedContext.value
+  let lines = []
+  if (total > 0) {
+    const start = Math.max(1, line - context)
+    const end = Math.min(total, line + context, start + SOURCE_MAX_RETURN_LINES - 1)
+    lines = allLines.slice(start - 1, end).map((textLine, index) => ({ no: start + index, text: textLine }))
+  }
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      doc: posixPath(relative(absRoot, absDoc)),
+      line,
+      lines,
+      total
+    }
+  }
+}
+
 function resolveBoardTarget(catalog, input, allowDefault = false) {
   const projectId = typeof input?.project === 'string' ? input.project.trim() : ''
   const rawRoot = typeof input?.workspace === 'string'
@@ -514,6 +622,36 @@ export function createBoardRoutes(config, runtime = {}) {
     const view = { rowBy: manifest?.rowBy ?? 'stage' }
     // notices 只新增字段：让面板能看到“旧绑定按清单调整 / 清单损坏回默认 / 路径越界”。
     sendJson(response, 200, { ok: true, board: read.board, drift, diagnostics, view, notices: target.notices })
+  }
+
+  /** 原文定位：GET /project-board/source，只在目标项目 docs 内读取文本行窗口，不写盘。 */
+  const sourceHandler = (request, response) => {
+    const method = typeof request?.method === 'string' ? request.method.toUpperCase() : 'GET'
+    if (method !== 'GET') {
+      sendJson(response, 405, { ok: false, code: 'method_not_allowed', message: 'source 路由只支持 GET 只读请求' })
+      return
+    }
+    const url = new URL(request?.url ?? '/', 'http://127.0.0.1')
+    const projectId = url.searchParams.get('project')
+    const root = url.searchParams.get('root')
+    if (!projectId && !root) {
+      sendJson(response, 400, { ok: false, code: 'missing_project', message: '需要 project 或 root 参数' })
+      return
+    }
+    const target = resolveBoardTarget(catalog, projectId ? { project: projectId } : { root }, false)
+    if (!target.ok) {
+      sendJson(response, target.status, { ok: false, code: target.code, message: target.message })
+      return
+    }
+    let result
+    try {
+      result = readSourceWindow(target, url.searchParams.get('doc'), url.searchParams.get('line'), url.searchParams.get('context'))
+    } catch {
+      // 未预期读盘错误也只回类型化结果，不把可能含绝对路径的异常栈透给调用方。
+      sendJson(response, 500, { ok: false, code: 'source_read_failed', message: '读取文档失败' })
+      return
+    }
+    sendJson(response, result.status, result.body)
   }
 
   const projectsHandler = (request, response) => {
@@ -884,6 +1022,7 @@ export function createBoardRoutes(config, runtime = {}) {
     catalog,
     get normalized() { return catalog.normalized },
     boardHandler,
+    sourceHandler,
     projectsHandler,
     healthHandler,
     validateHandler,
@@ -901,6 +1040,11 @@ export function createBoardRoutes(config, runtime = {}) {
 /** 兼容旧测试与旧调用：只按 root 解析。 */
 export function boardRouteHandler(request, response) {
   return createBoardRoutes({}).boardHandler(request, response)
+}
+
+/** 原文只读定位的快捷处理器（与 HTTP 路由同形，只按 root 解析）。 */
+export function sourceRouteHandler(request, response) {
+  return createBoardRoutes({}).sourceHandler(request, response)
 }
 
 export function apply(ctx, config) {
@@ -1294,6 +1438,7 @@ export function apply(ctx, config) {
       mount('/project-board/projects', routes.projectsHandler)
       mount('/project-board/health', routes.healthHandler)
       mount('/project-board/board', routes.boardHandler)
+      mount('/project-board/source', routes.sourceHandler)
       mount('/project-board/validate', routes.validateHandler)
       mount('/project-board/bind', routes.bindHandler)
       mount('/project-board/unbind', routes.unbindHandler)

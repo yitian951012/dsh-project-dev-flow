@@ -43,12 +43,12 @@
   },
   "release": {
     "current": {
-      "version": "4.0.2",
+      "version": "4.0.3",
       "status": "local-candidate-not-published",
       "npmPublishExecutedByAgent": false,
       "tag": null,
       "githubRelease": null,
-      "note": "DEC-039/040/041/042/043/044：看板归类 P0 止血（未归类/待归属常驻行、只读映射诊断、五开放队列、doing/verify 移列、无效 stageMap 目标不落盘、adapt --strict、role 零行告警、文档治理检查器、rowBy/area 工作流视图、风险与缺口独立视图、04 bullet 待裁决解析、文档来源视图、窄屏/搜索增强）；版本 4.0.2 本地候选，未推送、未建 tag/Release、未发布 npm。4.0.1 已发布回读见 release.previous 与 evidence/release-4.0.1.*。"
+      "note": "DEC-039/040/041/042/043/044 的 4.0.2 本地候选内容 + DEC-045：卡片详情只读抽屉（完整派生字段、缺失显示文档未提供、复制 anchor）与 GET /project-board/source 只读原文上下文（docs 根限制、路径越界/junction 拒绝、2MB/41 行上限、404/业务失败局部降级、无写入）；版本 4.0.3 本地候选，未推送、未建 tag/Release、未发布 npm。4.0.2 候选（427/427、真实桌面只读复验）冻结为历史验证点；4.0.1 已发布回读见 release.previous 与 evidence/release-4.0.1.*。"
     },
     "previous": {
       "version": "4.0.1",

@@ -2768,3 +2768,290 @@ test('DEC-044 交互：文档来源页签可切入切出、只读不写服务端
     app.dispose()
   }
 })
+
+test('DEC-045 卡片详情：只读字段、来源上下文与目标行标记、复制降级、Esc/关闭清理且无写请求', async () => {
+  const requests = []
+  const sourceLines = [2, 3, 4, 5, 6, 7, 8].map((no) => ({
+    no,
+    text: no === 5 ? '| W-1 | 金额为空时拒绝提交 | 验收记录甲乙 |' : `第 ${no} 行原文`
+  }))
+  const board = {
+    rev: 10,
+    items: [
+      { id: 'STAGE-1', kind: 'stage', title: '开发', derived: { status: 'done', lane: 'done' } },
+      {
+        id: 'W-1',
+        kind: 'wbs',
+        title: '订单校验完整标题',
+        anchor: { doc: 'docs/31_x.md', line: 5 },
+        derived: { status: 'partial', lane: 'todo', area: '订单工作流', criteria: '金额为空时拒绝提交', evidence: '验收记录甲乙' },
+        overlay: { lane: 'doing', note: '已和产品确认' }
+      },
+      { id: 'DEC-01', kind: 'decision', title: '待拍板的事项', anchor: { doc: 'docs/04_x.md', line: 2 }, derived: { status: 'pending', lane: 'decision' } }
+    ],
+    groups: []
+  }
+  const app = createInteractivePanel(async (url, init) => {
+    requests.push({ url: String(url), method: init.method || 'GET' })
+    if (url.includes('/project-board/projects')) {
+      return { status: 200, body: { ok: true, projects: [{ id: 'p1', name: '详情项目', root: 'E:/p1', available: true }] } }
+    }
+    if (url.includes('/project-board/board')) return { status: 200, body: { ok: true, board } }
+    if (url.includes('/project-board/source')) {
+      return { status: 200, body: { ok: true, doc: 'docs/31_x.md', line: 5, lines: sourceLines, total: 20 } }
+    }
+    return { status: 404, body: { ok: false } }
+  })
+  try {
+    await flush()
+    await flush()
+    const cards = elementsByClass(app.getTree(), 'pbp-card')
+    assert.equal(cards.length, 2, 'stage 视图应渲染 wbs/decision 两张行动卡（issue 在风险视图）')
+    for (const card of cards) {
+      const btn = elementsByClass(card, 'pbp-dbtn')[0]
+      assert.ok(btn, `${card.props['data-card-id']} 必须有详情入口`)
+      assert.match(String(btn.props['aria-label']), /详情/)
+    }
+    const open = (id) => {
+      const card = elementsByClass(app.getTree(), 'pbp-card').find((el) => el.props['data-card-id'] === id)
+      assert.ok(card, `找不到卡片 ${id}`)
+      elementsByClass(card, 'pbp-dbtn')[0].props.onClick({ stopPropagation() {} })
+    }
+    const field = (name) => {
+      const el = elementsByClass(app.getTree(), 'pbp-dfield').find((row) => row.props['data-field'] === name)
+      return el ? texts(el).join('') : ''
+    }
+
+    open('W-1')
+    const dialogEl = elementsByClass(app.getTree(), 'pbp-detail')[0]
+    assert.ok(dialogEl, '点击详情必须打开抽屉')
+    assert.equal(dialogEl.props.role, 'dialog')
+    assert.equal(dialogEl.props['aria-modal'], 'true')
+    assert.equal(dialogEl.props['data-detail-for'], 'W-1')
+    assert.match(field('title'), /订单校验完整标题/)
+    assert.match(field('status'), /部分就绪/)
+    assert.match(field('status'), /partial/)
+    assert.match(field('lane'), /待开始/)
+    assert.match(field('override'), /进行中/)
+    assert.match(field('override'), /已和产品确认/)
+    assert.match(field('area'), /订单工作流/)
+    assert.match(field('criteria'), /金额为空时拒绝提交/)
+    assert.match(field('evidence'), /验收记录甲乙/)
+    assert.match(field('severity'), /文档未提供/)
+    assert.match(field('cost'), /文档未提供/)
+    assert.match(field('why'), /文档未提供/)
+    assert.match(field('related'), /文档未提供/)
+    assert.match(field('anchor'), /docs\/31_x\.md:5/)
+
+    const sourceReq = requests.find((r) => r.url.includes('/project-board/source'))
+    assert.ok(sourceReq, '打开详情必须请求只读 /project-board/source')
+    assert.equal(sourceReq.method, 'GET')
+    const srcUrl = new URL(sourceReq.url)
+    assert.equal(srcUrl.searchParams.get('project'), 'p1')
+    assert.equal(srcUrl.searchParams.get('doc'), 'docs/31_x.md')
+    assert.equal(srcUrl.searchParams.get('line'), '5')
+    assert.equal(srcUrl.searchParams.get('context'), '3')
+
+    await flush()
+    const sourceBox = elementsByClass(app.getTree(), 'pbp-dsource')[0]
+    assert.equal(sourceBox.props['data-source-state'], 'ready')
+    const lineEls = elementsByClass(app.getTree(), 'pbp-srcline')
+    assert.equal(lineEls.length, 7, 'line=5、context=3 应返回 2..8 共 7 行')
+    const anchorLines = lineEls.filter((el) => el.props['data-anchor'] === 'true')
+    assert.equal(anchorLines.length, 1, '目标行必须有唯一可辨识标记')
+    assert.equal(anchorLines[0].props['data-line-no'], '5')
+    assert.match(texts(anchorLines[0]).join(''), /金额为空时拒绝提交/)
+    assert.match(texts(app.getTree()).join(' '), /全文 20 行/)
+
+    // 剪贴板不可用时只提示手动复制，不抛错、不写服务端
+    const copyBtn = elementsByClass(app.getTree(), 'pbp-btn').find((el) => el.props['data-action'] === 'copy-anchor')
+    assert.ok(copyBtn, '详情抽屉必须有复制路径:行号按钮')
+    copyBtn.props.onClick()
+    const copyMsg = elementsByClass(app.getTree(), 'pbp-dcopymsg')
+    assert.equal(copyMsg.length, 1, '复制后必须有结果提示（不可用时降级提示手动复制）')
+    assert.match(texts(copyMsg[0]).join(' '), /已复制|手动复制/)
+    assert.match(texts(copyMsg[0]).join(' '), /docs\/31_x\.md:5/)
+    assert.equal(requests.every((r) => r.method === 'GET'), true, '打开详情/复制/原文读取都必须是只读 GET')
+    assert.equal(requests.some((r) => /\/project-board\/(move|patch|undo|import|bind|unbind)/.test(r.url)), false, '详情不得触发任何写请求')
+
+    // Esc 关闭抽屉：只清前端状态，不再发任何请求
+    const beforeClose = requests.length
+    dialogEl.props.onKeyDown({ key: 'Escape', stopPropagation() {} })
+    assert.equal(elementsByClass(app.getTree(), 'pbp-detail').length, 0, 'Esc 必须关闭详情')
+    assert.equal(elementsByClass(app.getTree(), 'pbp-detail-overlay').length, 0)
+    assert.equal(requests.length, beforeClose, '关闭详情不得发请求')
+
+    // 关闭按钮
+    open('W-1')
+    assert.ok(elementsByClass(app.getTree(), 'pbp-detail')[0])
+    const closeBtn = collect(app.getTree(), (el) => el.props && el.props['data-action'] === 'close-detail')[0]
+    assert.ok(closeBtn)
+    closeBtn.props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-detail').length, 0, '关闭按钮必须关闭详情')
+
+    // 根容器 Esc
+    open('W-1')
+    assert.ok(elementsByClass(app.getTree(), 'pbp-detail')[0])
+    elementsByClass(app.getTree(), 'pbp-root')[0].props.onKeyDown({ key: 'Escape' })
+    assert.equal(elementsByClass(app.getTree(), 'pbp-detail').length, 0, '根容器 Esc 也必须关闭详情')
+    assert.equal(requests.every((r) => r.method === 'GET'), true)
+  } finally {
+    app.dispose()
+  }
+})
+
+test('DEC-045 详情降级：404/业务错误/无锚点均保留来源并局部降级，切项目/刷新清理详情', async () => {
+  const requests = []
+  const boardById = {
+    p1: {
+      rev: 11,
+      items: [
+        { id: 'STAGE-1', kind: 'stage', title: '开发', derived: { status: 'done', lane: 'done' } },
+        { id: 'G-1', kind: 'issue', title: '压测超时风险', anchor: { doc: 'docs/15_x.md', line: 4 }, derived: { status: 'missing', lane: 'todo', severity: '高', evidence: '压测超时' }, overlay: { note: '人工补充' } },
+        { id: 'W-2', kind: 'wbs', title: '越界来源卡', anchor: { doc: 'docs/99_x.md', line: 1 }, derived: { status: 'missing', lane: 'todo' } },
+        { id: 'DEC-02', kind: 'decision', title: '缺行号裁决', anchor: { doc: 'docs/04_x.md' }, derived: { status: 'pending', lane: 'decision' } },
+        { id: 'DEC-03', kind: 'decision', title: '无锚点裁决', derived: { status: 'pending', lane: 'decision' } }
+      ],
+      groups: []
+    },
+    p2: {
+      rev: 12,
+      items: [
+        { id: 'STAGE-1', kind: 'stage', title: '交付', derived: { status: 'done', lane: 'done' } },
+        { id: 'B-1', kind: 'wbs', title: '乙项目卡片', derived: { status: 'missing', lane: 'todo' } }
+      ],
+      groups: []
+    }
+  }
+  const app = createInteractivePanel(async (url, init) => {
+    requests.push({ url: String(url), method: init.method || 'GET' })
+    if (url.includes('/project-board/projects')) {
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          projects: [
+            { id: 'p1', name: '甲项目', root: 'E:/p1', available: true },
+            { id: 'p2', name: '乙项目', root: 'E:/p2', available: true }
+          ]
+        }
+      }
+    }
+    if (url.includes('/project-board/board')) {
+      const id = new URL(String(url)).searchParams.get('project')
+      return { status: 200, body: { ok: true, board: boardById[id] || boardById.p1 } }
+    }
+    if (url.includes('/project-board/source')) {
+      const doc = new URL(String(url)).searchParams.get('doc')
+      if (doc === 'docs/15_x.md') return { status: 404, body: { ok: false, code: 'doc_not_found', message: '文档不存在' } }
+      if (doc === 'docs/99_x.md') return { status: 200, body: { ok: false, code: 'doc_outside_docs', message: '文档路径不在允许的项目文档目录内' } }
+    }
+    return { status: 404, body: { ok: false } }
+  })
+  try {
+    await flush()
+    await flush()
+    const open = (id) => {
+      const card = elementsByClass(app.getTree(), 'pbp-card').find((el) => el.props['data-card-id'] === id)
+      assert.ok(card, `找不到卡片 ${id}`)
+      elementsByClass(card, 'pbp-dbtn')[0].props.onClick({ stopPropagation() {} })
+    }
+    const field = (name) => {
+      const el = elementsByClass(app.getTree(), 'pbp-dfield').find((row) => row.props['data-field'] === name)
+      return el ? texts(el).join('') : ''
+    }
+    const sourceState = () => elementsByClass(app.getTree(), 'pbp-dsource')[0].props['data-source-state']
+    const close = () => {
+      const btn = collect(app.getTree(), (el) => el.props && el.props['data-action'] === 'close-detail')[0]
+      if (btn) btn.props.onClick()
+    }
+
+    // 风险卡在独立风险视图渲染；先切到风险视图再打开详情
+    const tab = (mode) => elementsByClass(app.getTree(), 'pbp-viewtab').find((el) => el.props['data-view'] === mode)
+    tab('risk').props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'risk')
+
+    // 1) 404：降级为“后端不支持”，抽屉仍展示完整字段与来源 anchor
+    open('G-1')
+    await flush()
+    assert.equal(sourceState(), 'unsupported')
+    assert.match(texts(elementsByClass(app.getTree(), 'pbp-dsource')[0]).join(' '), /原文上下文不可用/)
+    assert.match(field('severity'), /高/)
+    assert.match(field('evidence'), /压测超时/)
+    assert.match(field('override'), /人工补充/)
+    assert.match(field('anchor'), /docs\/15_x\.md:4/)
+    assert.equal(elementsByClass(app.getTree(), 'pbp-detail').length, 1, '原文失败不能关闭抽屉')
+    close()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-detail').length, 0)
+
+    // 切回流程视图继续验证行动卡
+    tab('stage').props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-root')[0].props['data-view'], 'stage')
+
+    // 2) 业务错误（200 + ok:false）：显示后端原因并降级
+    open('W-2')
+    await flush()
+    assert.equal(sourceState(), 'error')
+    assert.match(texts(elementsByClass(app.getTree(), 'pbp-dsource')[0]).join(' '), /文档路径不在允许的项目文档目录内/)
+    assert.match(field('anchor'), /docs\/99_x\.md:1/)
+    close()
+
+    // 3) 缺行号 / 缺路径：不发 /source，仅显示 anchor 并说明原因
+    const before = requests.filter((r) => r.url.includes('/project-board/source')).length
+    open('DEC-02')
+    assert.equal(sourceState(), 'unavailable')
+    assert.match(texts(elementsByClass(app.getTree(), 'pbp-dsource')[0]).join(' '), /缺少可用的来源行号/)
+    assert.match(field('anchor'), /docs\/04_x\.md/)
+    assert.match(field('why'), /文档未提供/)
+    close()
+    open('DEC-03')
+    assert.equal(sourceState(), 'unavailable')
+    assert.match(texts(elementsByClass(app.getTree(), 'pbp-dsource')[0]).join(' '), /缺少来源路径/)
+    assert.equal(field('anchor'), '来源（anchor）：文档未提供')
+    const after = requests.filter((r) => r.url.includes('/project-board/source')).length
+    assert.equal(after, before, '无有效锚点时不得请求 /source')
+    close()
+
+    // 4) 切项目清理详情并加载新项目，不残留旧抽屉
+    open('W-2')
+    assert.ok(elementsByClass(app.getTree(), 'pbp-detail')[0])
+    elementsByClass(app.getTree(), 'pbp-pbtn')[0].props.onClick()
+    const target = collect(app.getTree(), (el) => el.props?.className === 'pbp-mitem')
+      .find((el) => texts(el).join(' ').includes('乙项目'))
+    assert.ok(target)
+    target.props.onClick()
+    await flush()
+    await flush()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-detail').length, 0, '切换项目必须关闭详情')
+    assert.match(texts(app.getTree()).join(' '), /乙项目卡片/)
+
+    // 5) 刷新清理详情
+    elementsByClass(app.getTree(), 'pbp-pbtn')[0].props.onClick()
+    const back = collect(app.getTree(), (el) => el.props?.className === 'pbp-mitem')
+      .find((el) => texts(el).join(' ').includes('甲项目'))
+    assert.ok(back)
+    back.props.onClick()
+    await flush()
+    await flush()
+    open('W-2')
+    assert.ok(elementsByClass(app.getTree(), 'pbp-detail')[0])
+    const refreshBtn = findAllButtons(app.getTree()).find((el) => texts(el).join('') === '刷新')
+    assert.ok(refreshBtn, '必须有刷新按钮')
+    refreshBtn.props.onClick()
+    assert.equal(elementsByClass(app.getTree(), 'pbp-detail').length, 0, '刷新必须关闭详情')
+    await flush()
+    await flush()
+    assert.equal(requests.every((r) => r.method === 'GET'), true, '详情打开/降级/关闭全过程无写请求')
+  } finally {
+    app.dispose()
+  }
+})
+
+function findAllButtons(node, out = []) {
+  if (!node || typeof node !== 'object') return out
+  if (Array.isArray(node)) { for (const child of node) findAllButtons(child, out); return out }
+  if (typeof node.type === 'function') { findAllButtons(node.type(node.props ?? {}), out); return out }
+  if (node.type === 'button') out.push(node)
+  for (const child of (node.children ?? [])) findAllButtons(child, out)
+  return out
+}

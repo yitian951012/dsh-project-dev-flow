@@ -390,6 +390,55 @@ window.__ModuleLoader__.load({
       return { doc: text(anchor.doc), line: Number.isFinite(parsed) ? parsed : null }
     }
 
+    /** 详情抽屉的派生字段值：缺失/空白一律显示“文档未提供”，数组/对象降级为可读文本。 */
+    function detailValue(value) {
+      if (typeof value === 'string') return value.trim() || '文档未提供'
+      if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+      if (typeof value === 'boolean') return value ? '是' : '否'
+      if (Array.isArray(value)) {
+        const parts = value
+          .filter((entry) => entry !== null && entry !== undefined)
+          .map((entry) => (typeof entry === 'string' ? entry.trim() : detailValue(entry)))
+          .filter((entry) => entry && entry !== '文档未提供')
+        return parts.length > 0 ? parts.join('、') : '文档未提供'
+      }
+      if (value && typeof value === 'object') {
+        try {
+          const json = JSON.stringify(value)
+          if (json && json !== '{}' && json !== '[]') return json
+        } catch { /* 忽略 */ }
+      }
+      return '文档未提供'
+    }
+
+    /** 派生字段优先取 derived，其次兼容顶层/extra 里的旧形状；空值仍返回“文档未提供”。 */
+    function derivedFieldOf(item, key) {
+      const target = obj(item)
+      const derived = obj(target.derived)
+      if (Object.prototype.hasOwnProperty.call(derived, key) && detailValue(derived[key]) !== '文档未提供') return derived[key]
+      if (Object.prototype.hasOwnProperty.call(target, key) && detailValue(target[key]) !== '文档未提供') return target[key]
+      const extra = obj(target.extra)
+      if (Object.prototype.hasOwnProperty.call(extra, key)) return extra[key]
+      return derived[key]
+    }
+
+    /** 队列字段的中文标签 + 原始值：如“阻塞（blocked）”；空白返回 ''。 */
+    function queueDetailOf(raw) {
+      const value = text(raw).trim()
+      if (!value) return ''
+      const label = queueLabelOf(value)
+      return label === value ? label : `${label}（${value}）`
+    }
+
+    /** 来源 anchor 的可复制文本：doc:line；缺行号时只给 doc，缺路径返回 ''。 */
+    function anchorTextOf(anchor) {
+      const info = obj(anchor)
+      const doc = text(info.doc).trim()
+      const line = finiteNum(info.line)
+      if (!doc) return ''
+      return line === null ? doc : `${doc}:${line}`
+    }
+
     /** 行头编号（01…06 / G1…G2）：取 id 末位数字，缺失时退回占位符。 */
     function rowNoOf(id, gate) {
       const hit = /(\d+)\s*$/.exec(text(id))
@@ -829,6 +878,38 @@ window.__ModuleLoader__.load({
       '.pbp-docflag[data-registered=true]{color:var(--dsw-alias-state-success-primary)}',
       '.pbp-docrole{font-size:10.5px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.pbp-docparsed{font-size:10.5px;color:var(--dsw-alias-label-secondary);text-align:right;white-space:nowrap}',
+      // 卡片详情抽屉（只读）：右侧抽屉展示完整派生字段与原文上下文，不写服务端。
+      '.pbp-dbtn{border:1px solid var(--dsw-alias-border-l2);border-radius:5px;padding:0 6px;font:inherit;font-size:9.5px;',
+      'line-height:1.5;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;flex:none}',
+      '.pbp-dbtn:hover{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}',
+      '.pbp-detail-overlay{position:absolute;inset:0;z-index:8;display:flex;justify-content:flex-end}',
+      '.pbp-detail-dim{position:absolute;inset:0;background:var(--dsw-alias-bg-base);opacity:.55}',
+      '.pbp-detail{position:relative;z-index:9;display:flex;flex-direction:column;width:min(560px,calc(100% - 24px));',
+      'height:100%;overflow:auto;background:var(--dsw-alias-bg-layer-1);border-left:1px solid var(--dsw-alias-border-l2)}',
+      '.pbp-dtop{display:flex;align-items:flex-start;gap:10px;padding:13px 16px 10px;border-bottom:1px solid var(--dsw-alias-border-l1)}',
+      '.pbp-dtopmain{flex:1;min-width:0}',
+      '.pbp-dtitle{font-size:15px;font-weight:650;line-height:1.35;word-break:break-word}',
+      '.pbp-dsub{margin-top:3px;font-size:10.5px;color:var(--dsw-alias-label-secondary)}',
+      '.pbp-dfields{display:flex;flex-direction:column;padding:4px 16px 8px}',
+      '.pbp-dfield{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px;padding:5px 0;',
+      'border-bottom:1px solid var(--dsw-alias-border-l1);font-size:11.5px;line-height:1.5}',
+      '.pbp-dk{color:var(--dsw-alias-label-secondary);word-break:break-word}',
+      '.pbp-dv{color:var(--dsw-alias-label-primary);white-space:pre-wrap;word-break:break-word;min-width:0}',
+      '.pbp-dv[data-mono=true]{font:10.5px/1.5 ui-monospace,Consolas,monospace}',
+      '.pbp-dsource{margin:6px 16px 16px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;',
+      'background:var(--dsw-alias-bg-layer-2);display:flex;flex-direction:column;gap:6px;min-width:0}',
+      '.pbp-dshead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}',
+      '.pbp-dstitle{font-size:12px;font-weight:600;word-break:break-word}',
+      '.pbp-dsnote{font-size:10.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);word-break:break-word}',
+      '.pbp-dsfail{color:var(--dsw-alias-state-error-primary)}',
+      '.pbp-dslines{display:flex;flex-direction:column;gap:1px;margin:0;padding:4px 0 0;max-height:320px;overflow:auto;',
+      'font:10.5px/1.55 ui-monospace,Consolas,monospace;border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.pbp-srcline{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;padding:0 4px;border-radius:4px;min-width:0}',
+      '.pbp-srcline[data-anchor=true]{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-weight:600}',
+      '.pbp-srcln{color:var(--dsw-alias-label-secondary);text-align:right;user-select:none}',
+      '.pbp-srctext{white-space:pre-wrap;word-break:break-word;min-width:0}',
+      '.pbp-dcopy{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.pbp-dcopymsg{font-size:10px;color:var(--dsw-alias-label-secondary);word-break:break-all}',
       // DEC-044 窄屏（≤1200px）：五列矩阵不再压缩——列最小 150px、行最小总宽 960px（210 + 5×150），容器横向滚动。
       '@media (max-width:1200px){.pbp-matrix{overflow-x:auto;overflow-y:hidden}.pbp-mrowhead,.pbp-row{grid-template-columns:210px repeat(5,minmax(150px,1fr));min-width:960px}}'
     ].join('')
@@ -868,6 +949,8 @@ window.__ModuleLoader__.load({
       const statusLabel = STATUS_LABEL[statusKey]
       const docLane = text(derived.lane) || text(item.lane)
       const manualLane = text(overlay.lane)
+      const detailOpen = Boolean(key && text(input.detailKey) === key)
+      const canDetail = typeof input.onOpenDetail === 'function'
 
       return h('article', {
         className: 'pbp-card',
@@ -892,6 +975,20 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pbp-ctop' },
           h('span', { className: 'pbp-id' }, `${id} · ${label}`),
           adjusted ? h('span', { className: 'pbp-ov' }, '已调整') : null,
+          canDetail
+            ? h('button', {
+                type: 'button',
+                className: 'pbp-dbtn',
+                'data-action': 'detail',
+                'aria-label': `查看卡片 ${id} 详情`,
+                'aria-haspopup': 'dialog',
+                'aria-expanded': detailOpen ? 'true' : 'false',
+                onClick: (event) => {
+                  if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+                  if (typeof input.onOpenDetail === 'function') input.onOpenDetail(item, key)
+                }
+              }, '详情')
+            : null,
           canWrite
             ? h('button', {
                 type: 'button',
@@ -990,7 +1087,9 @@ window.__ModuleLoader__.load({
             onMove: input.onMove,
             onPatch: input.onPatch,
             onDragStart: input.onDragStart,
-            onDragEnd: input.onDragEnd
+            onDragEnd: input.onDragEnd,
+            detailKey: input.detailKey,
+            onOpenDetail: input.onOpenDetail
           })
         }),
         list.length > 2
@@ -1058,7 +1157,9 @@ window.__ModuleLoader__.load({
           onDragEnd: input.onDragEnd,
           onDragOver: input.onDragOver,
           onDragLeave: input.onDragLeave,
-          onDrop: input.onDrop
+          onDrop: input.onDrop,
+          detailKey: input.detailKey,
+          onOpenDetail: input.onOpenDetail
         })))
     }
 
@@ -1103,7 +1204,9 @@ window.__ModuleLoader__.load({
           onDragEnd: input.onDragEnd,
           onDragOver: input.onDragOver,
           onDragLeave: input.onDragLeave,
-          onDrop: input.onDrop
+          onDrop: input.onDrop,
+          detailKey: input.detailKey,
+          onOpenDetail: input.onOpenDetail
         })
       })
       return h('div', {
@@ -1525,6 +1628,146 @@ window.__ModuleLoader__.load({
             }, busy ? '处理中…' : '绑定并导入'))))
     }
 
+    /**
+     * 卡片详情抽屉（只读）：展示完整派生字段、人工覆盖与来源 anchor；
+     * 原文上下文来自只读 GET /project-board/source，加载/失败/后端不支持时降级为仅显示 anchor 路径:行号。
+     * 纯展示组件：没有 hooks、没有任何写入入口。
+     */
+    function DetailDrawer(props) {
+      const input = props || {}
+      const detail = obj(input.detail)
+      const item = obj(detail.item)
+      const anchor = anchorOf(item)
+      const source = obj(input.source)
+      const phase = text(source.phase, 'idle')
+      const lines = arr(source.lines).filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+      const total = finiteNum(source.total)
+      const message = text(source.message)
+      const id = text(item.id)
+      const kind = text(item.kind)
+      const kindLabel = KIND_LABEL[kind] || kind || '记录'
+      const kindText = kind && kindLabel !== kind ? `${kindLabel}（${kind}）` : kindLabel
+      const title = text(item.title) || text(obj(item.extra).note) || '（无标题）'
+      const statusKey = statusKeyOf(item)
+      const statusText = `${STATUS_LABEL[statusKey]}（${statusKey}）`
+      const derived = obj(item.derived)
+      const overlay = obj(item.overlay)
+      const rawLane = text(derived.lane) || text(item.lane)
+      const rawLaneText = rawLane.trim() ? queueDetailOf(rawLane) : '未标注'
+      const manualLane = text(overlay.lane).trim()
+      const note = text(overlay.note).trim()
+      const overrideParts = []
+      if (manualLane) overrideParts.push(queueDetailOf(manualLane))
+      if (note) overrideParts.push(`备注：${note}`)
+      const overrideText = overrideParts.length > 0 ? overrideParts.join('；') : '未覆盖'
+      const anchorText = anchorTextOf(anchor)
+      const anchorValue = anchorText || '文档未提供'
+      const anchorLine = anchor.doc && anchor.line !== null ? `${anchor.doc}:${anchor.line}` : (anchor.doc || '')
+      const call = (fn) => () => { if (typeof fn === 'function') fn() }
+      const fields = [
+        ['id', 'ID', text(item.id) || '—', false],
+        ['kind', '类型', kindText, false],
+        ['title', '标题', title, false],
+        ['status', '证据状态', statusText, false],
+        ['lane', '原始队列', rawLaneText, false],
+        ['override', '人工覆盖', overrideText, false],
+        ['severity', 'severity', detailValue(derivedFieldOf(item, 'severity')), false],
+        ['evidence', 'evidence', detailValue(derivedFieldOf(item, 'evidence')), false],
+        ['criteria', 'criteria', detailValue(derivedFieldOf(item, 'criteria')), false],
+        ['area', 'area', detailValue(derivedFieldOf(item, 'area')), false],
+        ['cost', 'cost', detailValue(derivedFieldOf(item, 'cost')), false],
+        ['why', 'why', detailValue(derivedFieldOf(item, 'why')), false],
+        ['related', 'related', detailValue(derivedFieldOf(item, 'related')), false],
+        ['anchor', '来源（anchor）', anchorValue, true]
+      ]
+
+      const sourceLines = lines.length > 0
+        ? h('div', { className: 'pbp-dslines', role: 'list', 'aria-label': '原文上下文行' },
+            lines.map((entry, index) => {
+              const no = finiteNum(entry.no)
+              const lineText = text(entry.text)
+              const isAnchor = no !== null && anchor.line !== null && no === anchor.line
+              return h('div', {
+                key: `${no === null ? 'x' : no}-${index}`,
+                className: 'pbp-srcline',
+                role: 'listitem',
+                'data-line-no': no === null ? '' : String(no),
+                'data-anchor': isAnchor ? 'true' : 'false'
+              },
+                h('span', { className: 'pbp-srcln' }, no === null ? '—' : String(no)),
+                h('span', { className: 'pbp-srctext' }, lineText === '' ? ' ' : lineText))
+            }))
+        : null
+
+      let sourceBody
+      if (phase === 'loading') {
+        sourceBody = h('div', { className: 'pbp-dsnote', role: 'status' },
+          `正在读取原文上下文（${anchorLine || '来源缺失'}）…`)
+      } else if (phase === 'ready') {
+        sourceBody = sourceLines || h('div', { className: 'pbp-dsnote' }, '原文上下文为空。')
+      } else if (phase === 'empty') {
+        sourceBody = h('div', { className: 'pbp-dsnote' }, '原文上下文为空：目标行可能超出文档范围；已保留来源 anchor。')
+      } else if (phase === 'unsupported') {
+        sourceBody = h('div', { className: 'pbp-dsnote pbp-dsfail', role: 'status' },
+          `原文上下文不可用：后端不支持该只读接口${message ? `（${message}）` : ''}。已降级为仅显示来源 ${anchorValue}。`)
+      } else if (phase === 'unavailable') {
+        sourceBody = h('div', { className: 'pbp-dsnote pbp-dsfail', role: 'status' },
+          `原文上下文不可用：${message || '缺少来源定位信息'}。已降级为仅显示来源 ${anchorValue}。`)
+      } else if (phase === 'error') {
+        sourceBody = h('div', { className: 'pbp-dsnote pbp-dsfail', role: 'status' },
+          `原文上下文不可用${message ? `（${message}）` : ''}。已降级为仅显示来源 ${anchorValue}。`)
+      } else {
+        sourceBody = h('div', { className: 'pbp-dsnote' }, `尚未读取原文，仅显示来源 ${anchorValue}。`)
+      }
+
+      return h('div', { className: 'pbp-detail-overlay', 'data-detail-overlay': 'true' },
+        h('div', { className: 'pbp-detail-dim', onClick: call(input.onClose) }),
+        h('div', {
+          className: 'pbp-detail',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': `卡片详情 ${id || '—'}`,
+          'data-detail': 'open',
+          'data-detail-for': id,
+          tabIndex: -1,
+          onKeyDown: typeof input.onKeyDown === 'function' ? input.onKeyDown : undefined
+        },
+          h('div', { className: 'pbp-dtop' },
+            h('div', { className: 'pbp-dtopmain' },
+              h('div', { className: 'pbp-dtitle' }, `卡片详情 · ${id || '—'}`),
+              h('div', { className: 'pbp-dsub' }, '只读查看：不修改看板，也不写服务端')),
+            h('button', {
+              type: 'button',
+              className: 'pbp-btn pbp-dclose',
+              'data-action': 'close-detail',
+              'aria-label': '关闭卡片详情',
+              onClick: call(input.onClose)
+            }, '关闭')),
+          h('div', { className: 'pbp-dfields' },
+            fields.map(([fieldKey, label, value, mono]) => h('div', {
+              key: fieldKey,
+              className: 'pbp-dfield',
+              'data-field': fieldKey
+            },
+              h('span', { className: 'pbp-dk' }, `${label}：`),
+              h('span', { className: 'pbp-dv', 'data-mono': mono ? 'true' : undefined }, value)))),
+          h('div', { className: 'pbp-dsource', 'data-source-state': phase, role: 'region', 'aria-label': '原文上下文' },
+            h('div', { className: 'pbp-dshead' },
+              h('span', { className: 'pbp-dstitle' },
+                `原文上下文${anchorLine ? ` · ${anchorLine}` : ''}${total !== null ? ` · 全文 ${total} 行` : ''}`),
+              h('div', { className: 'pbp-dcopy' },
+                h('button', {
+                  type: 'button',
+                  className: 'pbp-btn',
+                  'data-action': 'copy-anchor',
+                  onClick: call(input.onCopy)
+                }, '复制路径:行号'),
+                text(input.copyMessage)
+                  ? h('span', { className: 'pbp-dcopymsg', role: 'status' }, text(input.copyMessage))
+                  : null)),
+            sourceBody)))
+    }
+
     /* ------------------------------------------------------------------ *
      * 页面状态：整块面板只有一个 useState，夹具注入该对象即可渲染任意态。
      * ------------------------------------------------------------------ */
@@ -1572,7 +1815,11 @@ window.__ModuleLoader__.load({
         // DEC-043：视图切换。viewMode 为 null 时跟随 /board 顶层 view.rowBy 默认（缺省 stage）；
         // rowByDefault 只来自响应，用户切换不改写服务端/board.json。
         viewMode: null,
-        rowByDefault: 'stage'
+        rowByDefault: 'stage',
+        // 卡片详情抽屉（只读）：detail 为当前打开的卡片快照；detailSource 为 /source 原文上下文读取状态。
+        detail: null,
+        detailSource: null,
+        detailCopy: ''
       }
     }
 
@@ -1582,6 +1829,27 @@ window.__ModuleLoader__.load({
       // 视图代次：切项目/刷新/绑定/解绑时递增，迟到响应一律丢弃，不能覆盖当前项目。
       const viewEpochRef = React.useRef(0)
       const mutationInFlightRef = React.useRef(false)
+      // 详情独立代次：关闭/切换项目/刷新时递增并中止在途 /source，迟到响应不得回填到新详情或旧面板。
+      const detailEpochRef = React.useRef(0)
+      const detailAbortRef = React.useRef(null)
+
+      const cancelDetailRequest = () => {
+        detailEpochRef.current += 1
+        const pending = detailAbortRef.current
+        detailAbortRef.current = null
+        if (pending) {
+          try { pending.abort() } catch { /* 忽略 */ }
+        }
+      }
+
+      // 关闭详情只清理前端状态：不触碰 board/overlay，也不发任何写请求。
+      const closeDetail = () => {
+        cancelDetailRequest()
+        setState((prev) => {
+          if (!prev.detail && !prev.detailSource && !prev.detailCopy) return prev
+          return { ...prev, detail: null, detailSource: null, detailCopy: '' }
+        })
+      }
 
       // 顶层无条件调用：owner 是否携带该 prop 不应改变 hooks 顺序（宿主 main 槽恒带 standardProps）。
       let snapshot = null
@@ -1634,7 +1902,8 @@ window.__ModuleLoader__.load({
                 }
                 return {
                   ...prev, ...meta, phase: 'ready', currentId: keepId,
-                  board: null, diagnostics: null, boardError: null, boardLoading: true, expanded: {}
+                  board: null, diagnostics: null, boardError: null, boardLoading: true, expanded: {},
+                  detail: null, detailSource: null, detailCopy: ''
                 }
               })
               return
@@ -1655,7 +1924,10 @@ window.__ModuleLoader__.load({
                 board: null,
                 diagnostics: null,
                 boardError: null,
-                boardLoading: true
+                boardLoading: true,
+                detail: null,
+                detailSource: null,
+                detailCopy: ''
               }))
               return
             }
@@ -1745,10 +2017,13 @@ window.__ModuleLoader__.load({
       /* ------------------------------ 交互 ------------------------------ */
       const selectProject = (id) => {
         if (!text(id)) return
+        cancelDetailRequest()
         viewEpochRef.current += 1
         mutationInFlightRef.current = false
         setState((prev) => {
-          if (text(id) === text(prev.currentId) && prev.board) return { ...prev, pickerOpen: false }
+          if (text(id) === text(prev.currentId) && prev.board) {
+            return { ...prev, pickerOpen: false, detail: null, detailSource: null, detailCopy: '' }
+          }
           return {
             ...prev,
             currentId: id,
@@ -1766,12 +2041,17 @@ window.__ModuleLoader__.load({
             boardNotices: [],
             expanded: {},
             // DEC-043：切项目后重新跟随该项目 /board 的 view.rowBy 默认。
-            viewMode: null
+            viewMode: null,
+            // 切换项目必须关闭详情并丢弃原文上下文，不能把上一个项目的卡片/原文留在抽屉里。
+            detail: null,
+            detailSource: null,
+            detailCopy: ''
           }
         })
       }
 
       const refresh = () => {
+        cancelDetailRequest()
         viewEpochRef.current += 1
         mutationInFlightRef.current = false
         setState((prev) => ({
@@ -1783,7 +2063,10 @@ window.__ModuleLoader__.load({
           writeBusy: false,
           importBusy: false,
           undoItem: null,
-          writeError: null
+          writeError: null,
+          detail: null,
+          detailSource: null,
+          detailCopy: ''
         }))
       }
 
@@ -1921,6 +2204,7 @@ window.__ModuleLoader__.load({
         }
         const importBody = obj(imported && imported.body)
         const importOk = Boolean(imported && imported.ok === true && importBody.ok === true)
+        cancelDetailRequest()
         viewEpochRef.current += 1
         mutationInFlightRef.current = false
         setState((prev) => ({
@@ -1936,6 +2220,9 @@ window.__ModuleLoader__.load({
           boardLoading: true,
           boardError: null,
           viewMode: null,
+          detail: null,
+          detailSource: null,
+          detailCopy: '',
           notice: `已绑定「${newName || '新项目'}」${importOk
             ? `，已导入 ${num(importBody.items)} 条看板记录`
             : '；导入未完成，可在空态里点“导入看板数据”'}；若列表里还没有它，等宿主重载插件配置后点“刷新”`,
@@ -1983,6 +2270,8 @@ window.__ModuleLoader__.load({
         // 直接复用接口返回的最新 board，避免再触发一次重复的 GET 拉取。
         if (payload.board && typeof payload.board === 'object') {
           const diagnostics = plainObjectOrNull(payload.diagnostics)
+          // 导入等于刷新了看板数据：关闭详情并丢弃旧原文上下文，避免抽屉停留在旧快照。
+          cancelDetailRequest()
           // 只有无需补诊断刷新时才跳过可用性变化触发的 /board 拉取；
           // 导入返回 board 但缺 diagnostics 时，无论项目此前是否可用，都必须补一次 GET /board。
           if (!currentAvailable && diagnostics) skipNextFetchRef.current = true
@@ -1998,6 +2287,9 @@ window.__ModuleLoader__.load({
               diagnostics,
               ...(diagnostics ? {} : { reloadTick: num(prev.reloadTick) + 1 }),
               drift: { checked: true, hasDrift: false },
+              detail: null,
+              detailSource: null,
+              detailCopy: '',
               projects: arr(prev.projects).map((p) => (
                 text(obj(p).id) === text(id) || (root && text(obj(p).root) === text(root))
                   ? { ...obj(p), available: true, rev: num(payload.rev, obj(p).rev) }
@@ -2011,11 +2303,15 @@ window.__ModuleLoader__.load({
           return
         }
         if (epoch !== viewEpochRef.current) return
+        cancelDetailRequest()
         setState((prev) => ({
           ...prev,
           importBusy: false,
           importMessage: `已导入 ${num(payload.items)} 条看板记录`,
-          reloadTick: num(prev.reloadTick) + 1
+          reloadTick: num(prev.reloadTick) + 1,
+          detail: null,
+          detailSource: null,
+          detailCopy: ''
         }))
       }
 
@@ -2043,6 +2339,7 @@ window.__ModuleLoader__.load({
           }))
           return
         }
+        cancelDetailRequest()
         viewEpochRef.current += 1
         mutationInFlightRef.current = false
         setState((prev) => {
@@ -2055,6 +2352,9 @@ window.__ModuleLoader__.load({
             board: removedCurrent ? null : prev.board,
             diagnostics: removedCurrent ? null : prev.diagnostics,
             viewMode: removedCurrent ? null : prev.viewMode,
+            detail: null,
+            detailSource: null,
+            detailCopy: '',
             pickerOpen: false,
             notice: `已移除绑定「${text(name, id)}」（本地项目文件未改动）`,
             reloadTick: num(prev.reloadTick) + 1
@@ -2064,7 +2364,9 @@ window.__ModuleLoader__.load({
 
       const onKeyDown = (event) => {
         if (!event || event.key !== 'Escape') return
-        if (page.bindOpen === true) closeBind()
+        // 详情抽屉在绑定弹窗/项目菜单之上：Esc 先关详情，且只清前端状态、不发任何请求。
+        if (page.detail && typeof page.detail === 'object') closeDetail()
+        else if (page.bindOpen === true) closeBind()
         else if (page.pickerOpen === true) closePicker()
         else if (page.activeCardKey) setState((prev) => ({ ...prev, activeCardKey: null }))
       }
@@ -2083,6 +2385,156 @@ window.__ModuleLoader__.load({
         const hit = arr(page.projects).find((entry) => text(obj(entry).id) === text(page.currentId))
         if (!hit) return null
         return obj(hit).workspaceFallback ? { root: text(obj(hit).root) } : { project: text(obj(hit).id) }
+      }
+
+      /**
+       * 打开卡片详情：只读快照 + 只读 GET /project-board/source（带 project|root、doc、line、context=3）。
+       * 任何失败都只影响 detailSource 状态，抽屉继续展示字段与 anchor 路径:行号，绝不做写请求。
+       */
+      const openDetail = (item, key) => {
+        const target = obj(item)
+        const anchor = anchorOf(target)
+        const detailKeyValue = text(key) || cardKeyOf(target)
+        cancelDetailRequest()
+        const epoch = detailEpochRef.current
+        const scope = projectScope()
+        const canFetch = Boolean(scope && anchor.doc && anchor.line !== null)
+        const unavailableMessage = anchor.doc
+          ? '缺少可用的来源行号，无法定位原文'
+          : '缺少来源路径，无法定位原文'
+        setState((prev) => ({
+          ...prev,
+          detail: { key: detailKeyValue, item: target, anchor },
+          detailCopy: '',
+          detailSource: canFetch
+            ? { phase: 'loading', doc: anchor.doc, line: anchor.line, lines: [], total: null, message: '' }
+            : { phase: 'unavailable', doc: anchor.doc, line: anchor.line, lines: [], total: null, message: unavailableMessage }
+        }))
+        if (!canFetch) return
+        let controller = null
+        try {
+          if (typeof AbortController === 'function') controller = new AbortController()
+        } catch { controller = null }
+        detailAbortRef.current = controller
+        const settleFailure = (error) => {
+          if (epoch !== detailEpochRef.current) return
+          if (detailAbortRef.current === controller) detailAbortRef.current = null
+          const status = Number(error && error.status)
+          const message = text(error && error.message, '读取原文失败')
+          // 404/405/501 或路由未注册时返回 HTML：统一视为后端不支持，降级只显示 anchor。
+          const unsupported = status === 404 || status === 405 || status === 501 || /响应不是 JSON/.test(message)
+          setState((prev) => {
+            if (!prev.detail || epoch !== detailEpochRef.current) return prev
+            return {
+              ...prev,
+              detailSource: {
+                phase: unsupported ? 'unsupported' : 'error',
+                doc: anchor.doc,
+                line: anchor.line,
+                lines: [],
+                total: null,
+                message
+              }
+            }
+          })
+        }
+        getJson(
+          baseUrl('/project-board/source', { ...scope, doc: anchor.doc, line: anchor.line, context: 3 }),
+          controller ? controller.signal : undefined
+        ).then((body) => {
+          if (epoch !== detailEpochRef.current) return
+          if (detailAbortRef.current === controller) detailAbortRef.current = null
+          const payload = obj(body)
+          if (payload.ok === false) {
+            const code = text(payload.code)
+            const failure = new Error(text(payload.message, code === 'unsupported' ? '后端不支持原文上下文' : '读取原文失败'))
+            if (code === 'unsupported' || code === 'not_supported' || code === 'unsupported_route' || code === 'route_not_found') failure.status = 501
+            throw failure
+          }
+          if (!Array.isArray(payload.lines)) {
+            setState((prev) => {
+              if (!prev.detail || epoch !== detailEpochRef.current) return prev
+              return {
+                ...prev,
+                detailSource: {
+                  phase: 'unsupported',
+                  doc: anchor.doc,
+                  line: anchor.line,
+                  lines: [],
+                  total: null,
+                  message: '响应缺少原文上下文（lines）'
+                }
+              }
+            })
+            return
+          }
+          const lines = payload.lines
+            .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+            .map((entry) => ({ no: finiteNum(entry.no), text: text(entry.text) }))
+          setState((prev) => {
+            if (!prev.detail || epoch !== detailEpochRef.current) return prev
+            return {
+              ...prev,
+              detailSource: {
+                phase: lines.length > 0 ? 'ready' : 'empty',
+                doc: anchor.doc,
+                line: anchor.line,
+                lines,
+                total: finiteNum(payload.total),
+                message: ''
+              }
+            }
+          })
+        }).catch(settleFailure)
+      }
+
+      // 剪贴板不可用时的降级：尝试旧式复制；仍失败就提示用户手动复制路径:行号，不抛错。
+      const fallbackCopyText = (value) => {
+        try {
+          if (typeof document === 'undefined' || !document) return false
+          if (typeof document.createElement !== 'function' || typeof document.execCommand !== 'function') return false
+          if (!document.body || typeof document.body.appendChild !== 'function') return false
+          const area = document.createElement('textarea')
+          area.value = value
+          if (typeof area.setAttribute === 'function') area.setAttribute('readonly', '')
+          area.style.position = 'fixed'
+          area.style.opacity = '0'
+          document.body.appendChild(area)
+          if (typeof area.select === 'function') area.select()
+          const ok = document.execCommand('copy') === true
+          if (typeof document.body.removeChild === 'function') document.body.removeChild(area)
+          return ok
+        } catch {
+          return false
+        }
+      }
+
+      const copyDetailAnchor = () => {
+        const currentDetail = page.detail && typeof page.detail === 'object' ? page.detail : null
+        if (!currentDetail) return
+        const value = anchorTextOf(anchorOf(currentDetail.item))
+        const epoch = detailEpochRef.current
+        const finish = (ok) => {
+          if (epoch !== detailEpochRef.current) return
+          setState((prev) => (prev.detail ? {
+            ...prev,
+            detailCopy: ok ? `已复制 ${value}` : `无法访问剪贴板，请手动复制：${value}`
+          } : prev))
+        }
+        if (!value) {
+          if (epoch === detailEpochRef.current) {
+            setState((prev) => (prev.detail ? { ...prev, detailCopy: '来源路径缺失，无法复制' } : prev))
+          }
+          return
+        }
+        try {
+          const clip = typeof navigator !== 'undefined' && navigator ? navigator.clipboard : null
+          if (clip && typeof clip.writeText === 'function') {
+            Promise.resolve(clip.writeText(value)).then(() => finish(true), () => finish(fallbackCopyText(value)))
+            return
+          }
+        } catch { /* 剪贴板不可用：走降级 */ }
+        finish(fallbackCopyText(value))
       }
 
       const toggleCardEdit = (key, noteValue) => {
@@ -2379,7 +2831,9 @@ window.__ModuleLoader__.load({
             onToggleEdit: toggleCardEdit,
             onNoteChange: setNoteDraft,
             onMove: moveCard,
-            onPatch: patchCard
+            onPatch: patchCard,
+            detailKey: page.detail ? text(obj(page.detail).key) : '',
+            onOpenDetail: openDetail
           })
         }
         const renderRiskCard = (item, index) => {
@@ -2396,7 +2850,9 @@ window.__ModuleLoader__.load({
             onToggleEdit: toggleCardEdit,
             onNoteChange: setNoteDraft,
             onMove: moveCard,
-            onPatch: patchCard
+            onPatch: patchCard,
+            detailKey: page.detail ? text(obj(page.detail).key) : '',
+            onOpenDetail: openDetail
           })
         }
         const hasSearch = text(page.searchQuery) !== ''
@@ -2494,7 +2950,9 @@ window.__ModuleLoader__.load({
             onDragEnd: handleDragEnd,
             onDragOver: handleDragOver,
             onDragLeave: handleDragLeave,
-            onDrop: handleDrop
+            onDrop: handleDrop,
+            detailKey: page.detail ? text(obj(page.detail).key) : '',
+            onOpenDetail: openDetail
           }),
           page.showDone === true
             ? h('div', { className: 'pbp-drawer', 'data-drawer': 'done' },
@@ -2632,6 +3090,20 @@ window.__ModuleLoader__.load({
                   }
                 : undefined,
               onClose: closeBind
+            })
+          : null,
+        page.detail && typeof page.detail === 'object'
+          ? h(DetailDrawer, {
+              detail: page.detail,
+              source: page.detailSource,
+              copyMessage: page.detailCopy,
+              onClose: closeDetail,
+              onCopy: copyDetailAnchor,
+              onKeyDown: (event) => {
+                if (!event || event.key !== 'Escape') return
+                if (typeof event.stopPropagation === 'function') event.stopPropagation()
+                closeDetail()
+              }
             })
           : null)
     }

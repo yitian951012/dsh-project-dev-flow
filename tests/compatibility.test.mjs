@@ -81,8 +81,8 @@ test('compatibility.json：4.0.x 阶段顾问契约与实现/skill 一致（off/
   const c = compat.hostContracts.expertAdvisor
   const pkg = JSON.parse(await read('package.json'))
   assert.ok(c, '必须登记 expertAdvisor 契约')
-  assert.equal(pkg.version, '4.0.2')
-  assert.equal(compat.release.current.version, '4.0.2')
+  assert.equal(pkg.version, '4.0.3')
+  assert.equal(compat.release.current.version, '4.0.3')
   assert.match(compat.release.current.status, /^(local-candidate-not-published|github-(release-prepared|released-npm-not-published|released-and-npm-published-automatically))$/)
   assert.equal(compat.release.current.npmPublishExecutedByAgent, false)
   assert.equal(compat.release.current.tag, null)

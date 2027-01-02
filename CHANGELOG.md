@@ -1,6 +1,16 @@
 # CHANGELOG
 
-## 4.0.2 — 2026-12-29（看板归类 P0 止血、五开放队列、工作流/风险/文档来源视图；DEC-039~044，本地候选未发布）
+## 4.0.3 — 2027-01-02（卡片详情 + 只读原文定位；DEC-045，本地候选未发布）
+
+**独立于已冻结的 4.0.2 候选的新批次；版本号 `4.0.3`（DEC-045）；本地候选，未推送、未建 tag/Release、未发布 npm。公开版本仍为 4.0.1。**
+
+- **卡片详情（只读）**：每张行动/风险卡新增「详情」按钮与右侧抽屉，展示完整 ID、类型、标题、证据状态、原始队列、人工覆盖/备注与 `severity / evidence / criteria / area / cost / why / related / anchor`；缺失字段明确显示「文档未提供」，不伪造值、不显示 `undefined`。
+- **只读原文定位**：新增 `GET /project-board/source`（与 `/board` 同级鉴权）：按 `project|root`、`doc`、`line`、`context`（默认 3，0..20）返回目标行上下文（UTF-8 文本、≤2MB、最多 41 行）；`doc` 必须位于目标项目 docs 根内，拒绝绝对路径、`..`、越界与 junction 逃逸；越界行按文件范围裁剪，不写盘、不回显绝对路径、不落 `board.json`。详情抽屉显示行号与目标行高亮，支持复制 `doc:line`。
+- **降级与只读边界**：缺锚点/缺行号不发来源请求；404/405/501、响应非 JSON 或后端业务错误（含越界/过大/非文本）仅局部降级为「仅显示来源 anchor」，抽屉继续展示字段；Esc、关闭按钮、切换项目、刷新、导入、解绑都会清理详情并中止在途请求；全过程无写入入口、不改 `rev`/`overlay`/history。
+- **验证**：`node scripts/verify.mjs --json` exit 0（validate / sources / lock / patch / 测试 437/437 / test:source 2/2 / pack 251 files）；`node scripts/smoke-profile.mjs` exit 0；新增 `tests/board-source.test.mjs`（8 项）与 `tests/client-panel.test.mjs` DEC-045 回归 2 项；真实桌面只读复验见 `evidence/live-4.0.3-dsh-0.4.0-rc.2.md`（DSH 0.4.0-rc.2，OPEN-13/G-01/T-02 详情与原文上下文真实可见）。
+- **未验证/非目标**：真实模型会话/自动顾问 E2E、皮套人真实写入/清理/重新导入、P2 置信度/多归属模型、跳编辑器/打开外部文件、4.0.3 正式发布；皮套人 `board.json` 保持 rev66/101 条未修改。
+
+## 4.0.2 — 2026-12-29（看板归类 P0 止血、五开放队列、工作流/风险/文档来源视图；DEC-039~044，本地候选未发布；已被 4.0.3 候选包含）
 
 **本版在 P0 止血基础上完成五开放队列、工作流/风险/文档来源视图与文档治理；版本号 `4.0.2`（DEC-040）；本地候选，未推送、未建 tag/Release、未发布 npm。**
 
@@ -9,7 +19,7 @@
 - **只读映射诊断**：`buildBoardDiagnostics(root)` 输出 docs 覆盖、stageMap 每键命中/目标有效性、零命中键、无效目标键、已归类/未归类数、跳过表与 warnings；`/project-board/board` 响应顶层增加 `diagnostics`（计算失败降级为空诊断，不影响 board 读取/drift），**不写入 board.json、不改 schema v1 字段**。`adapt-project` 只为有真实命中且目标存在的默认键生成 `stageMap`，对已有 manifest 的零命中键显式告警但不自动改配置。跳过表诊断对文件名去重并只展示前 5 个文件，避免多文档项目的跳过表铺满首屏。
 - **后端修复（DEC-042）**：`buildBoard` 仅当 `stageMap` 目标存在于现存 stage/gate 时写入 `derived.stage`（无效目标不落盘但诊断仍报 `invalidTargetKeys`）；`adapt-project --strict` 对零命中键/无效目标键退出 1，普通模式兼容；`adapt-project` 复用 manifest 绑定与 `headerMatchesRole` 判定，避免 17 号表头变体误报缺 next；`skippedTables` 增加 `reason`（unrecognized-header / header-mismatch）；manifest 绑定角色解析 0 行时产生告警（如 04 待裁决为 bullet 时“待裁决 0”不再静默）。
 - **P1 第一批（DEC-043）**：manifest 增加 `rowBy: stage|area`（默认 stage，schemaVersion 1 不变）；`/board` 响应增加只读 `view.rowBy`；前端增加「按流程节点 / 按工作流 / 风险与缺口」三个视图：按工作流按 WBS 的 `区域` 分 10 行（阶段/门禁以流程条保留），风险与缺口独立展示严重度/证据/状态，不计入行动待办；`summarizeBoard` 的 lanes 与矩阵统一为行动口径，issue 独立计入 `risks`。
-- **剩余问题清空（DEC-044）**：04 待裁决 bullet 未决项解析为 `decision` 卡（仅未决、已裁/已关闭不生成）；`buildBoardDiagnostics.docs.files` 返回全部顶层 docs 的 `{path, registered, role, parsed}`；前端新增「文档来源」只读视图（47 份/5 登记/42 参考/跳过表原因）；五列窄屏 `@media` 横向滚动 + 最小列宽；搜索扩展到严重度/证据/工作流区域/验收标准。
+- **DEC-044 本批完成项（部分完成，非全部剩余清空；后续详情/原文定位见 4.0.3 / DEC-045）**：04 待裁决 bullet 未决项解析为 `decision` 卡（仅未决、已裁/已关闭不生成）；`buildBoardDiagnostics.docs.files` 返回全部顶层 docs 的 `{path, registered, role, parsed}`；前端新增「文档来源」只读视图（47 份/5 登记/42 参考/跳过表原因）；五列窄屏 `@media` 横向滚动 + 最小列宽；搜索扩展到严重度/证据/工作流区域/验收标准。
 - **评审修复（2026-12-29）**：`adapt --write --rebind` 空扫描拒绝写盘；`--strict` 识别诊断不可用并退出 1；导入无 diagnostics 时补一次 GET /board 刷新诊断；修正 CHANGELOG 4.0.2 标题/未验证项与 P1 事实矛盾。
 - **验证**：工作树 `node scripts/verify.mjs --json` exit 0（validate / sources / lock / patch / 测试 427/427 / test:source 2/2 / pack 240 files）；`node scripts/smoke-profile.mjs` exit 0；详细证据见 `evidence/p0-board-classification.md`、`evidence/doc-governance.md`、`evidence/dec-042-known-issues.md`、`evidence/dec-043-p1.md`、`evidence/dec-044-remaining.md` 与 `evidence/review-fixes.md`。
 - **文档治理（DEC-041）**：新增只读 `scripts/doc-lint.mjs`（默认 active ≤20 / ADR ≤4 预算、frontmatter、ADR 准入声明、索引/登记覆盖、精确重复与 canonical_for 冲突；`--strict` 将 warn 升为 error）与 `npm run doc:lint` / `doc:lint:strict`；ADR、docs-index、验证报告、项目档案模板改为默认合并/先查宿主/准入四问；四个流程技能默认写现有宿主、未批准提案进待裁决台账、不把实现切片另开 ADR；`adapt-project --write` 对已有 manifest 默认保留现有 `tables`，仅 `--rebind` 才重写绑定。未修改皮套人项目文件。
