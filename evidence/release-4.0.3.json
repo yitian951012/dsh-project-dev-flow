@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "kind": "release-record",
+  "version": "4.0.3",
+  "date": "2027-01-02",
+  "authorization": "DEC-047: user 2027-01-02 '推送4.0.3，发布tag、Release'",
+  "repository": "https://github.com/yitian951012/dsh-project-dev-flow",
+  "tag": {
+    "name": "v4.0.3",
+    "type": "annotated",
+    "tagObject": "d376ce1fbfcbabcccc4af56cc2143ced13752a4a",
+    "commit": "78cb938c1031add8ee36920293a06df18ba5f275",
+    "commitSubject": "docs(4.0.3): prepare GitHub Release v4.0.3 and npm auto-publish",
+    "mainPushExitCode": 0,
+    "tagPushExitCode": 0,
+    "remoteReadback": {
+      "refs/heads/main": "78cb938c1031add8ee36920293a06df18ba5f275",
+      "refs/tags/v4.0.3": "d376ce1fbfcbabcccc4af56cc2143ced13752a4a",
+      "refs/tags/v4.0.3^{}": "78cb938c1031add8ee36920293a06df18ba5f275"
+    },
+    "workingTreeClean": true
+  },
+  "githubRelease": {
+    "id": 507556331,
+    "url": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.3",
+    "name": "v4.0.3 — 卡片详情与只读原文定位（DSH 0.4.0-rc.2）",
+    "tagName": "v4.0.3",
+    "targetCommitish": "main",
+    "author": "yitian951012",
+    "isDraft": false,
+    "isPrerelease": false,
+    "isLatest": true,
+    "createdAt": "2027-01-02T11:45:45Z",
+    "publishedAt": "2027-01-02T11:47:17Z",
+    "asset": {
+      "id": 989377249,
+      "name": "yitian951012-dsh-project-dev-flow-4.0.3.tgz",
+      "size": 8579254,
+      "state": "uploaded",
+      "digest": "sha256:e00133e6b7fe1e6d281da587750ce83bc30237df7decc8a70a2618fe081631d1"
+    }
+  },
+  "localTarball": {
+    "filename": "yitian951012-dsh-project-dev-flow-4.0.3.tgz",
+    "location": "E:\\dsh-workspace\\项目管理\\release-assets\\yitian951012-dsh-project-dev-flow-4.0.3.tgz",
+    "size": 8579254,
+    "unpackedSize": 11252646,
+    "files": 254,
+    "sha256": "e00133e6b7fe1e6d281da587750ce83bc30237df7decc8a70a2618fe081631d1",
+    "sha512Hex": "bcfb5c73cf7ce0ba587706190baa26470e1e647f47a5643ff4640cdb8080c187a9c4d7c35b7d540a340d772dcb66eed2d68e1dda4ab93bba354bd70f6d8355cb",
+    "sha1": "fd533a1021313fdd6bf2e986664aee22ff5cc234",
+    "integrity": "sha512-vPtcc8984LpYdwYZC6omRw4eZH9HpWQ/9GQM24CAwYepxNfDW31UCjQNdy3LZu7S1o4d2kq5O7o1S9cPbYNVyw==",
+    "matchesGitHubAssetDigest": true,
+    "directDownloadNote": "curl.exe -L timed out after 90s at 2,111,504 / 8,579,254 bytes due to slow network; integrity confirmed by GitHub API asset.digest matching local SHA-256 and isolated-profile install of the local tgz"
+  },
+  "workflow": {
+    "name": "Publish to npm",
+    "runId": 53292970950,
+    "url": "https://github.com/yitian951012/dsh-project-dev-flow/actions/runs/53292970950",
+    "event": "release",
+    "headBranch": "v4.0.3",
+    "headSha": "78cb938c1031add8ee36920293a06df18ba5f275",
+    "status": "completed",
+    "conclusion": "success",
+    "createdAt": "2027-01-02T11:47:18Z",
+    "updatedAt": "2027-01-02T11:47:55Z",
+    "jobPublish": {
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2027-01-02T11:47:22Z",
+      "completedAt": "2027-01-02T11:47:54Z",
+      "stepsAllSuccess": true
+    },
+    "provenanceLogIndex": 4701465241
+  },
+  "npm": {
+    "package": "@yitian951012/dsh-project-dev-flow",
+    "version": "4.0.3",
+    "distTagsLatest": "4.0.3",
+    "publishedAt": "2027-01-02T11:50:59.219Z",
+    "npmUser": "GitHub Actions <npm-oidc-no-reply@github.com>",
+    "gitHead": "78cb938c1031add8ee36920293a06df18ba5f275",
+    "integrity": "sha512-LCMTkjwpwju339fCLW4cXXj1Y2+HZAZeqYZcGsoecYihxhZ42d9nvfzQ3XlIg0Tlm9IU//DD8UJlBj1IUQXoTA==",
+    "shasum": "fd0c6ff998936b7c7077099877e99d52d32b8752",
+    "fileCount": 254,
+    "unpackedSize": 11247108,
+    "registryTarball": {
+      "packExitCode": 0,
+      "size": 8578879,
+      "sha256": "7eceb8165f8803925f44d8afa3aa202ad32d59fcbd814cccd4c7885f45c85591",
+      "sha512Hex": "2c2313923c29c23bb7dfd7c22d6e1c5d78f5636f8764065ea9865c1aca1e7188a1c61678d9df67bdfcd0dd79488344e59bd214fff0c3f14265063d485105e84c",
+      "sha1": "fd0c6ff998936b7c7077099877e99d52d32b8752"
+    },
+    "sameBytesAsGitHubAsset": false,
+    "attestations": {
+      "count": 2,
+      "predicateTypes": [
+        "npm-publish-v0.1",
+        "slsa-provenance-v1"
+      ],
+      "subject": "pkg:npm/%40yitian951012/dsh-project-dev-flow@4.0.3",
+      "subjectSha512": "2c2313923c29c23bb7dfd7c22d6e1c5d78f5636f8764065ea9865c1aca1e7188a1c61678d9df67bdfcd0dd79488344e59bd214fff0c3f14265063d485105e84c",
+      "workflowRef": "refs/tags/v4.0.3",
+      "repository": "https://github.com/yitian951012/dsh-project-dev-flow"
+    },
+    "installVerification": {
+      "npmPackage": {
+        "command": "dsh plugin --profile smoke add @yitian951012/dsh-project-dev-flow@4.0.3",
+        "exitCode": 0,
+        "installedVersion": "4.0.3",
+        "enginesDsh": ">=0.2.3-alpha.3",
+        "tempProfileCleaned": true
+      },
+      "localTgz": {
+        "command": "dsh plugin --profile smoke add <本地正式 tgz> (temp DSH_HOME)",
+        "exitCode": 0,
+        "installedVersion": "4.0.3",
+        "enginesDsh": ">=0.2.3-alpha.3",
+        "tempHomeCleaned": true
+      }
+    }
+  },
+  "verificationOnReleaseCommit": {
+    "commit": "78cb938c1031add8ee36920293a06df18ba5f275",
+    "verifyCommand": "node scripts/verify.mjs --json",
+    "verifyExitCode": 0,
+    "dshVersion": "0.4.0-rc.2",
+    "tests": {
+      "total": 437,
+      "passed": 437,
+      "failed": 0
+    },
+    "sourceIntegration": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0
+    },
+    "packFiles": 254,
+    "smokeProfileCommand": "node scripts/smoke-profile.mjs",
+    "smokeProfileExitCode": 0,
+    "smokeProfileAssertions": 11
+  },
+  "notVerified": [
+    "真实模型会话/自动顾问 E2E 与看板同步/完成确认等写操作未重跑",
+    "0.4.1-alpha.2 仅隔离 profile 烟测预检通过，未做真实桌面 GUI/真实会话，不写入 verifiedRuntime",
+    "逐像素视觉回归、完整 WCAG/无障碍审计、系统级拖拽压力测试未做"
+  ],
+  "boundary": "agent 未执行本地/手动 npm publish；未移动 tag、未替换 tgz；4.0.2 未单独发布，内容并入 4.0.3；皮套人项目文件未修改（rev66/101，mtime 2026-12-29 13:21:49）。"
+}

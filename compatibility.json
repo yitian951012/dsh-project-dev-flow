@@ -46,11 +46,41 @@
   "release": {
     "current": {
       "version": "4.0.3",
-      "status": "github-release-prepared",
+      "status": "github-released-and-npm-published-automatically",
       "npmPublishExecutedByAgent": false,
       "tag": "v4.0.3",
+      "tagObject": "d376ce1fbfcbabcccc4af56cc2143ced13752a4a",
+      "commit": "78cb938c1031add8ee36920293a06df18ba5f275",
       "githubRelease": "https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.3",
-      "note": "DEC-039/040/041/042/043/044 的 4.0.2 候选内容 + DEC-045：卡片详情只读抽屉（完整派生字段、缺失显示文档未提供、复制 anchor）与 GET /project-board/source 只读原文上下文（docs 根限制、路径越界/junction 拒绝、2MB/41 行上限、404/业务失败局部降级、无写入）+ DEC-046：DSH 0.4.0-rc.2 兼容核对（运行时零改动，verifiedRuntime 推进到 0.4.0-rc.2；0.4.1-alpha.2 仅预检不写入）+ DEC-047：4.0.3 正式发布准备完成；GitHub Release v4.0.3 正式非 prerelease 发布将触发 GitHub Actions OIDC 自动发布 npm（agent 不执行本地/手动 npm publish），发布回读在 Release 后写入。4.0.2 候选未单独发布，内容已并入 4.0.3；4.0.1 已发布回读见 release.previous 与 evidence/release-4.0.1.*。"
+      "publishedAt": "2027-01-02T11:47:17Z",
+      "isLatest": true,
+      "isDraft": false,
+      "isPrerelease": false,
+      "assetSize": 8579254,
+      "assetDigest": "sha256:e00133e6b7fe1e6d281da587750ce83bc30237df7decc8a70a2618fe081631d1",
+      "assetName": "yitian951012-dsh-project-dev-flow-4.0.3.tgz",
+      "npm": {
+        "status": "published-automatically-via-github-actions-oidc",
+        "observedVersion": "4.0.3",
+        "observedLatest": "4.0.3",
+        "publishedAt": "2027-01-02T11:50:59.219Z",
+        "npmUser": "GitHub Actions <npm-oidc-no-reply@github.com>",
+        "gitHead": "78cb938c1031add8ee36920293a06df18ba5f275",
+        "integrity": "sha512-LCMTkjwpwju339fCLW4cXXj1Y2+HZAZeqYZcGsoecYihxhZ42d9nvfzQ3XlIg0Tlm9IU//DD8UJlBj1IUQXoTA==",
+        "shasum": "fd0c6ff998936b7c7077099877e99d52d32b8752",
+        "fileCount": 254,
+        "unpackedSize": 11247108,
+        "registryTarballSha256": "7eceb8165f8803925f44d8afa3aa202ad32d59fcbd814cccd4c7885f45c85591",
+        "attestationsCount": 2,
+        "predicateTypes": [
+          "npm-publish-v0.1",
+          "slsa-provenance-v1"
+        ],
+        "workflowRunId": 53292970950,
+        "workflowRunConclusion": "success",
+        "note": "GitHub Actions OIDC Trusted Publishing 自动发布成功；agent 未执行本地/手动 npm publish。registry tarball 与 GitHub Release 附件不是同一字节包，见 evidence/npm-publication-4.0.3.md。"
+      },
+      "note": "DEC-039/040/041/042/043/044 的 4.0.2 候选内容 + DEC-045 卡片详情/只读原文 + DEC-046 DSH 0.4.0-rc.2 兼容核对 + DEC-047 正式发布：GitHub Release v4.0.3（Latest，非 draft/非 prerelease，附件 8,579,254 bytes / sha256 e00133e6…），npm 4.0.3 latest 由 GitHub Actions OIDC 自动发布成功（run 53292970950，2 份 attestations）；发布回读见 evidence/release-4.0.3.* 与 evidence/npm-publication-4.0.3.md。4.0.2 候选未单独发布，内容已并入 4.0.3；4.0.1 已发布回读见 release.previous 与 evidence/release-4.0.1.*。"
     },
     "previous": {
       "version": "4.0.1",
