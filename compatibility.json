@@ -7,16 +7,17 @@
     "node": "^24.22.3 || >=26.13.1"
   },
   "verifiedRuntime": {
-    "dsh": "0.4.0-rc.1",
+    "dsh": "0.4.0-rc.2",
     "node": "24.22.3",
-    "evidence": "evidence/compat-4.0.1-dsh-0.4.0-rc.1.json",
+    "evidence": "evidence/compat-4.0.3-dsh-0.4.0-rc.2.json",
     "historicalLiveEvidence": "evidence/live-3.9.1-dsh-0.3.0-rc.4.md",
-    "scope": "4.0.1：DSH 0.4.0-rc.1 适配（GitHub Release v4.0.1；npm 由正式 Release 自动 OIDC 发布）。核对本机 0.4.0-rc.1 内置升级指南 v0.3.0-rc.4 / v0.4.0-alpha.1 / v0.4.0-alpha.2 / v0.4.0-alpha.3 与本插件使用的宿主/客户端契约；engines.dsh 改为无最大适配上限的 >=0.2.3-alpha.3；自动化测试与隔离 profile 烟测通过（11 项断言 + 1 项宿主组合观察）。desktop profile 的本地链接包读回 4.0.1 且 engines.dsh 无上界；已做 0.4.0-rc.1 真实桌面只读 GUI 复核：流程面板显示本会话已启用、五阶段与阶段顾问默认 off，侧栏项目看板可读出项目管理 rev 8 / 150 条记录 / 阶段 8 / 门禁 2（未同步、未发送消息、未做写操作）；dsh --profile desktop --dump-config 被 Electron 独占管理拒绝（exit 1），不计为通过。未在 0.4.0-rc.1 上重跑真实模型会话、自动顾问 E2E 或看板写操作；4.0.0 阶段顾问能力与权限边界不变，历史 rc.4 真实桌面/模型证据保留。4.0.1 已正式发布并回读：GitHub Release v4.0.1（非 draft/非 prerelease/Latest）与 npm 4.0.1（latest，GitHub Actions OIDC 自动发布）通过，详见 evidence/release-4.0.1.md 与 npm-publication-4.0.1.md。"
+    "scope": "4.0.3：DSH 0.4.0-rc.2 兼容核对（承接 4.0.1 / 0.4.0-rc.1 适配与已发布回读；4.0.3 为本地候选未发布）。核对 0.4.0-rc.2 内置升级指南新增 v0.4.0-rc.2/new-text-file-permissions：仅 POSIX 下 write/apply_patch/ctx.fs.writeText 新建文件默认请求 0644（受 umask 限制），本插件不使用 ctx.fs.writeText、Windows 运行时不受影响，运行时代码零改动。实测：node scripts/verify.mjs --json exit 0（dshVersion 0.4.0-rc.2；validate/sources 39/lock/patch；单测 437/437；来源集成 2/2；pack 254 files）；node scripts/smoke-profile.mjs exit 0（11 项断言 + 1 项宿主组合观察）；真实桌面只读 GUI 通过（流程面板本会话已启用/五阶段/验收与案例蒸馏仅手动/阶段顾问默认 off；项目看板与 OPEN-13/G-01/T-02 详情原文只读通过；未发送消息、未写操作、已恢复视图；见 evidence/live-4.0.3-dsh-0.4.0-rc.2.md 与 compat-4.0.3-dsh-0.4.0-rc.2.*）。未在 0.4.0-rc.2 上重跑真实模型会话、自动顾问 E2E 或看板写操作；4.0.1 已发布回读仍见 release.previous 与 evidence/release-4.0.1.*。上游预发布 0.4.1-alpha.2（alpha 通道，本机未安装）已预检：v0.4.1-alpha.1/2 升级指南未命中本插件被改/移除 API，临时隔离 profile smoke exit 0（需环境提供 pnpm）；仅记为预检，不写入 verifiedRuntime；自定义预设原生 CUA 在 0.4.1+ 需显式 tool-cua 行，而 0.4.0-rc.2 无该包，本批不改 cordis.patch.yml，待 0.4.1 成为目标通道时另立决策适配。"
   },
   "verificationScope": {
     "verified": [
-      "node scripts/verify.mjs --json（validate / sources / lock / patch / test / test:source / pack；目标运行时 DSH 0.4.0-rc.1 / Node 24.22.3）",
-      "node scripts/smoke-profile.mjs（一次性副本 + 隔离 DSH_HOME，真实 0.4.0-rc.1 CLI 安装/dump-config/卸载；11 项断言 + 1 项宿主组合观察；DEC-036：base-only 根行为 tool-subagent-fork=1 / workflow-ptc=0 / tool-workflow=0，根行仅观察不计入通过/失败）",
+      "DSH 0.4.0-rc.2 兼容核对（DEC-046，2027-01-02，代码基线 9331a42）：新增升级指南仅 new-text-file-permissions，插件无需改代码；verify exit 0、smoke-profile exit 0、真实桌面只读 GUI 通过（流程面板与项目看板/详情原文；未写操作）；0.4.1-alpha.2 预检：升级指南未命中插件使用面，临时隔离 profile smoke exit 0（非 verifiedRuntime，未做桌面/真实会话）；证据 evidence/compat-4.0.3-dsh-0.4.0-rc.2.{md,json} 与 live-4.0.3-dsh-0.4.0-rc.2.md",
+      "node scripts/verify.mjs --json（validate / sources / lock / patch / test / test:source / pack；当前目标运行时 DSH 0.4.0-rc.2 / Node 24.22.3；DEC-046 实测 exit 0，437/437 + 2/2 + pack 254 files）",
+      "node scripts/smoke-profile.mjs（一次性副本 + 隔离 DSH_HOME，真实 0.4.0-rc.2 CLI 安装/dump-config/卸载；DEC-046 实测 exit 0，11 项断言 + 1 项宿主组合观察；DEC-036：base-only 根行为 tool-subagent-fork=1 / workflow-ptc=0 / tool-workflow=0，根行仅观察不计入通过/失败）",
       "desktop profile 真实桌面只读复核（Computer Use，DSH 0.4.0-rc.1，本地链接包 4.0.1，DEC-037）：输入栏「打开项目开发流程入口」→ 面板显示「本会话已启用」、五个阶段技能、阶段顾问「未启用（默认 off）…」；关闭后打开侧栏「项目看板」→「项目进度看板」显示「项目管理 · rev 8 · 150 条记录 · 阶段 8 / 门禁 2」、已完成 104 / 未映射 36；未点击同步/写入/确认按钮、未发送消息，已恢复原会话视图；工作区 board.json mtime 未变；GET /project-board/health 与 /advisor 均 401、未知路径 404；dsh --profile desktop --dump-config 被 Electron 独占管理拒绝（exit 1）不计为通过",
       "正式发布（DEC-038）：main 与 annotated tag v4.0.1 已推送并回读（tag object 46a45a1… → commit 6d4a0e9…）；GitHub Release v4.0.1 非 draft/非 prerelease/Latest，附件 7,363,580 bytes / SHA-256 9499d68c…；publish.yml run 52050500627 completed/success（event=release，headSha 6d4a0e9…）；npm 4.0.1 latest（time 2026-12-27T03:28:32.985Z，_npmUser GitHub Actions，gitHead 6d4a0e9…，integrity sha512-Heln6…，shasum 569c58ac…，fileCount 227，attestations 2 份 npm publish v0.1 + SLSA provenance v1，workflow refs/tags/v4.0.1）；registry tarball 7,363,575 bytes / SHA-256 893858f3… 与 GitHub 附件非同字节包；全新临时 DSH_HOME 安装 GitHub tgz 与 npm 4.0.1 各 exit 0、读回 4.0.1 且 --dump-config exit 0（preset 1 次），临时 home 已清理",
       "DSH 0.4.0-rc.1 升级指南逐项核对：v0.3.0-rc.4 / v0.4.0-alpha.1 / v0.4.0-alpha.2 / v0.4.0-alpha.3 未命中本插件使用面；preset 引用的宿主包均可解析；客户端槽位 main / sidebar.panellist / plugins.detail.badge / conversation.input.left 仍存在；tools.register/restrict、tools/pre-execute、agent/pre-step、agent/disposed、webServer.register、profileContext 与 Agency 可选服务口径保持",
@@ -38,7 +39,8 @@
       "专家继承的通用文件/shell 权限与 generic subagent 委派未被全局拦截；顾问只读为协议+部分守卫，非完整沙箱；因此不自动绕过用户确认策略（auto 仅在显式配置 mode=auto 时启用）",
       "自动召唤/专家团不直接调用 Agency 原生 team engine，而使用既有 summon_experts 按真实团成员并行执行；原生 Agent Team 模式下的团队行为尚未验证",
       "真实桌面 E2E 已覆盖：默认 off 只读面板、临时 suggest 真实会话（推荐/确认门槛/面板候选/插入草稿不发送/Ctrl-Z/不召唤）、真实 confirm 触发 3 专家但因旧配置 120s 超时未完成、以及修复后 auto 真实产品团 3 位专家 completed status ok 与 auto 单专家 Technical Writer completed status ok。真实 suggest→confirm 在修复后完成全部答案的路径未单独重跑（confirm 与 auto 共用 invokeConsultation，已由自动化与 auto 团队成功共同覆盖）。真实模型回答质量/延迟/成本仅记录一次观察（auto 单专家约29秒；产品团约1分钟），不作统计结论。",
-      "残余权限风险：专家子代理仍继承通用文件/shell 权限，generic subagent 委派未全局拦截；auto 仅在用户显式 mode=auto 时启用。4.0.0 发布范围：GitHub Release v4.0.0 与 npm 4.0.0 均已发布；npm 由 GitHub Actions OIDC 自动发布成功（run 50623313112），agent 未执行本地/手动 npm publish。"
+      "残余权限风险：专家子代理仍继承通用文件/shell 权限，generic subagent 委派未全局拦截；auto 仅在用户显式 mode=auto 时启用。4.0.0 发布范围：GitHub Release v4.0.0 与 npm 4.0.0 均已发布；npm 由 GitHub Actions OIDC 自动发布成功（run 50623313112），agent 未执行本地/手动 npm publish。",
+      "0.4.1-alpha.2（alpha 预发布）仅完成升级指南核对与临时隔离 profile 烟测（exit 0，需环境提供 pnpm），未做真实桌面 GUI/真实会话/写操作，不写入 verifiedRuntime；其自定义预设原生 CUA 需显式 tool-cua 行（0.4.0-rc.2 无该包），待 0.4.1 进入目标通道或用户要求支持 alpha 时另立决策适配（DEC-046）"
     ]
   },
   "release": {
@@ -48,7 +50,7 @@
       "npmPublishExecutedByAgent": false,
       "tag": null,
       "githubRelease": null,
-      "note": "DEC-039/040/041/042/043/044 的 4.0.2 本地候选内容 + DEC-045：卡片详情只读抽屉（完整派生字段、缺失显示文档未提供、复制 anchor）与 GET /project-board/source 只读原文上下文（docs 根限制、路径越界/junction 拒绝、2MB/41 行上限、404/业务失败局部降级、无写入）；版本 4.0.3 本地候选，未推送、未建 tag/Release、未发布 npm。4.0.2 候选（427/427、真实桌面只读复验）冻结为历史验证点；4.0.1 已发布回读见 release.previous 与 evidence/release-4.0.1.*。"
+      "note": "DEC-039/040/041/042/043/044 的 4.0.2 本地候选内容 + DEC-045：卡片详情只读抽屉（完整派生字段、缺失显示文档未提供、复制 anchor）与 GET /project-board/source 只读原文上下文（docs 根限制、路径越界/junction 拒绝、2MB/41 行上限、404/业务失败局部降级、无写入）；版本 4.0.3 本地候选，未推送、未建 tag/Release、未发布 npm。4.0.2 候选（427/427、真实桌面只读复验）冻结为历史验证点；4.0.1 已发布回读见 release.previous 与 evidence/release-4.0.1.*。 DEC-046：verifiedRuntime 已按 AUTHORING §10.2.1 推进到 0.4.0-rc.2（运行时零改动，仅兼容声明/证据更新）；0.4.1-alpha.2 仅预检不写入 verifiedRuntime。"
     },
     "previous": {
       "version": "4.0.1",

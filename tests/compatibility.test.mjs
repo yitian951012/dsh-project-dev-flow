@@ -15,23 +15,24 @@ test('compatibility.json：engines 与 package.json 逐字一致', async () => {
   assert.deepEqual(compat.engines, pkg.engines, 'engines 漂移会让清单与真实门禁不一致')
 })
 
-test('compatibility.json：verifiedRuntime 推进到 DSH 0.4.0-rc.1，证据文件存在且引擎只设下界', async () => {
+test('compatibility.json：verifiedRuntime 推进到 DSH 0.4.0-rc.2，证据文件存在且引擎只设下界', async () => {
   const compat = JSON.parse(await read('compatibility.json'))
   assert.equal(engineSatisfies(compat.engines.dsh, compat.verifiedRuntime.dsh), true)
   assert.equal(engineSatisfies(compat.engines.node, compat.verifiedRuntime.node), true)
   assert.equal(engineSatisfies(compat.engines.dsh, '0.2.3-alpha.2'), false, '清单必须覆盖下界拒绝面')
-  for (const future of ['0.4.0-alpha.1', '0.4.0-rc.1', '0.4.0', '0.5.0', '1.0.0', '10.0.0-rc.1']) {
+  for (const future of ['0.4.0-alpha.1', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.0', '0.4.1-alpha.2', '0.5.0', '1.0.0', '10.0.0-rc.1']) {
     assert.equal(engineSatisfies(compat.engines.dsh, future), true, `engines.dsh=${compat.engines.dsh} 未按无上限下界接受 ${future}`)
   }
   assert.equal(compat.engines.dsh.includes('<'), false, 'engines.dsh 不得再声明最大适配版本（DEC-035）')
-  assert.equal(compat.verifiedRuntime.dsh, '0.4.0-rc.1', '当前认证运行时必须是本机实际安装的 0.4.0-rc.1（DEC-035）')
+  assert.equal(compat.verifiedRuntime.dsh, '0.4.0-rc.2', '当前认证运行时必须是本机实际完成轻量烟测的 0.4.0-rc.2（DEC-037/DEC-046）')
   assert.equal(compat.verifiedRuntime.node, '24.22.3')
-  assert.match(compat.verifiedRuntime.evidence, /compat-4\.0\.1-dsh-0\.4\.0-rc\.1\.json$/)
+  assert.match(compat.verifiedRuntime.evidence, /compat-4\.0\.3-dsh-0\.4\.0-rc\.2\.json$/)
   assert.equal(existsSync(fileURLToPath(new URL(`../${compat.verifiedRuntime.evidence}`, import.meta.url))), true, 'verifiedRuntime 指向的证据文件必须存在')
   assert.match(compat.verifiedRuntime.historicalLiveEvidence, /live-3\.9\.1-dsh-0\.3\.0-rc\.4\.md$/)
   assert.equal(existsSync(fileURLToPath(new URL(`../${compat.verifiedRuntime.historicalLiveEvidence}`, import.meta.url))), true, '历史真机证据文件必须存在')
-  assert.match(compat.verifiedRuntime.scope, /4\.0\.1/, 'verifiedRuntime 必须写明 4.0.1 范围')
-  assert.match(compat.verifiedRuntime.scope, /0\.4\.0-rc\.1/)
+  assert.match(compat.verifiedRuntime.scope, /4\.0\.3/, 'verifiedRuntime 必须写明 4.0.3 当前范围')
+  assert.match(compat.verifiedRuntime.scope, /0\.4\.0-rc\.2/)
+  assert.match(compat.verifiedRuntime.scope, /0\.4\.1-alpha\.2/, 'scope 必须披露 alpha 预检边界')
 })
 
 test('compatibility.json：四个槽位都经 slots.inject 声明感知注册，rc.2 起至 0.4.0-rc.1 客户端假设仍对齐', async () => {

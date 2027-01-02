@@ -86,7 +86,7 @@ describe('profile：模板 / 字段表 / 机器可读示例同构', () => {
   });
 });
 
-describe('运行时适配：DSH 0.4.0-rc.1 与无上限下界口径（DEC-018 / DEC-022 / DEC-023 / DEC-035）', () => {
+describe('运行时适配：DSH 0.4.0-rc.2 与无上限下界口径（DEC-018 / DEC-022 / DEC-023 / DEC-035 / DEC-046）', () => {
   async function engines() {
     return JSON.parse(await read('package.json')).engines ?? {};
   }
@@ -110,17 +110,18 @@ describe('运行时适配：DSH 0.4.0-rc.1 与无上限下界口径（DEC-018 / 
     assert.equal(engineSatisfies(dsh, '0.3.0-rc.2'), true, `engines.dsh=${dsh} 未覆盖历史校验运行时 0.3.0-rc.2（DEC-022）`);
     assert.equal(engineSatisfies(dsh, '0.3.0-rc.4'), true, `engines.dsh=${dsh} 未覆盖历史校验运行时 0.3.0-rc.4（DEC-023）`);
     assert.equal(engineSatisfies(dsh, '0.3.0'), true, `engines.dsh=${dsh} 未覆盖 0.3.0 正式线（DEC-018 打开 0.3 全线）`);
-    // DEC-035 移除最大适配版本：只保留最低版本下界，0.4.0-rc.1 及后续版本（含未来 major）都准入。
-    for (const future of ['0.4.0-alpha.1', '0.4.0-rc.1', '0.4.0', '0.5.0', '1.0.0', '10.0.0-rc.1']) {
+    // DEC-035 移除最大适配版本：只保留最低版本下界，0.4.0-rc.1/rc.2 及后续版本（含未来 major）都准入。
+    for (const future of ['0.4.0-alpha.1', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.0', '0.4.1-alpha.2', '0.5.0', '1.0.0', '10.0.0-rc.1']) {
       assert.equal(engineSatisfies(dsh, future), true, `engines.dsh=${dsh} 未按无上限下界接受 ${future}（DEC-035）`);
     }
     assert.equal(dsh.includes('<'), false, `engines.dsh=${dsh} 不得再声明最大适配版本（DEC-035）`);
   });
 
-  it('三处兼容声明以「已校验运行时」口径写明 0.4.0-rc.1，保留 Node 地板 24.22.3 且不再声明上界', async () => {
+  it('三处兼容声明以「已校验运行时」口径写明 0.4.0-rc.2，保留 Node 地板 24.22.3 且不再声明上界', async () => {
     for (const rel of ['README.md', 'detail/DETAIL.md', 'MIGRATION.md']) {
       const text = await read(rel);
-      assert.match(text, /已校验运行时[^。\n]{0,24}0\.4\.0-rc\.1/, `${rel} 未以「已校验运行时 … 0.4.0-rc.1」口径写明已校验版本`);
+      assert.match(text, /已校验运行时[^。\n]{0,24}0\.4\.0-rc\.2/, `${rel} 未以「已校验运行时 … 0.4.0-rc.2」口径写明已校验版本（DEC-046）`);
+      assert.equal(/已校验运行时[^。\n]{0,24}0\.4\.0-rc\.1/.test(text), false, `${rel} 仍把 0.4.0-rc.1 写成现行已校验运行时（DEC-046）`);
       assert.equal(/已校验运行时[^。\n]{0,24}0\.3\.0-rc\.4/.test(text), false, `${rel} 仍把 0.3.0-rc.4 写成现行已校验运行时`);
       assert.equal(/已校验运行时[^。\n]{0,24}0\.2\.3-alpha\.4/.test(text), false, `${rel} 仍把 0.2.3-alpha.4 写成现行已校验运行时`);
       assert.match(text, /24\.22\.3/, `${rel} 未写明 Node 地板 24.22.3`);
