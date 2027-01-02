@@ -3,7 +3,7 @@
   "kind": "compat-evidence",
   "version": "4.0.3",
   "date": "2027-01-02",
-  "status": "local-candidate-not-published",
+  "status": "github-release-prepared",
   "baseCommit": "9331a42",
   "runtime": {
     "dsh": "0.4.0-rc.2",
@@ -88,6 +88,6 @@
   "notVerified": [
     "0.4.1-alpha.2 未做真实桌面 GUI、真实模型会话或自动顾问 E2E；仅隔离 profile 烟测，不写入 verifiedRuntime",
     "0.4.0-rc.2 上未重跑真实模型会话、自动顾问 E2E 或看板同步/完成确认等写操作；仅只读 GUI 与自动化/烟测",
-    "4.0.3 仍为本地候选，未推送、未建 tag/Release、未发布 npm；发布需用户明确授权"
+    "4.0.3 已按 DEC-047 正式发布（GitHub Release v4.0.3；npm 由正式 Release 触发 GitHub Actions OIDC 自动发布，回读见 evidence/release-4.0.3.* 与 npm-publication-4.0.3.md）"
   ]
 }

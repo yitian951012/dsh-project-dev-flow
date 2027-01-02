@@ -1,15 +1,15 @@
 # CHANGELOG
 
-## 4.0.3 — 2027-01-02（卡片详情 + 只读原文定位；DSH 0.4.0-rc.2 兼容核对；DEC-045 / DEC-046，本地候选未发布）
+## 4.0.3 — 2027-01-02（卡片详情 + 只读原文定位；DSH 0.4.0-rc.2 兼容核对；DEC-045 / DEC-046 / DEC-047，GitHub Release 发布）
 
-**独立于已冻结的 4.0.2 候选的新批次；版本号 `4.0.3`（DEC-045 / DEC-046）；本地候选，未推送、未建 tag/Release、未发布 npm。公开版本仍为 4.0.1。**
+**独立于已冻结的 4.0.2 候选的新批次；版本号 `4.0.3`（DEC-045 / DEC-046 / DEC-047）；正式发布到 GitHub Release v4.0.3；npm 4.0.3 由正式 GitHub Release 触发 GitHub Actions OIDC 自动发布（agent 不执行本地/手动 `npm publish`），发布回读在 Release 后写入 evidence。4.0.2 候选未单独发布，内容已并入 4.0.3。**
 
 - **卡片详情（只读）**：每张行动/风险卡新增「详情」按钮与右侧抽屉，展示完整 ID、类型、标题、证据状态、原始队列、人工覆盖/备注与 `severity / evidence / criteria / area / cost / why / related / anchor`；缺失字段明确显示「文档未提供」，不伪造值、不显示 `undefined`。
 - **只读原文定位**：新增 `GET /project-board/source`（与 `/board` 同级鉴权）：按 `project|root`、`doc`、`line`、`context`（默认 3，0..20）返回目标行上下文（UTF-8 文本、≤2MB、最多 41 行）；`doc` 必须位于目标项目 docs 根内，拒绝绝对路径、`..`、越界与 junction 逃逸；越界行按文件范围裁剪，不写盘、不回显绝对路径、不落 `board.json`。详情抽屉显示行号与目标行高亮，支持复制 `doc:line`。
 - **降级与只读边界**：缺锚点/缺行号不发来源请求；404/405/501、响应非 JSON 或后端业务错误（含越界/过大/非文本）仅局部降级为「仅显示来源 anchor」，抽屉继续展示字段；Esc、关闭按钮、切换项目、刷新、导入、解绑都会清理详情并中止在途请求；全过程无写入入口、不改 `rev`/`overlay`/history。
 - **DSH 0.4.0-rc.2 兼容核对（DEC-046）**：本机 DSH 桌面与 CLI 均为 `0.4.0-rc.2`（npm latest）；新增升级指南仅 `new-text-file-permissions`（POSIX 下新建文本文件默认 0644，受 umask 限制；插件不使用 `ctx.fs.writeText`，运行时零改动）。`compatibility.json` 的 `verifiedRuntime` 推进到 `0.4.0-rc.2`，证据 `evidence/compat-4.0.3-dsh-0.4.0-rc.2.{md,json}`；`engines.dsh` 仍只设下界。上游预发布 `0.4.1-alpha.2` 仅预检：升级指南未命中插件被改/移除 API，临时隔离 profile 烟测 exit 0（需环境提供 pnpm），不写入 `verifiedRuntime`、不宣称桌面已验证；其自定义预设原生 CUA 需显式 `tool-cua` 行（0.4.0-rc.2 无该包），待 0.4.1 成为目标通道时另立决策适配。
 - **验证**：`node scripts/verify.mjs --json` exit 0（dshVersion `0.4.0-rc.2`；validate / sources / lock / patch / 测试 437/437 / test:source 2/2 / pack 254 files）；`node scripts/smoke-profile.mjs` exit 0（11 项断言）；新增 `tests/board-source.test.mjs`（8 项）与 `tests/client-panel.test.mjs` DEC-045 回归 2 项；真实桌面只读复验见 `evidence/live-4.0.3-dsh-0.4.0-rc.2.md`（OPEN-13/G-01/T-02 详情与原文上下文）与 `evidence/compat-4.0.3-dsh-0.4.0-rc.2.md`（流程面板「本会话已启用」、五阶段、阶段顾问默认 off）。
-- **未验证/非目标**：真实模型会话/自动顾问 E2E、皮套人真实写入/清理/重新导入、P2 置信度/多归属模型、跳编辑器/打开外部文件、4.0.3 正式发布；皮套人 `board.json` 保持 rev66/101 条未修改。
+- **未验证/非目标**：真实模型会话/自动顾问 E2E、皮套人真实写入/清理/重新导入、P2 置信度/多归属模型、跳编辑器/打开外部文件；发布回读见 `evidence/release-4.0.3.*` 与 `evidence/npm-publication-4.0.3.md`；皮套人 `board.json` 保持 rev66/101 条未修改。
 
 ## 4.0.2 — 2026-12-29（看板归类 P0 止血、五开放队列、工作流/风险/文档来源视图；DEC-039~044，本地候选未发布；已被 4.0.3 候选包含）
 

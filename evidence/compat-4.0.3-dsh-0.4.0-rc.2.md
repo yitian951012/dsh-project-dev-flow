@@ -1,6 +1,6 @@
 # 4.0.3 · DSH 0.4.0-rc.2 兼容核对与 0.4.1-alpha.2 预检
 
-> 日期：2027-01-02。决策：DEC-046（按 AUTHORING §10.2.1 / DEC-037 的每版轻量烟测策略）。被测代码基线：`main @ 9331a42`（4.0.3 本地候选）；**本轮运行时代码零改动**，仅更新兼容声明、契约测试、文档与证据。**未推送、未建 tag/Release、未发布 npm。**
+> 日期：2027-01-02。决策：DEC-046（按 AUTHORING §10.2.1 / DEC-037 的每版轻量烟测策略）与 DEC-047（4.0.3 正式发布授权）。被测代码基线：`main @ 9331a42`（4.0.3）；**本轮运行时代码零改动**，仅更新兼容声明、契约测试、文档与证据。**4.0.3 正式发布到 GitHub Release v4.0.3；npm 由正式 Release 触发 GitHub Actions OIDC 自动发布（发布回读见 release-4.0.3.* / npm-publication-4.0.3.md）。**
 
 ## 1. 环境与版本
 
@@ -10,7 +10,7 @@
 | 本机 DSH CLI | `dsh --version` → `0.4.0-rc.2`（exit 0） |
 | npm dist-tags（核对时） | `@deepseek-ai/dsh`：`latest=0.4.0-rc.2`、`next=0.4.0-rc.2`、`alpha=0.4.1-alpha.2` |
 | Node | `24.22.3` |
-| 插件版本 | `4.0.3` 本地候选；`engines.dsh >=0.2.3-alpha.3` 不变 |
+| 插件版本 | `4.0.3`（正式发布）；`engines.dsh >=0.2.3-alpha.3` 不变 |
 | 公开已发布版本 | 仍为 `4.0.1`（本次不改发布状态） |
 
 ## 2. 0.4.0-rc.2 升级指南核对
@@ -43,4 +43,4 @@
 
 - **0.4.0-rc.2（当前安装 / npm latest）：无需适配代码**；仅把 `compatibility.json` 的 `verifiedRuntime` 从 0.4.0-rc.1 推进到 **0.4.0-rc.2**，证据指向本文件与同名 JSON（AUTHORING §10.2.1）。`engines.dsh` 仍只设下界 `>=0.2.3-alpha.3`。
 - **0.4.1-alpha.2（预发布通道）：隔离 profile 烟测通过，未发现阻断性 API 破坏；不写入 `verifiedRuntime`，不宣称桌面 GUI 已验证。** 原生 CUA 需在 0.4.1+ 单独加 `tool-cua` 行（见 §4）。
-- 未验证：真实模型会话/自动顾问 E2E、看板同步/完成确认写操作、0.4.1-alpha.2 真实桌面 GUI；4.0.3 仍为本地候选，发布需用户另行授权。
+- 未验证：真实模型会话/自动顾问 E2E、看板同步/完成确认写操作、0.4.1-alpha.2 真实桌面 GUI。4.0.3 已按 DEC-047 正式发布（GitHub Release v4.0.3；npm 自动发布回读见 `evidence/release-4.0.3.*` 与 `evidence/npm-publication-4.0.3.md`）。

@@ -4,31 +4,31 @@
 
 **它帮你把下一步想清楚，但不替你做决定。** 是否需要、做成什么样、能不能验收，最后都由你点头；它不会把没验证的结果说成“完成”。
 
-> **当前仓库版本：4.0.3（本地候选，尚未发布；卡片详情 + 只读原文定位）。** 公开可装版本仍是 **4.0.1**（GitHub Release 与 npm 已发布）；4.0.3 在 4.0.2 本地候选基础上增加卡片「详情」只读抽屉与可核验的原文上下文（DEC-045），4.0.2 候选未单独发布。4.0.2 在 4.0.1 基础上增加未归类/待归属常驻行、只读映射诊断、五开放队列、工作流/风险/文档来源视图，详见 [CHANGELOG](CHANGELOG.md)。4.0.1 在 4.0.0 基础上移除 DSH 最大适配版本，只保留最低版本要求 `>=0.2.3-alpha.3`，并已校验当前 DSH `0.4.0-rc.2`（DEC-046，轻量适配核对无需运行时改码）。
+> **当前版本：4.0.3（GitHub Release v4.0.3；卡片详情 + 只读原文定位；DSH 0.4.0-rc.2 兼容核对）。** 4.0.3 在 4.0.1 基础上并入 4.0.2 候选的五开放队列、工作流/风险/文档来源视图，并新增卡片「详情」只读抽屉与可核验的原文上下文（DEC-045）；npm 4.0.3 由正式 GitHub Release 触发 GitHub Actions OIDC 自动发布（agent 不执行本地/手动 `npm publish`），发布回读写入 evidence。`engines.dsh` 只设最低版本 `>=0.2.3-alpha.3`，并已校验当前 DSH `0.4.0-rc.2`（DEC-046，轻量适配核对无需运行时改码）。详见 [CHANGELOG](CHANGELOG.md)。
 
 ## 先看这里：我该装哪个版本？
 
 | 你的情况 | 装什么 | 怎么装 |
 | :--- | :--- | :--- |
-| 在 DSH `0.4.0-rc.2` 或更新的 DSH 上使用 | **4.0.3 本地候选** | 当前仓库尚未发布，需在 Plugins 面板本地安装指向本仓库，或 `dsh plugin --profile <你的 profile> add <本仓库绝对路径>`；公开安装请用 4.0.1 |
+| 在 DSH `0.4.0-rc.2` 或更新的 DSH 上使用 | **4.0.3** | 从 [GitHub Release v4.0.3](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.3) 下载 `yitian951012-dsh-project-dev-flow-4.0.3.tgz` 安装，或用 npm 精确安装（见下方） |
 | 在 DSH `0.3.0-rc.4` 上使用 | **4.0.0** | 从 [GitHub Release v4.0.0](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.0) 下载 `yitian951012-dsh-project-dev-flow-4.0.0.tgz`，或精确安装 npm `@yitian951012/dsh-project-dev-flow@4.0.0` |
-| 想用 npm 自动安装 | **4.0.1** | `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.1`；由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 发布并带来源证明（4.0.3 尚未发布） |
+| 想用 npm 自动安装 | **4.0.3** | `dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.3`；由 GitHub Actions 在正式 Release 发布时自动通过 OIDC 发布并带来源证明 |
 
 - **环境要求**：本次已校验运行时：`0.4.0-rc.2`，已验证 Node `24.22.3`。DSH 要求 `>=0.2.3-alpha.3`（只设最低版本，不设最大适配版本）；Node.js 要求 `^24.22.3 || >=26.13.1`；低于 `0.2.3-alpha.3` 的旧版本会被拒绝。
-- **GitHub Release 安装（推荐，4.0.1）**：先下载 [GitHub Release v4.0.1](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.1) 里的 `yitian951012-dsh-project-dev-flow-4.0.1.tgz`，然后运行：
+- **GitHub Release 安装（推荐，4.0.3）**：先下载 [GitHub Release v4.0.3](https://github.com/yitian951012/dsh-project-dev-flow/releases/tag/v4.0.3) 里的 `yitian951012-dsh-project-dev-flow-4.0.3.tgz`，然后运行：
 
   ```bash
   dsh plugin --profile <你的 profile> add <下载文件的绝对路径>
   ```
 
   不熟悉命令的话，可以在 DSH 的 Plugins 面板选择本地安装，指向这个 tgz 文件。`<你的 profile>` 是你在 DSH 使用的配置档名称；不确定时用 Plugins 面板最省事。
-- **npm 安装（4.0.1）**：
+- **npm 安装（4.0.3）**：
 
   ```bash
-  dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.1
+  dsh plugin --profile <你的 profile> add @yitian951012/dsh-project-dev-flow@4.0.3
   ```
 
-  日常安装建议写清版本号。4.0.1 由仓库的 GitHub Actions 在正式 Release 发布时通过 OIDC 可信发布自动上传到 npm，并自动生成来源证明；不需要、也不应再在本地手动 `npm publish`。发布回读见 [证据索引](evidence/README.md)；历史 4.0.0 的自动发布记录见 [npm-publication-4.0.0.md](evidence/npm-publication-4.0.0.md)。4.0.0 的发布包仍带最大适配上界，不适用于 `0.4.0-rc.1`。
+  日常安装建议写清版本号。4.0.3 由仓库的 GitHub Actions 在正式 Release 发布时通过 OIDC 可信发布自动上传到 npm，并自动生成来源证明；不需要、也不应再在本地手动 `npm publish`。发布回读见 [证据索引](evidence/README.md)；历史 4.0.1 / 4.0.0 的自动发布记录见 [npm-publication-4.0.1.md](evidence/npm-publication-4.0.1.md)、[npm-publication-4.0.0.md](evidence/npm-publication-4.0.0.md)。4.0.0 的发布包仍带最大适配上界，不适用于 `0.4.0-rc.1`。
 - **装完或升级后，新开一个会话。** 会话的模式在创建时就确定了，旧会话不会自己变。
 
 ## 它能在日常里帮你做什么？
