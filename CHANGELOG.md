@@ -13,7 +13,7 @@
 - **评审修复（2026-12-29）**：`adapt --write --rebind` 空扫描拒绝写盘；`--strict` 识别诊断不可用并退出 1；导入无 diagnostics 时补一次 GET /board 刷新诊断；修正 CHANGELOG 4.0.2 标题/未验证项与 P1 事实矛盾。
 - **验证**：工作树 `node scripts/verify.mjs --json` exit 0（validate / sources / lock / patch / 测试 427/427 / test:source 2/2 / pack 240 files）；`node scripts/smoke-profile.mjs` exit 0；详细证据见 `evidence/p0-board-classification.md`、`evidence/doc-governance.md`、`evidence/dec-042-known-issues.md`、`evidence/dec-043-p1.md`、`evidence/dec-044-remaining.md` 与 `evidence/review-fixes.md`。
 - **文档治理（DEC-041）**：新增只读 `scripts/doc-lint.mjs`（默认 active ≤20 / ADR ≤4 预算、frontmatter、ADR 准入声明、索引/登记覆盖、精确重复与 canonical_for 冲突；`--strict` 将 warn 升为 error）与 `npm run doc:lint` / `doc:lint:strict`；ADR、docs-index、验证报告、项目档案模板改为默认合并/先查宿主/准入四问；四个流程技能默认写现有宿主、未批准提案进待裁决台账、不把实现切片另开 ADR；`adapt-project --write` 对已有 manifest 默认保留现有 `tables`，仅 `--rebind` 才重写绑定。未修改皮套人项目文件。
-- **未验证**：真实模型会话/自动顾问 E2E、皮套人真实同步/写操作、皮套人数据清理、4.0.2 正式发布；真实桌面已做只读截图复核（看板/插件版本），DEC-044 的 04 解析/文档来源/菜单口径仍需重启 DSH 后 live 复验。
+- **未验证**：真实模型会话/自动顾问 E2E、皮套人真实同步/写操作、皮套人数据清理、4.0.2 正式发布；真实桌面只读复核已覆盖看板五列、OPEN-13 待裁决卡、文档来源视图（47/5/42/101/6）、按工作流 10 行、风险 35 卡与菜单行动计数（见 `evidence/live-4.0.2-dsh-0.4.0-rc.1.md`）。
 
 ## 4.0.1 — 2026-12-27（DSH 0.4.0-rc.1 适配 + 移除最大适配版本；GitHub Release 发布）
 
